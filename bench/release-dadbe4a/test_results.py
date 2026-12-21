@@ -83,5 +83,18 @@ class ReleaseTests(unittest.TestCase):
                 self.assertGreater(meta["peak_kib"], 0)
 
 
+    def test_windows(self):
+        d = load("windows")
+        self.assertEqual((d["core"], d["rounds"], len(d["binaries"])), (2, 9, 15))
+        self.assertEqual(len({(c["group"], c["name"], c["n"]) for c in d["cases"]}), 57)
+        for c in d["cases"]:
+            self.assertEqual(c["ns"].keys(), c["data"].keys())
+            for name, trials in c["data"].items():
+                self.assertEqual(len(trials), d["rounds"])
+                ns = [t["ns"] for t in trials]
+                self.assertGreater(min(ns), 0)
+                self.assertEqual(c["ns"][name], m.statistics.median(ns))
+
+
 if __name__ == "__main__":
     unittest.main()
