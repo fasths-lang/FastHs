@@ -69,5 +69,19 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(rows[k]["expected"], m.compare_parallel.expected(4000000, 25, k == "quadratic"))
 
 
+    def test_build(self):
+        data = load("build")
+        self.assertEqual(set(data), {"fib", "loop", "adt", "lists"})
+        for vals in data.values():
+            self.assertEqual(set(vals["ns"]), {"FastHs", "Rust", "GHC", "Clang"})
+            self.assertEqual(vals["ns"].keys(), vals["product"].keys())
+            for tool, samples in vals["ns"].items():
+                self.assertEqual(len(samples), 30)
+                self.assertGreater(min(samples), 0)
+                meta = vals["product"][tool]
+                self.assertGreater(meta["size"], 0)
+                self.assertGreater(meta["peak_kib"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
