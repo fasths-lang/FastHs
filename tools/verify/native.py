@@ -265,16 +265,56 @@ VECTOR_ADDRESS = rf"(?:{ADDRESS64}|\[rip(?:[+-]0x[0-9a-f]+)?\])"
 FMA3 = re.compile(r"vfn?m(?:add|sub)(?:132|213|231)([ps][sd])")
 
 
+# EVEX has 32 registers even on 128- and 256-bit AVX-512VL instructions.
+# Keep VEX-only forms on the narrower register files below.
+EVEX_NUMBER = r"(?:[0-9]|[12][0-9]|3[01])"
+EVEX_MASK = r"(?:\{k[1-7]\}(?:\{z\})?)?"
+EVEX_KERNELS = {"vcvtuqq2pd", "vextractf32x4", "vpermi2q", "vpermilps",
+                "vpscatterqq", "vscatterqpd", "vpcmpeqq"}
+
+
+def evex_kernel(op, args):
+    """Check exact vector widths, immediate lanes and scatter write masks."""
+    for width in ("xmm", "ymm", "zmm"):
+        vec = width + EVEX_NUMBER
+        mem = width.upper() + "WORD PTR " + VECTOR_ADDRESS
+        if op == "vcvtuqq2pd":
+            pattern = rf"{vec}{EVEX_MASK},(?:{vec}|{mem})"
+        elif op == "vextractf32x4":
+            if width == "xmm":
+                continue
+            lane = "[01]" if width == "ymm" else "[0-3]"
+            pattern = rf"xmm{EVEX_NUMBER}{EVEX_MASK},{vec},0x{lane}"
+        elif op == "vpermi2q":
+            pattern = rf"{vec}{EVEX_MASK},{vec},(?:{vec}|{mem})"
+        elif op == "vpermilps":
+            pattern = rf"{vec}{EVEX_MASK},(?:{vec}|{mem}),0x[0-9a-f]{{1,2}}"
+        elif op == "vpcmpeqq":
+            pattern = rf"k[0-7],{vec},(?:{vec}|{mem})"
+        elif op in ("vpscatterqq", "vscatterqpd"):
+            # LLVM prints the scale first. GNU prints it after the index.
+            # Only memory and the mask change, never the address registers.
+            index = rf"(?:8\*{vec}|{vec}\*8)"
+            pattern = rf"QWORD PTR \[{GPR64_NO_SP}\+{index}(?:[+-]0x[0-9a-f]+)?\] ?\{{k[1-7]\}},{vec}"
+        else:
+            return False
+        if re.fullmatch(pattern, args):
+            return True
+    return False
+
+
 def delta(op, args):
-    # Three-operand shifts, saturating packs and FMA3 write a vector. Packed
+    if op in EVEX_KERNELS and evex_kernel(op, args):
+        return 0
+    # These three-operand instructions only write a vector. Packed
     # memory operands span a full register. Scalar FMA reads one element.
     # Limit EVEX masks to the destination and reject unsupported modifiers.
     fma = FMA3.fullmatch(op) if op.startswith("vf") else None
-    if fma or op in {"vpsllvq", "vpsllvd", "vpsrlvq", "vpsrlvd", "vpsravd", "vpsravq", "vpackusdw"}:
+    if fma or op in {"vpsllvq", "vpsllvd", "vpsrlvq", "vpsrlvd", "vpsravd", "vpsravq", "vpackusdw", "vpmuldq"}:
         scalar = {"ss": "DWORD", "sd": "QWORD"}.get(fma[1]) if fma else None
         for width in (("xmm",) if scalar else ("xmm", "ymm", "zmm")):
-            vec = width + (r"(?:[0-9]|[12][0-9]|3[01])" if width == "zmm" else r"(?:[0-9]|1[0-5])")
-            mask = r"(?:\{k[1-7]\}(?:\{z\})?)?" if width == "zmm" else ""
+            vec = width + EVEX_NUMBER
+            mask = EVEX_MASK
             mem = (scalar or width.upper()+"WORD") + " PTR " + VECTOR_ADDRESS
             if re.fullmatch(rf"{vec}{mask},{vec},(?:{vec}|{mem})", args):
                 return 0
@@ -320,7 +360,7 @@ def delta(op, args):
     # VTEST only sets flags. All other destinations must be vector registers.
     if op in {"vpcmpeqq", "vcvtdq2pd", "vblendpd", "vcmpnlepd", "vcmpltpd", "vperm2f128",
               "vbroadcasti128", "vpcmpgtb", "vpermd", "vpmaddubsw", "vpmaddwd",
-              "vpmuldq", "vpmulhuw", "vpaddusb", "vpaddsw", "vptest", "vmaxpd"} and re.fullmatch(
+              "vpmulhuw", "vpaddusb", "vpaddsw", "vptest", "vmaxpd"} and re.fullmatch(
                   r"[xy]mm(?:[0-9]|1[0-5]),.+", args):
         return 0
     # Clang 19 emits this widening load in the AVX-512 range kernels.
@@ -332,7 +372,7 @@ def delta(op, args):
     if op == "bzhi" and re.fullmatch(rf"{GPR64_NO_SP},QWORD PTR {ADDRESS64},{GPR64_NO_SP}", args):
         return 0
     # Register forms use a common operand width and no SP destination.
-    if op in {"andn", "bzhi"} and re.fullmatch(
+    if op in {"andn", "bzhi", "bextr"} and re.fullmatch(
             r"(?:r(?:[abcd]x|[ds]i|bp|[89]|1[0-5])(?:,r(?:[abcd]x|[ds]i|[bs]p|[89]|1[0-5])){2}|"
             r"(?:e(?:[abcd]x|[ds]i|bp)|r(?:[89]|1[0-5])d)(?:,(?:e(?:[abcd]x|[ds]i|[bs]p)|r(?:[89]|1[0-5])d)){2})", args):
         return 0
@@ -376,17 +416,18 @@ def delta(op, args):
 # linked image or its map, never just from a user function's name.
 SYSTEM = set(("mmap munmap read write close lseek open pread fstat _exit __errno_location fork "
               "execve waitpid memcpy memset memmove").split())
-# Linux clock and file primitives do not take user callbacks. Like mmap,
-# their libc internals consume the external reserve in the ordinary profile.
-LINUX_SYSTEM = {"clock_gettime", "memfd_create", "ftruncate", "fcntl", "flock", "msync",
-                "connect", "socket", "listen", "accept", "setsockopt", "bind", "send",
-                "recv", "shutdown", "getaddrinfo", "freeaddrinfo", "usleep"}
+# System.Time and Network.Socket use these POSIX imports on both platforms.
+# They have no application callback. As with read/write, the ordinary
+# profile charges library internals to the external reserve.
+POSIX_IO = {"clock_gettime", "connect", "socket", "listen", "accept", "setsockopt",
+            "bind", "send", "recv", "shutdown", "getaddrinfo", "freeaddrinfo"}
+LINUX_SYSTEM = POSIX_IO | {"memfd_create", "ftruncate", "fcntl", "flock", "msync", "usleep"}
 THREAD_SYSTEM = set(("__sched_cpucount getenv nanosleep pthread_attr_destroy pthread_attr_init "
                      "pthread_attr_setstacksize pthread_cond_destroy pthread_cond_init "
                      "pthread_cond_signal pthread_cond_wait pthread_create pthread_join "
                      "pthread_mutex_lock pthread_mutex_unlock sched_getaffinity sched_getcpu "
                      "sched_setaffinity sched_yield strcmp syscall").split())
-DARWIN = set("__error _NSGetEnviron fstat$INODE64 bzero __bzero memset_pattern16".split())
+DARWIN = POSIX_IO | set("__error _NSGetEnviron fstat$INODE64 bzero __bzero memset_pattern16".split())
 WIN_SYSTEM = set(images.WIN_PROVIDERS) | set(("_write _read _close _lseeki64 _errno _wsopen_s VirtualAlloc CompareStringOrdinal "
                   "MultiByteToWideChar WideCharToMultiByte CreateProcessW CloseHandle "
                   "GetExitCodeProcess WaitForSingleObject").split())

@@ -92,14 +92,45 @@ class Machine(unittest.TestCase):
             with self.subTest(args=args), self.assertRaises(Inconclusive):
                 native.delta("vpackusdw", args)
 
+    def test_native_evex_kernels_with_high_registers_and_masks(self):
+        cases = {
+            "vpsrlvq": "ymm19,ymm19,ymm2",
+            "vpmuldq": "ymm20,ymm20,ymm23",
+            "vcvtuqq2pd": "zmm2,zmm2",
+            "vextractf32x4": "xmm1,ymm16,0x1",
+            "vpcmpeqq": "k3,ymm21,ymm1",
+            "vpermi2q": "zmm2,zmm4,zmm3",
+            "vpermilps": "zmm0,ZMMWORD PTR [r14+0x1dc],0x1b",
+            "vpscatterqq": "QWORD PTR [rcx+8*ymm22] {k1},ymm26",
+            "vscatterqpd": "QWORD PTR [rbp+zmm6*8+0x0]{k1},zmm7",
+            "bextr": "rcx,rax,r12",
+        }
+        for op, args in cases.items():
+            with self.subTest(op=op):
+                self.assertEqual(native.delta(op, args), 0)
+                for invalid in ("rsp," + args.split(",", 1)[1], args + ",rsp"):
+                    with self.assertRaises(Inconclusive):
+                        native.delta(op, invalid)
+        for op, args in (
+                ("vpmuldq", "ymm16,xmm0,ymm1"), ("vpmuldq", "ymm32,ymm0,ymm1"),
+                ("vextractf32x4", "xmm1,ymm16,0x2"), ("vextractf32x4", "xmm1,zmm16,0x4"),
+                ("vpcmpeqq", "k8,ymm21,ymm1"), ("vcvtuqq2pd", "zmm8,ymm1"),
+                ("vpermi2q", "zmm0,zmm32,zmm0"), ("vpermilps", "zmm1,zmm2,0x100"),
+                ("vpscatterqq", "QWORD PTR [rcx+8*ymm22]{k0},ymm26"),
+                ("vscatterqpd", "QWORD PTR [rbp+zmm6*8]{k1},ymm7"),
+                ("vscatterqpd", "QWORD PTR [rbp+zmm6*8],zmm7"),
+                ("bextr", "rcx,rax,ebx")):
+            with self.subTest(op=op, args=args), self.assertRaises(Inconclusive):
+                native.delta(op, args)
+
     def test_variable_packed_shifts(self):
         for op in ("vpsllvq", "vpsllvd", "vpsrlvq", "vpsrlvd", "vpsravd", "vpsravq"):
-            for args in ("ymm4,ymm8,ymm2", "xmm0,xmm1,xmm15", "ymm3,ymm2,YMMWORD PTR [rsp+0x20]",
+            for args in ("ymm4,ymm8,ymm2", "ymm0,ymm16,ymm1", "xmm0,xmm1,xmm15", "ymm3,ymm2,YMMWORD PTR [rsp+0x20]",
                          "xmm1,xmm2,XMMWORD PTR [r15+rax*8]", "zmm31{k7}{z},zmm16,zmm1",
                          "zmm0,zmm1,ZMMWORD PTR [rip-0x100]"):
                 self.assertEqual(native.delta(op, args), 0)
             for args in ("rsp,ymm8,ymm2", "rbp,ymm8,ymm2", "ymm2,ymm8,xmm2",
-                         "ymm0,ymm16,ymm1", "xmm0,xmm1,YMMWORD PTR [rax]", "xmm1,xmm2",
+                         "ymm0,ymm32,ymm1", "xmm0,xmm1,YMMWORD PTR [rax]", "xmm1,xmm2",
                          "YMMWORD PTR [rsp],ymm1,ymm2", "ymm1,rsp,ymm2", "zmm0,zmm1,zmm32",
                          "zmm1{k0},zmm2,zmm3", "zmm1{z},zmm2,zmm3", "zmm0,ymm1,zmm2"):
                 with self.assertRaises(Inconclusive):
@@ -185,7 +216,11 @@ class Machine(unittest.TestCase):
                    "vbroadcasti128", "vpcmpgtb", "vpermd", "vpmaddubsw", "vpmaddwd",
                    "vpmuldq", "vpmulhuw", "vpaddusb", "vpaddsw", "vptest", "vmaxpd"):
             self.assertEqual(native.delta(op, "ymm14,ymm12,ymm2"), 0)
-            for dst in ("rsp", "esp", "sp", "spl", "rbp", "ymm16", "DWORD PTR [rsp]"):
+            # VPMULDQ also has EVEX forms. Its VEX-only peers stop at ymm15.
+            invalid_register = "ymm32" if op == "vpmuldq" else "ymm16"
+            if op == "vpmuldq":
+                self.assertEqual(native.delta(op, "ymm16,ymm1,ymm2"), 0)
+            for dst in ("rsp", "esp", "sp", "spl", "rbp", invalid_register, "DWORD PTR [rsp]"):
                 with self.subTest(op=op, dst=dst), self.assertRaises(Inconclusive):
                     native.delta(op, dst + ",ymm1,ymm2")
 

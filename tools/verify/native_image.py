@@ -172,7 +172,10 @@ def symbols(kind, listing, table, start, end, sizes):
                 stubs = "(__TEXT,__stubs)" in line
             m = re.fullmatch(r"\s*(0x[\da-fA-F]+)\s+\d+\s+_(\S+)\s*", line)
             if stubs and m:
-                slots[int(m[1], 16)] = m[2]
+                addr = int(m[1], 16)
+                if start <= addr < end or (addr in slots and slots[addr] != m[2]):
+                    raise Inconclusive("ambiguous Mach-O import stub at " + hex(addr))
+                slots[addr] = m[2]
     missing = set(entries.values()) - sizes.keys() - {"__chkstk"}
     if missing:
         raise Inconclusive("missing linked callback frame: " + min(missing))

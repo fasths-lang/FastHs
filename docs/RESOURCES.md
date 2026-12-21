@@ -19,6 +19,8 @@ PY
 
 Read `bytes` as the bound on the analyzed frames. Provision at least `required_stack_bytes` at entry. This includes 65,536 bytes of headroom. A worker has its own entry and stack. Check [platform requirements](BUILD_GUIDE.md#when-is-stack-overflow-impossible) before using a foreign entry.
 
+On macOS, the ordinary profile resolves the POSIX clock and socket functions used by `System.Time` and `Network.Socket` through the Mach-O import stubs. Library internals consume the external reserve. If a call has no matching stub or the mapping is ambiguous, verification fails. The closed profile rejects these external calls.
+
 ## Try the failure paths
 
 1. Repeat the compile with `-O0` and a fresh name. A growing recursive native call prevents publication. Inspect the diagnostic and retained IR.

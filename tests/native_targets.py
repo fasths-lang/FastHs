@@ -71,8 +71,16 @@ class LinkedTargets(unittest.TestCase):
                 trace(name)
             with self.assertRaises(Inconclusive):
                 trace(symbol, allowed={"f"})
+            for kind in (images.MAC_ARM, images.MAC_X64):
+                with self.assertRaises(Inconclusive):
+                    trace(name, kind=kind)
+                if name == "clock_gettime":
+                    self.assertEqual(trace(symbol, kind=kind)["external_calls"], [symbol])
+                else:
+                    with self.assertRaises(Inconclusive):
+                        trace(symbol, kind=kind)
             with self.assertRaises(Inconclusive):
-                trace(symbol, kind=images.MAC_X64)
+                trace(symbol, kind=images.WINDOWS)
         with self.assertRaises(Inconclusive):
             trace("qsort@plt")
 
@@ -258,6 +266,34 @@ class LinkedTargets(unittest.TestCase):
         del code["sha2_arm"]
         with self.assertRaises(Inconclusive):
             native.trace(code, sizes, "sha2_update", runtime=sizes, kind=images.MAC_ARM)
+
+    def test_macos_time_and_network_need_a_resolved_stub_and_an_open_profile(self):
+        cases = (
+            (images.MAC_ARM, "94000008 bl", "100000004: d65f03c0 ret", "08000094c0035fd6"),
+            (images.MAC_X64, "e8 1b 00 00 00 call", "100000005: c3 ret", "e81b000000c3"),
+        )
+        for kind, call, ret, raw in cases:
+            listing = (f"0000000100000000 <_f>:\n100000000: {call} "
+                       f"0x100000020 <_clock_gettime>\n{ret}")
+            text = (0x100000000, bytes.fromhex(raw))
+
+            def trace(table, **options):
+                fn = images.decode(kind, listing, table, text, {"f": 16})
+                return native.trace(fn, {"f": 16}, "f", kind=kind, **options)
+
+            for name in ("clock_gettime", "socket", "connect", "bind", "listen", "accept",
+                         "send", "recv", "setsockopt", "shutdown", "getaddrinfo", "freeaddrinfo"):
+                stub = f"Indirect symbols for (__TEXT,__stubs) 1 entries\n0x100000020  4  _{name}"
+                with self.subTest(kind=kind, name=name):
+                    self.assertEqual(trace(stub)["external_calls"], [name + "@plt"])
+                    with self.assertRaises(Inconclusive):
+                        trace(stub, allowed={"f"})
+                    for invalid in ("", stub + "_other", stub.replace("020 ", "024 "),
+                                    stub.replace("__stubs", "__const"),
+                                    stub + "\n0x100000020  5  _write",
+                                    stub + "\n0x100000000  5  _write"):
+                        with self.assertRaises(Inconclusive):
+                            trace(invalid)
 
     def test_arm64_stub_resolution_and_conditional_targets(self):
         stub = "Indirect symbols for (__TEXT,__stubs) 1 entries\n0x100000020  4  _write"
