@@ -1,0 +1,78 @@
+[
+  {
+    "tree": "candidate",
+    "flags": [
+      "-O2",
+      "-march=x86-64-v3"
+    ],
+    "code": 2,
+    "status": "unsupported",
+    "ir": "befbdf992ef6985d33876126c46d25f2e9297346a2090e73d7f86efaf5ca5405",
+    "written": false,
+    "reason": "unsupported native stack/control instruction: andn rax,rax,QWORD PTR [rsp+0x38]"
+  },
+  {
+    "tree": "candidate",
+    "flags": [
+      "-O2",
+      "-march=x86-64"
+    ],
+    "code": 2,
+    "status": "unsupported",
+    "ir": "befbdf992ef6985d33876126c46d25f2e9297346a2090e73d7f86efaf5ca5405",
+    "written": false,
+    "reason": "recursive native call grows the stack: fast_main -> fh91_GrepRegex_expression -> fh93_GrepRegex_series -> fh93_GrepRegex_series"
+  },
+  {
+    "tree": "candidate",
+    "flags": [
+      "-O2",
+      "-march=x86-64-v3",
+      "--recursion-limit=4096"
+    ],
+    "code": 2,
+    "status": "unsupported",
+    "ir": "f72e5d6b2cb93e9762fca51825794fc299161b7ce90e536d4067316c577eea2a",
+    "written": false,
+    "reason": "unexpected fallthrough or stack underflow in fh8_Main_parse.recur"
+  },
+  {
+    "tree": "candidate",
+    "flags": [
+      "-O0",
+      "-march=x86-64-v3",
+      "--recursion-limit=8192"
+    ],
+    "code": 2,
+    "status": "resource_limit",
+    "ir": "7d927e22f8d41e18c0f9ece4bf4189bdfe20eceb6fba98b637f274b5b9929f86",
+    "written": false,
+    "reason": "max_call_depth bound 32804 exceeds budget 25600"
+  },
+  {
+    "tree": "candidate",
+    "flags": [
+      "-O0",
+      "-march=x86-64-v3",
+      "--recursion-limit=6000"
+    ],
+    "code": 0,
+    "status": "proven",
+    "ir": "df3cacd27405fee0168ae25564ef26f20d365eb88d9cb9eafae75e1d2ebf3751",
+    "written": true,
+    "stack_bytes": 29299696,
+    "fixtures": 201
+  },
+  {
+    "tree": "parent",
+    "flags": [
+      "-O2",
+      "-march=x86-64-v3"
+    ],
+    "code": 2,
+    "status": "unsupported",
+    "ir": "befbdf992ef6985d33876126c46d25f2e9297346a2090e73d7f86efaf5ca5405",
+    "written": false,
+    "reason": "unsupported native stack/control instruction: andn rax,rax,QWORD PTR [rsp+0x38]"
+  }
+]

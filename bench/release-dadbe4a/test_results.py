@@ -162,6 +162,27 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(len(v), 9)
             self.assertGreater(min(v), 0)
 
+    def test_search(self):
+        data = load("search")
+        self.assertIn("-S", data["flags"])
+        self.assertEqual(data["link"]["link"], "static musl")
+        self.assertEqual(data["fixtures"], 201)
+        for sz in ("64", "512"):
+            self.assertEqual(data[sz]["input"]["large_mib"], int(sz))
+            self.assertEqual(len(data[sz]["rows"]), 20)
+            for r in data[sz]["rows"]:
+                self.assertIn(r["status"], (0, 1))
+                self.assertEqual(set(r["ns"]), {"FastHs", "rg"})
+                for samples in r["ns"].values():
+                    self.assertEqual(len(samples), 9)
+                    self.assertGreater(min(samples), 0)
+        decisions = load("search_build")
+        self.assertEqual(len(decisions), 6)
+        self.assertTrue(all(r["written"] == (r["status"] == "proven") for r in decisions))
+        self.assertEqual(decisions[0]["reason"], decisions[-1]["reason"])
+        self.assertIn("andn", decisions[0]["reason"])
+        self.assertEqual(decisions[4]["fixtures"], 201)
+
 
 if __name__ == "__main__":
     unittest.main()
