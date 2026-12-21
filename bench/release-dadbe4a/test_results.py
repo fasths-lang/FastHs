@@ -1,0 +1,73 @@
+"""Replay output, coverage and comparison invariants without building anything."""
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+import measure as m
+
+
+def load(name):
+    return json.loads((Path(__file__).resolve().parent/(name+".json")).read_bytes())
+
+
+class ReleaseTests(unittest.TestCase):
+    def test_edges(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for case, expected in (("fib", 1), ("loop", 1), ("adt", 0),
+                                   ("lists", 0), ("sieve", 0), ("dot", 73*53)):
+                self.assertEqual(m.fixture(Path(tmp), case, 1)[2], expected)
+            self.assertEqual(m.fixture(Path(tmp), "lists", 40)[2],
+                             sum(sum(range(6, 3*n+1, 6)) for n in range(1, 41)))
+            a, files, expected, digest = m.fixture(Path(tmp), "lines", 2)
+            self.assertEqual((a, expected, files[0].read_bytes()),
+                             (b"", 641, b"A"*255+b"\n"+b"B"*255))
+            self.assertEqual(m.fixture(Path(tmp), "sieve", 31)[2], 11)
+
+    def timed(self, row):
+        self.assertEqual(row["ns"].keys(), row["peak_kib"].keys())
+        for key, values in row["ns"].items():
+            self.assertEqual(len(values), 30)
+            self.assertTrue(all(type(x) is int and x > 0 for x in values))
+            self.assertEqual(len(row["peak_kib"][key]), 3)
+            self.assertTrue(all(x >= 0 for x in row["peak_kib"][key]))
+
+    def test_core(self):
+        data = load("core")
+        self.assertEqual(set(data), {f"{c}-{n}" for c, ns in m.SIZES.items() for n in ns})
+        with tempfile.TemporaryDirectory() as tmp:
+            for key, row in data.items():
+                case, n = key.split("-")
+                expected = m.fixture(Path(tmp), case, int(n))
+                self.assertEqual((row["expected"], row["input_sha256"]), expected[2:])
+                self.timed(row)
+                self.assertEqual(set(row["ns"]), set(m.sources(Path(tmp), case)) |
+                                 {"rc1"} | ({"Rattle"} if case in m.JOBS else set()))
+                self.assertEqual(row["artifact"].keys(), row["ns"].keys())
+                self.assertEqual(row["artifact"]["FastHs"]["source"], row["artifact"]["rc1"]["source"])
+                if case in m.JOBS:
+                    self.assertEqual(row["artifact"]["Rattle"]["binary"],
+                                     load("a")["rounds"][0]["sha256"]["kernels.proved"])
+
+    def test_proof(self):
+        rows = load("proof")
+        self.assertEqual([r["status"] for r in rows.values()], ["ok", "refused", "guard", "ok"])
+        self.assertEqual(rows["-O2"]["stdout"], "6765")
+        self.assertEqual(rows["-O0 --recursion-limit=64"]["stdout"], "6765")
+        self.assertIn("recursion limit exceeded", rows["-O0 --recursion-limit=4"]["stderr"])
+        self.assertGreater(rows["-O0 --recursion-limit=64"]["stack"], rows["-O2"]["stack"])
+
+    def test_parallel(self):
+        rows = load("parallel")["rows"]
+        self.assertEqual(set(rows), {"hash", "channel", "packed", "xor", "quadratic"})
+        for r in rows.values():
+            self.timed(r)
+        self.assertEqual(rows["channel"]["expected"], 1000000*999999//2)
+        self.assertEqual(rows["hash"]["expected"], -6675705937983193021)
+        self.assertEqual(len(rows["hash"]["ns"]), 10)
+        for k in ("packed", "quadratic"):
+            self.assertEqual(rows[k]["expected"], m.compare_parallel.expected(4000000, 25, k == "quadratic"))
+
+
+if __name__ == "__main__":
+    unittest.main()

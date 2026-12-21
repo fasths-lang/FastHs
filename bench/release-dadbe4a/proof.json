@@ -1,0 +1,46 @@
+{
+  "-O2": {
+    "size": 16904,
+    "binary": "a721587984d3547ba62e965d19db1144823afd4b84915769cf2699f556e70ae4",
+    "source": "eb9fb475b910ba5041e74ad35ff796cc8fbdbd6c681ae17d27d7367b6ac85f54",
+    "ir": "7a164f5e04d53c94801f5c5c9be60ec29a2915a77f95ceb068dc1cced25b35de",
+    "stack": 1120,
+    "frames": 7,
+    "queries": 7,
+    "status": "ok",
+    "stdout": "6765",
+    "stderr": "",
+    "code": 0
+  },
+  "-O0": {
+    "status": "refused",
+    "reason": "recursive native call grows the stack: fast_main -> fh0_Fib_main -> fh1_FastPrelude_____inst_FastPrelude_IO -> fh2_Fib_fib -> fh2_Fib_fib",
+    "code": 2
+  },
+  "-O0 --recursion-limit=4": {
+    "size": 17136,
+    "binary": "34db0d6834eec91cd20438d9b3e952a23646938b91222df962ac59bcedf587c8",
+    "source": "eb9fb475b910ba5041e74ad35ff796cc8fbdbd6c681ae17d27d7367b6ac85f54",
+    "ir": "b55005dc6f40adb8343a615724f043372bdbf822c2674a2d164597e1e3184c37",
+    "stack": 1792,
+    "frames": 11,
+    "queries": 7,
+    "status": "guard",
+    "stdout": "",
+    "stderr": "recursion limit exceeded",
+    "code": 1
+  },
+  "-O0 --recursion-limit=64": {
+    "size": 17136,
+    "binary": "4fbb7f2189a2d90720e5f66b46b2b96f57fce0d1cf3981eb475663c6b97710d5",
+    "source": "eb9fb475b910ba5041e74ad35ff796cc8fbdbd6c681ae17d27d7367b6ac85f54",
+    "ir": "c5d58ef5e1f8f137c015831f731f3200a6d1b3cece2d2f1d6e0f966a9471e721",
+    "stack": 12352,
+    "frames": 71,
+    "queries": 7,
+    "status": "ok",
+    "stdout": "6765",
+    "stderr": "",
+    "code": 0
+  }
+}
