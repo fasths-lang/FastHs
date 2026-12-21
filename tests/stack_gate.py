@@ -83,6 +83,15 @@ foreign export ccall "scalar" identity :: Int -> Int
 
 
 class Machine(unittest.TestCase):
+    def test_win64_unsigned_saturating_pack(self):
+        for args in ("xmm8,xmm8,xmm13", "ymm2,ymm4,ymm5",
+                     "xmm1,xmm3,XMMWORD PTR [rsp+0x20]", "zmm8{k1}{z},zmm2,zmm31"):
+            self.assertEqual(native.delta("vpackusdw", args), 0)
+        for args in ("rsp,xmm8,xmm13", "xmm8,xmm8,rbp", "xmm8,xmm8,ymm13",
+                     "xmm8,xmm8,YMMWORD PTR [rsp]", "xmm8,xmm8", "xmm8,xmm8,xmm13,rsp"):
+            with self.subTest(args=args), self.assertRaises(Inconclusive):
+                native.delta("vpackusdw", args)
+
     def test_variable_packed_shifts(self):
         for op in ("vpsllvq", "vpsllvd", "vpsrlvq", "vpsrlvd", "vpsravd", "vpsravq"):
             for args in ("ymm4,ymm8,ymm2", "xmm0,xmm1,xmm15", "ymm3,ymm2,YMMWORD PTR [rsp+0x20]",

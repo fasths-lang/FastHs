@@ -266,11 +266,11 @@ FMA3 = re.compile(r"vfn?m(?:add|sub)(?:132|213|231)([ps][sd])")
 
 
 def delta(op, args):
-    # Three-operand variable shifts and FMA3 only write a vector. Packed
+    # Three-operand shifts, saturating packs and FMA3 write a vector. Packed
     # memory operands span a full register. Scalar FMA reads one element.
     # Limit EVEX masks to the destination and reject unsupported modifiers.
     fma = FMA3.fullmatch(op) if op.startswith("vf") else None
-    if fma or op in {"vpsllvq", "vpsllvd", "vpsrlvq", "vpsrlvd", "vpsravd", "vpsravq"}:
+    if fma or op in {"vpsllvq", "vpsllvd", "vpsrlvq", "vpsrlvd", "vpsravd", "vpsravq", "vpackusdw"}:
         scalar = {"ss": "DWORD", "sd": "QWORD"}.get(fma[1]) if fma else None
         for width in (("xmm",) if scalar else ("xmm", "ymm", "zmm")):
             vec = width + (r"(?:[0-9]|[12][0-9]|3[01])" if width == "zmm" else r"(?:[0-9]|1[0-5])")

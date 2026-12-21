@@ -10,20 +10,20 @@ ORDINARY = set("""
 adc adcs add addp adds adr adrp and ands asr asrv bfi bfxil bic bics bif bit bsl
 cas casa casal casl ccmn ccmp cinc cinv clz cls cmeq cmge cmgt cmhi cmhs
 cmle cmlt cmn cmp cneg cnt csel cset csetm csinc csinv csneg dmb dup eon eor eor3 bcax
-ext extr fabs fadd fccmp fcmp fcsel fabd fcvtn fcvtn2 fcvt fcvtas fcvtms fcvtps fcvtzs fcvtzu
-fdiv fmadd fmax fmin fmov fmsub fmul fneg fnmadd fnmsub fnmul frinti frintm
-frintn frintp frintz fsqrt fsub ins lsl lslv lsr lsrv madd mneg mov movi movk
-movn movz mrs msub mul mvn neg negs ngc nop orn orr rev rev16 rev32 rev64
+ext extr fabs facge fadd faddp fccmp fcmeq fcmge fcmgt fcmlt fcmp fcsel fabd fcvtn fcvtn2 fcvt fcvtas fcvtms fcvtps fcvtzs fcvtzu
+fdiv fmadd fmax fmaxnm fmin fmov fmsub fmul fneg fnmadd fnmsub fnmul frinti frintm
+frintn frintp frintz fsqrt fsub ins lsl lslv lsr lsrv madd mls mneg mov movi movk
+movn movz mrs msub mul mvn mvni neg negs ngc ngcs nop orn orr rev rev16 rev32 rev64
 ror rorv rbit sbc sbcs sbfiz sbfx scvtf sdiv sha256h sha256h2 sha256su0 sha256su1
-shl smaddl smov smsubl smulh smull sshl sshr sub subs sxtb sxth sxtw tbl tst
-ubfiz ubfx ucvtf udiv umaddl uminv umaxv umov umsubl umulh umull ushll ushll2 ushl
-ushr uxtb uxth uxtw xtn xtn2 yield zip1 zip2 uzp1 uzp2 addv uaddlv uaddlp lslv
+shl shrn sli smaddl smov smsubl smulh smull sshl sshll sshll2 sshr sub subs sxtb sxth sxtw tbl trn1 tst
+ubfiz ubfx ucvtf udiv umaddl uminv umaxv umov umlal umlal2 umsubl umulh umull umull2 ushll ushll2 ushl
+ushr usra uxtb uxth uxtw xtn xtn2 yield zip1 zip2 uzp1 uzp2 addv uaddlv uaddlp lslv
 """.split())
 MEMORY = set("""
 ldar ldarb ldarh ldapr ldaprb ldaprh ldapur ldaxr ldaxrb ldaxrh ldxr
 ldp ldpsw ldnp ldr ldrb ldrh ldrsb ldrsh ldrsw ldur ldurb ldurh ldursb ldursh ldursw
 stlr stlrb stlrh stlxr stlxrb stlxrh stxr stp stnp str strb strh stur sturb sturh
-ld1 ld2 ld3 ld4 st1 st2 st3 st4 prfm
+ld1 ld1r ld2 ld3 ld4 st1 st2 st3 st4 prfm
 """.split())
 IMM = r"#(-?(?:0x[0-9a-f]+|[0-9]+))"
 
@@ -36,6 +36,10 @@ def step(op, args, depth):
         offset = int(m[1], 0) << (12 if m[2] else 0)
         depth += offset if op == "sub" else -offset
     elif base in MEMORY or re.fullmatch(r"(?:ldadd|ldset|ldclr|swp|cas)(?:a?l?)[bh]?", base):
+        # A post-indexed replicate load can advance a GPR. Never treat a
+        # changed frame pointer as a reliable source for an SP restore.
+        if base == "ld1r" and re.search(r"\[(?:x29|fp)\](?:,|!)", args):
+            raise Inconclusive("unsupported arm64 FP writeback: " + op + " " + args)
         if re.search(r"\[sp\b", args):
             pre = re.search(r"\[sp, " + IMM + r"\]!$", args)
             post = re.search(r"\[sp\], " + IMM + "$", args)

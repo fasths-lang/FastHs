@@ -190,6 +190,30 @@ class LinkedTargets(unittest.TestCase):
             with self.assertRaises(Inconclusive, msg=body):
                 check(body)
 
+    def test_arm64_neon_kernels_preserve_the_frame(self):
+        def observed(op):
+            body = ["sub sp, sp, #0x20", op, "add sp, sp, #0x20", "ret"]
+            graph = native.trace({"f": list(enumerate(body, 1))}, {"f": 32}, "f",
+                                 kind=images.MAC_ARM)
+            return graph["frames"]["f"]["observed_sp_delta"]
+
+        for op in ("ld1r.2d { v4 }, [x26], #8", "ld1r { v4.2d }, [sp]",
+                   "mvni.4s v4, #0x10, msl #16", "mvni v4.4s, #0x10, msl #16",
+                   "facge.2d v4, v0, v3", "faddp.2d d1, v22", "fcmeq.2d v7, v7, v16",
+                   "fcmge.2d v1, v2, v1", "fcmgt.2d v3, v2, v0", "fcmlt.2d v7, v5, #0.0",
+                   "fmaxnm d2, d1, d3", "mls.2s v31, v8, v7", "ngcs xzr, x3",
+                   "shrn.2s v8, v3, #0x20", "sli.2s v3, v3, #0x10",
+                   "sshll.2d v8, v3, #0", "sshll2.2d v20, v6, #0", "trn1.4s v3, v3, v6",
+                   "umlal.2d v25, v9, v8", "umlal2.2d v20, v9, v8",
+                   "umull2.2d v20, v3, v6", "usra.2d v3, v3, #0x3f"):
+            with self.subTest(instruction=op):
+                self.assertEqual(observed(op), 32)
+        for op in ("ld1r.2d { v4 }, [sp], #8", "ld1r.2d { v4 }, [sp], x8",
+                   "ld1r.2d { v4 }, [x29], #8", "ld1r.2d { v4 }, [fp], x9",
+                   "mvni.4s sp, #0x10, msl #16", "ld1rx.2d { v4 }, [x26], #8"):
+            with self.subTest(instruction=op), self.assertRaises(Inconclusive):
+                observed(op)
+
     def test_overaligned_frames_require_an_exact_restore(self):
         win = ["push rbp", "sub rsp,0x118", "lea rbp,[rsp+0x80]", "and rsp,-0x40",
                "lea rsp,[rbp+0x98]", "pop rbp", "ret"]
