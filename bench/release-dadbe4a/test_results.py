@@ -153,6 +153,15 @@ class ReleaseTests(unittest.TestCase):
         for (a, b), wall in zip(data["base64"]["encode_decode_s"], data["base64"]["ns"]):
             self.assertTrue(a > 0 and b > 0 and a+b < wall/1e9)
 
+    def test_design(self):
+        d = load("design")
+        self.assertEqual(d["compiler"], load("a")["local"]["compiler"])
+        self.assertEqual(set(d["ns"]), {"interface", "test", "delivery", "task", "rewire", "prove", "exposure"})
+        self.assertEqual(sum(k.endswith(".html") for k in d["final_bytes"]), 4)
+        for v in d["ns"].values():
+            self.assertEqual(len(v), 9)
+            self.assertGreater(min(v), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
