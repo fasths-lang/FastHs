@@ -126,6 +126,16 @@ class ReleaseTests(unittest.TestCase):
                         self.assertEqual(r["messages"], 100000)
                         self.assertTrue(0 < r["p50"] <= r["p99"] <= r["p999"] <= r["peak"] <= r["ns"])
 
+    def test_ports(self):
+        core, ports = load("core"), load("ports")
+        self.assertEqual(set(ports), {f"{c}-{n}" for c in ("fib","loop","adt","lists") for n in m.SIZES[c]})
+        for k, row in ports.items():
+            self.assertEqual(row["expected"], core[k]["expected"])
+            self.assertEqual(row["input_sha256"], core[k]["input_sha256"])
+            self.assertEqual(set(row["ns"]), {"FastHs", "OCaml", "Zig"} |
+                             (set() if k.startswith("adt-") else {"formula"}))
+            self.timed(row)
+
 
 if __name__ == "__main__":
     unittest.main()
