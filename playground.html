@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FastHs Playground</title>
+  <meta name="description" content="Run FastHs examples in WebAssembly and inspect the LLVM IR, Linux assembly and native stack checks side by side.">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="playground.css">
+</head>
+<body>
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M9 15l6-6m-5-1 3-3a4.3 4.3 0 0 1 6 6l-3 3m-2 2-3 3a4.3 4.3 0 0 1-6-6l3-3"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+  <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m8 0h8"/></symbol>
+  <symbol id="stack" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M4 3v6h6M4 9a8.5 8.5 0 1 1 0 7"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+</svg>
+<header>
+  <div class="wrap row">
+    <h1><img src="mark.svg" alt="" width="36" height="28">FastHs <span>/</span> Playground</h1>
+    <nav aria-label="Resources">
+      <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/LANGUAGE.md">Language guide <svg><use href="#arrow"/></svg></a>
+      <a href="https://github.com/fasths-lang/FastHs">GitHub <svg><use href="#arrow"/></svg></a>
+      <button class="border" id="share" aria-label="Copy link" title="Copy link"><svg><use href="#link"/></svg>Copy link</button>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <noscript>This page needs JavaScript and WebAssembly. The source examples also run with bin/fhs.</noscript>
+  <section class="toolbar" aria-label="Experiment settings">
+    <label>Example<select id="example"></select></label>
+    <label>Compiler settings<select id="profile"></select></label>
+    <form id="controls">
+      <label for="input">Input · n<input id="input" type="number" required min="0" step="1" autocomplete="off"></label>
+      <button type="button" class="border reset" id="restore" title="Reset this example" aria-label="Reset this example"><svg><use href="#reset"/></svg></button>
+      <button type="submit" id="run" title="Run in this browser (Ctrl or Cmd + Enter)">
+        <svg viewBox="0 0 24 24"><path d="M5 3v18l15-9Z"/></svg>Run
+      </button>
+    </form>
+  </section>
+  <div class="workspace">
+    <section class="panel editor" aria-label="Source and build artifacts">
+      <div class="row head">
+        <div id="tabs" role="group" aria-label="File view">
+          <button data-view="source" aria-pressed="true">Source</button>
+          <button data-view="ir" aria-pressed="false">LLVM IR</button>
+          <button data-view="assembly" aria-pressed="false">Assembly</button>
+          <button data-view="report" aria-pressed="false">Report</button>
+        </div>
+        <button id="copy-code" class="icon" title="Copy view" aria-label="Copy current view"><svg><use href="#copy"/></svg></button>
+      </div>
+      <div class="row filebar">
+        <span id="filename"></span>
+        <button id="edit" hidden>Edit source</button>
+        <button id="download-code"><svg><use href="#download"/></svg>Save file</button>
+      </div>
+      <pre tabindex="0" id="listing" aria-label="Read-only file viewer"><code id="code"></code></pre>
+      <div class="explainer">
+        <h2 id="topic"></h2>
+        <p id="lesson"></p>
+        <button id="suggest"></button>
+      </div>
+    </section>
+    <div class="results">
+      <section class="panel console" aria-label="Browser execution">
+        <div class="row head">
+          <h2><svg><use href="#terminal"/></svg>Output</h2>
+          <span class="badge" id="runtime"></span>
+        </div>
+        <div class="result" role="status">
+          <output for="input" id="answer"></output>
+          <p id="meaning"></p>
+        </div>
+      </section>
+      <section class="panel verification" aria-label="Recorded native stack verification">
+        <div class="row head">
+          <h2><svg><use href="#stack"/></svg>Native stack</h2>
+          <span id="decision" class="badge"></span>
+        </div>
+        <div class="proof">
+          <div class="row scope"><span>Linux x86-64 · fast_main</span><span id="z3"></span></div>
+          <p id="reason"></p>
+          <div id="bounds" role="group" aria-label="Compare stack bounds and select a build"></div>
+          <p id="reserve"></p>
+          <button id="view-report">Inspect verification report <span aria-hidden="true">→</span></button>
+        </div>
+      </section>
+    </div>
+  </div>
+  <section class="panel reproduce">
+    <div class="row">
+      <h2><svg><use href="#terminal"/></svg>Reproduce locally</h2>
+      <button id="copy-command"><svg><use href="#copy"/></svg>Copy command</button>
+    </div>
+    <pre id="command" tabindex="0"></pre>
+  </section>
+  <footer>
+    <span id="version"></span>
+    <p>Run changes the input to a precompiled WebAssembly example. No code leaves your browser.
+      <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/PLAYGROUND.md#edit-source-locally">Edit the source locally</a>
+      with FastHs. The stack checks cover the original Linux executables only.
+      <a href="https://github.com/fasths-lang/FastHs#when-is-stack-overflow-impossible">Proof assumptions ↗</a>
+    </p>
+  </footer>
+</main>
+<dialog id="studio" aria-labelledby="studio-title">
+  <form id="compile">
+    <div class="row">
+      <h2 id="studio-title">Edit local source</h2>
+      <select id="options" aria-label="Local compiler settings"></select>
+    </div>
+    <p>Use trusted code with at most one readInt and one printInt. Your local compiler builds the program.
+      Only its WebAssembly version runs here.</p>
+    <textarea id="draft" aria-label="FastHs source" wrap="off" spellcheck="false" required></textarea>
+    <pre id="problem" role="alert"></pre>
+    <div class="row">
+      <button type="button" id="discard">Cancel</button>
+      <button type="submit" id="build">Compile and run</button>
+    </div>
+  </form>
+</dialog>
+<div id="notice" role="status"></div>
+<script src="playground-data.js"></script>
+<script src="playground.js"></script>
+</body>
+</html>

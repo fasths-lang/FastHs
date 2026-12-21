@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fine-tune a Qwen adapter · FastHs</title>
+  <meta name="description" content="Use the text backbone of Qwen3.5-2B to classify short support tickets. Train only the low-rank update to the final feed-forward down projection. The example requires a compatible NVIDIA GPU and a separate download of model weights.">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+</head>
+<body class="guide qwen">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <nav class="wrap" aria-label="Main navigation">
+    <a class="brand" href="index.html"><img src="mark.svg" width="37" height="30" alt="">FastHs</a>
+    <div class="links" id="nav">
+      <a href="index.html">Overview</a>
+      <a href="index.html#features">Features</a>
+      <a href="llm.html">Train a Transformer</a>
+      <a href="qwen.html">Qwen LoRA</a>
+    </div>
+    <div class="utilities">
+      <button class="theme" type="button" aria-label="Switch theme"><svg aria-hidden="true"><use href="icons.svg#sun"/></svg></button>
+      <a class="github" href="https://github.com/fasths-lang/FastHs"><svg aria-hidden="true"><use href="icons.svg#github"/></svg>GitHub<svg aria-hidden="true"><use href="icons.svg#up-right"/></svg></a>
+      <button class="menu" type="button" aria-controls="nav" aria-expanded="false" aria-label="Navigation menu"><svg aria-hidden="true"><use href="icons.svg#menu"/></svg></button>
+    </div>
+  </nav>
+  <div class="progress"></div>
+</header>
+<main class="wrap reading" id="main">
+  <aside class="contents">
+    <a class="back" href="index.html#guides"><svg aria-hidden="true"><use href="icons.svg#arrow"/></svg>All tutorials</a>
+    <details open>
+      <summary>On this page</summary>
+      <nav aria-label="On this page"><a href="#step-1"><span>01</span>Build the trainer</a>
+<a href="#step-2"><span>02</span>Prepare the input</a>
+<a href="#step-3"><span>03</span>Check the split</a>
+<a href="#step-4"><span>04</span>Locate the trainable parameters</a>
+<a href="#step-5"><span>05</span>Train and evaluate</a>
+<a href="#step-6"><span>06</span>Repeat or change the data</a></nav>
+    </details>
+  </aside>
+  <div class="text">
+    <article>
+      <div class="eyebrow">FASTHS <i></i> Model tutorials <b>/ 02</b></div>
+      <h1>Fine-tune a Qwen adapter</h1>
+      <div class="prose"><p>Use the text backbone of Qwen3.5-2B to classify short support tickets. Train only the low-rank update to the final feed-forward down projection. The example requires a compatible NVIDIA GPU and a separate download of model weights.</p>
+<h2 id="step-1"><span>01</span>Build the trainer</h2>
+<p>Build FastHs on Linux and check the GPU before downloading weights. The reference setup used a 6 GB card. Available memory depends on the driver and other processes.</p>
+<div class="code-block"><div class="code-header"><span>Shell</span><button class="copy-btn" type="button" data-copy>Copy</button></div>
+<pre tabindex="0"><code class="language-sh">make build/qwen-lora
+make test-kuda-gpu
+python3 -m venv build/env-guide
+build/env-guide/bin/python -m pip install <span class="fn">tokenizers</span><span class="op">=</span><span class="op">=</span><span class="num">0</span>.22.2 <span class="fn">jinja2</span><span class="op">=</span><span class="op">=</span><span class="num">3</span>.1.6</code></pre></div>
+<p>The <a href="https://github.com/fasths-lang/FastHs/blob/main/examples/llm/QwenLoRA.hs">training entry</a> uses <a href="https://github.com/fasths-lang/FastHs/blob/main/lib/AI/Qwen.hs">AI.Qwen</a>. This walkthrough concerns a small classification task. It does not train the full backbone.</p>
+<h2 id="step-2"><span>02</span>Prepare the input</h2>
+<p>Review the <a href="https://huggingface.co/Qwen/Qwen3.5-2B">model source and its terms</a> before the multi-gigabyte download. The <a href="https://github.com/fasths-lang/FastHs/blob/main/examples/llm/prepare_qwen.py">preparation script</a> pins the revision and verifies the file digests. Keep long-lived weights outside <code>build/</code> if you use <code>make clean</code>.</p>
+<div class="code-block"><div class="code-header"><span>Shell</span><button class="copy-btn" type="button" data-copy>Copy</button></div>
+<pre tabindex="0"><code class="language-sh">build/env-guide/bin/python examples/llm/prepare_qwen.py build/qwen build/qwen.bin --download</code></pre></div>
+<p>With an existing cache omit <code>--download</code>. The plan holds tensor locations and token data. Keep it paired with the exact weights and dataset used to generate it.</p>
+<h2 id="step-3"><span>03</span>Check the split</h2>
+<p>The <a href="https://github.com/fasths-lang/FastHs/blob/main/examples/llm/tickets.jsonl">example dataset</a> contains 12 training and six held-out tickets. A denotes refunds, B shipping and C account access. The prompt asks for a single letter. Each answer must append exactly one token to a prompt of at most 128 tokens. Repeated or empty tickets are rejected.</p>
+<div class="code-block"><div class="code-header"><span>JSON</span><button class="copy-btn" type="button" data-copy>Copy</button></div>
+<pre tabindex="0"><code class="language-json">{<span class="kw">"split"</span>:<span class="str">"train"</span>,<span class="kw">"text"</span>:<span class="str">"I canceled my order. When will I get my money back?"</span>,<span class="kw">"label"</span>:<span class="str">"A"</span>}</code></pre></div>
+<h2 id="step-4"><span>04</span>Locate the trainable parameters</h2>
+<p>Cache the final prompt features that precede the adapted projection. The low-rank update uses two matrices of shapes <code>6144 × rank</code> and <code>rank × 2048</code>. Initializing the second to zero makes the first prediction agree with the frozen projection. Moving the update to an earlier layer would invalidate this feature cache.</p>
+<h2 id="step-5"><span>05</span>Train and evaluate</h2>
+<div class="code-block"><div class="code-header"><span>Shell</span><button class="copy-btn" type="button" data-copy>Copy</button></div>
+<pre tabindex="0"><code class="language-sh"><span class="fn">WEIGHTS</span><span class="op">=</span>build/qwen/model.safetensors-00001-of-00001.safetensors
+<span class="fn">FASTHS_KUDA</span><span class="op">=</span>cuda build/qwen-lora <span class="str">"</span><span class="fn">$WEIGHTS</span><span class="str">"</span> build/qwen.bin build/qwen.fhk
+<span class="fn">FASTHS_KUDA</span><span class="op">=</span>cuda build/qwen-lora --eval <span class="str">"</span><span class="fn">$WEIGHTS</span><span class="str">"</span> build/qwen.bin build/qwen.fhk</code></pre></div>
+<p>The first process checks training loss and reloads the adapter. The second evaluates the saved parameters in a new process. Compare predictions on the same held-out rows. Keep both the initial and final loss. Six test cases cannot estimate production accuracy.</p>
+<h2 id="step-6"><span>06</span>Repeat or change the data</h2>
+<div class="code-block"><div class="code-header"><span>Shell</span><button class="copy-btn" type="button" data-copy>Copy</button></div>
+<pre tabindex="0"><code class="language-sh">make test-qwen <span class="fn">QWEN_PYTHON</span><span class="op">=</span>build/env-guide/bin/python <span class="fn">QWEN_DIR</span><span class="op">=</span>build/qwen
+cp examples/llm/tickets.jsonl build/my-tickets.jsonl
+build/env-guide/bin/python examples/llm/prepare_qwen.py build/qwen build/my.bin --data build/my-tickets.jsonl</code></pre></div>
+<p>Use 1 to 64 distinct records per split. Keep the held-out split independent. Regenerate the plan and train a new adapter after edits. Results from older prompts and ticket text are not comparable. For a separate numerical check see <a href="https://github.com/fasths-lang/FastHs/blob/main/tests/qwen_reference.py">the reference driver</a>.</p>
+</div>
+    </article>
+    <a class="next" href="llm.html"><span><small>Next tutorial</small>Train a character Transformer</span><svg aria-hidden="true"><use href="icons.svg#arrow"/></svg></a>
+  </div>
+</main>
+<footer><div class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="28" height="24" alt="">FastHs</a><a href="https://github.com/fasths-lang/FastHs/blob/main/LICENSE">Apache 2.0</a><a href="#main">Back to top ↑</a></div></footer>
+</body>
+</html>
