@@ -110,6 +110,22 @@ class ReleaseTests(unittest.TestCase):
             for key in ("ir", "binary", "stack", "frames"):
                 self.assertEqual(r["product"]["FastHs"][key], r["product"]["parent"][key])
 
+    def test_channel(self):
+        rows = load("channel")["rows"]
+        self.assertEqual(len(rows), 120)
+        for seed in m.SEEDS:
+            for block in range(15):
+                tests = [r for r in rows if r["seed"] == seed and r["block"] == block]
+                self.assertEqual({(r["tool"], r["offset"] >= 0) for r in tests},
+                                 {(k, mode) for k in ("FastHs", "C11") for mode in (True, False)})
+                self.assertEqual(len({r["offset"] for r in tests}), 2)
+                for r in tests:
+                    self.assertEqual(r["checksum"], 499999500000)
+                    self.assertGreater(r["ns"], 0)
+                    if r["offset"] >= 0:
+                        self.assertEqual(r["messages"], 100000)
+                        self.assertTrue(0 < r["p50"] <= r["p99"] <= r["p999"] <= r["peak"] <= r["ns"])
+
 
 if __name__ == "__main__":
     unittest.main()
