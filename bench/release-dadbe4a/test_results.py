@@ -136,6 +136,23 @@ class ReleaseTests(unittest.TestCase):
                              (set() if k.startswith("adt-") else {"formula"}))
             self.timed(row)
 
+    def test_applications(self):
+        import applications
+        data = load("applications")
+        self.assertEqual(len(data), 5)
+        for name, row in data.items():
+            self.assertEqual(len(row["ns"]), 5 if name in applications.INPUTS else 15)
+            self.assertGreater(min(row["ns"]), 0)
+            if name in applications.INPUTS:
+                self.assertEqual(applications.INPUTS[name], row["input_sha256"])
+                applications.validate(name, row["checksum"])
+        self.assertEqual(data["json-xyz"]["actual"], data["json-zxy"]["actual"])
+        self.assertEqual(data["json-xyz"]["expected"], data["json-zxy"]["actual"])
+        self.assertNotEqual(data["json-xyz"]["input_sha256"], data["json-zxy"]["input_sha256"])
+        self.assertEqual(len(data["base64"]["encode_decode_s"]), 15)
+        for (a, b), wall in zip(data["base64"]["encode_decode_s"], data["base64"]["ns"]):
+            self.assertTrue(a > 0 and b > 0 and a+b < wall/1e9)
+
 
 if __name__ == "__main__":
     unittest.main()
