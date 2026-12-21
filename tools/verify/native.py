@@ -303,7 +303,27 @@ def evex_kernel(op, args):
     return False
 
 
+# SSE forms used by Clang on Intel macOS. These only write an XMM
+# register, except PEXTRB. The trace invalidates a saved base on an EBP write.
+SSE_XMM = r"xmm(?:[0-9]|1[0-5])"
+SSE_SOURCE = rf"(?:{SSE_XMM}|XMMWORD PTR {VECTOR_ADDRESS})"
+SSE_GPR = r"(?:e(?:[abcd]x|[ds]i|bp)|r(?:[89]|1[0-5])d)"
+SSE_PAIR = {"pcmpeqq", "addsubpd", "haddpd", "pmuldq", "psadbw", "cmpunordpd", "packusdw"}
+STACK_ALIGNMENT_PADDING = {
+    "rsp,-0x20": 31, "rsp,0xffffffffffffffe0": 31,
+    "rsp,-0x40": 63, "rsp,0xffffffffffffffc0": 63,
+}
+
+
 def delta(op, args):
+    if op in SSE_PAIR and re.fullmatch(rf"{SSE_XMM},{SSE_SOURCE}", args):
+        return 0
+    if op == "blendpd" and re.fullmatch(rf"{SSE_XMM},{SSE_SOURCE},0x[0-3]", args):
+        return 0
+    if op == "pextrb" and re.fullmatch(rf"{SSE_GPR},{SSE_XMM},0x[0-9a-f]", args):
+        return 0
+    if op == "pinsrd" and re.fullmatch(rf"{SSE_XMM},{SSE_GPR},0x[0-3]", args):
+        return 0
     if op in EVEX_KERNELS and evex_kernel(op, args):
         return 0
     # These three-operand instructions only write a vector. Packed
@@ -386,6 +406,10 @@ def delta(op, args):
     # CWDE sign-extends AX into EAX. The instruction has no operands.
     if op == "cwde" and not args:
         return 0
+    # LLVM shows a sign-extended immediate as negative. A 64-bit PUSH
+    # still consumes eight bytes even for the short immediate encoding.
+    if op == "push" and re.fullmatch(r"-0x[0-9a-f]{1,8}", args) and int(args, 16) >= -(1 << 31):
+        return 8
     if op == "push" and re.fullmatch(r"(?:0x[0-9a-f]+|QWORD PTR .+)", args):
         return 8
     if op in ("push", "pop") and re.fullmatch(r"r(?:[abcd]x|[ds]i|bp|[89]|1[0-5])", args):
@@ -610,8 +634,10 @@ def trace(functions, sizes, entry, allowed=None, runtime=(), scheduler=(), kerne
             elif (uses_base and not aligned and kind == images.WINDOWS and op == "lea" and
                   (base := re.fullmatch(r"rbp,\[rsp\+(0x[0-9a-f]+)\]", args))):
                 saved = depth - int(base[1], 16)
-            elif saved is not None and op == "and" and args in ("rsp,0xffffffffffffffc0", "rsp,-0x40"):
-                depth += 63
+            elif saved is not None and op == "and" and args in STACK_ALIGNMENT_PADDING:
+                # Rounding RSP down can cost up to alignment - 1 bytes.
+                # Keep that charge until the original base is restored.
+                depth += STACK_ALIGNMENT_PADDING[args]
                 aligned = True
             elif saved is not None and op == "mov" and args == "rsp,rbp":
                 depth, aligned = saved, False

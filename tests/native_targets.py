@@ -41,6 +41,73 @@ def pe(reserve=1 << 28):
 
 
 class LinkedTargets(unittest.TestCase):
+    def test_macho_intel_signed_immediates_and_frame_alignment(self):
+        def trace(*instructions):
+            code = {"f": list(enumerate(instructions, 1))}
+            return native.trace(code, {"f": 0}, "f", kind=images.MAC_X64)["frames"]["f"]["observed_sp_delta"]
+
+        for mask in ("-0x20", "0xffffffffffffffe0"):
+            with self.subTest(mask=mask):
+                self.assertEqual(trace("push rbp", "mov rbp,rsp", "and rsp," + mask,
+                                       "sub rsp,0x20", "push -0x1", "add rsp,0x8",
+                                       "mov rsp,rbp", "pop rbp", "ret"), 8 + 31 + 32 + 8)
+        self.assertEqual(trace("push -0x80000000", "pop rdi", "ret"), 8)
+        for bad in ("-0x80000001", "-0x", "-0x1,rsp", "-0x1 0x2"):
+            with self.subTest(bad=bad), self.assertRaises(Inconclusive):
+                native.delta("push", bad)
+        for body in (["and rsp,-0x20", "ret"],
+                     ["push rbp", "mov rbp,rsp", "and rsp,-0x30", "mov rsp,rbp", "pop rbp", "ret"],
+                     ["push rbp", "mov rbp,rsp", "and rsp,-0x20", "mov ebp,0x0",
+                      "mov rsp,rbp", "pop rbp", "ret"],
+                     ["push rbp", "mov rbp,rsp", "and rsp,-0x20", "add rsp,0x27", "ret"]):
+            with self.subTest(body=body), self.assertRaises(Inconclusive):
+                trace(*body)
+
+    def test_macho_intel_sse_operand_checks(self):
+        for op in ("pcmpeqq", "addsubpd", "haddpd", "pmuldq", "psadbw", "cmpunordpd", "packusdw"):
+            for operands in ("xmm0,xmm3", "xmm11,XMMWORD PTR [rip+0x5ae2]"):
+                with self.subTest(op=op, operands=operands):
+                    self.assertEqual(native.delta(op, operands), 0)
+            for operands in ("rsp,xmm0", "xmm16,xmm1", "xmm3,ymm5", "xmm0,DWORD PTR [rsp]"):
+                with self.subTest(op=op, operands=operands), self.assertRaises(Inconclusive):
+                    native.delta(op, operands)
+        for op, operands, invalid in (
+                ("blendpd", "xmm0,xmm1,0x2", ("xmm1,xmm0,0x4", "xmm1,rsp,0x1")),
+                ("pextrb", "eax,xmm1,0xa", ("esp,xmm1,0x4", "eax,xmm2,0x10")),
+                ("pinsrd", "xmm3,edx,0x1", ("xmm4,rdi,0x3", "xmm4,ecx,0x4"))):
+            with self.subTest(op=op):
+                self.assertEqual(native.delta(op, operands), 0)
+                for bad in invalid:
+                    with self.assertRaises(Inconclusive):
+                        native.delta(op, bad)
+
+    def test_arm64_queue_release_store_requires_unscaled_address_without_writeback(self):
+        def trace(args):
+            code = ["sub sp, sp, #0x20", "stlur " + args, "add sp, sp, #0x20", "ret"]
+            return native.trace({"f": list(enumerate(code, 1))}, {"f": 0}, "f",
+                                kind=images.MAC_ARM)["frames"]["f"]["observed_sp_delta"]
+        for args in ("x13, [x0, #0x8]", "xzr, [x0, #32]", "x8, [x1, #136]", "w0, [sp]",
+                     "wzr, [sp, #-0x100]", "x1, [x29, #0xff]"):
+            with self.subTest(args=args):
+                self.assertEqual(trace(args), 32)
+        for args in ("x1, [sp], #16", "x2, [x29, #8]!", "x1, [sp, x0]",
+                     "sp, [x2]", "w31, [x3]", "x8, [x2, #256]", "x0, [x2, #-257]"):
+            with self.subTest(args=args), self.assertRaises(Inconclusive):
+                trace(args)
+
+    def test_arm64_layout_and_search_reductions(self):
+        # LLVM's Mach-O printer can render UDOT without the vector operands.
+        for op in ("uaddw.2d v16, v16, v22", "uaddw2.2d v5, v5, v23",
+                   "udot", "udot.4s v1, v4, v0"):
+            with self.subTest(op=op):
+                body = ["sub sp, sp, #0x10", op, "add sp, sp, #0x10", "ret"]
+                report = native.trace({"f": list(enumerate(body, 1))}, {"f": 0}, "f",
+                                      kind=images.MAC_ARM)
+                self.assertEqual(report["frames"]["f"]["observed_sp_delta"], 16)
+        for op in ("uaddw.2d sp, v0, v1", "uaddw2.2d wsp, v0, v1", "udot.4s sp, v1, v2"):
+            with self.subTest(op=op), self.assertRaises(Inconclusive):
+                native.trace({"f": [(1, op), (2, "ret")]}, {"f": 0}, "f", kind=images.MAC_ARM)
+
     def test_x86_cwde_uses_only_the_accumulator(self):
         self.assertEqual(native.delta("cwde", ""), 0)
         self.assertEqual(native.delta("vpmovsxbq", "zmm0,QWORD PTR [rip+0xc21c]"), 0)

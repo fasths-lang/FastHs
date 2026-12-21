@@ -16,7 +16,7 @@ frintn frintp frintz fsqrt fsub ins lsl lslv lsr lsrv madd mls mneg mov movi mov
 movn movz mrs msub mul mvn mvni neg negs ngc ngcs nop orn orr rev rev16 rev32 rev64
 ror rorv rbit sbc sbcs sbfiz sbfx scvtf sdiv sha256h sha256h2 sha256su0 sha256su1
 shl shrn sli smaddl smov smsubl smulh smull sshl sshll sshll2 sshr sub subs sxtb sxth sxtw tbl trn1 tst
-ubfiz ubfx ucvtf udiv umaddl uminv umaxv umov umlal umlal2 umsubl umulh umull umull2 ushll ushll2 ushl
+ubfiz ubfx ucvtf udiv umaddl uminv umaxv umov umlal umlal2 umsubl umulh umull umull2 uaddw uaddw2 udot ushll ushll2 ushl
 ushr usra uxtb uxth uxtw xtn xtn2 yield zip1 zip2 uzp1 uzp2 addv uaddlv uaddlp lslv
 """.split())
 MEMORY = set("""
@@ -28,6 +28,12 @@ ld1 ld1r ld2 ld3 ld4 st1 st2 st3 st4 prfm
 IMM = r"#(-?(?:0x[0-9a-f]+|[0-9]+))"
 
 
+# STLUR is a release store with a signed nine-bit byte offset. It has
+# no pre-indexed or post-indexed encoding and never writes its base.
+REGISTER = r"(?:[0-9]|[12][0-9]|30)"
+RELEASE_STORE = re.compile(rf"[wx](?:{REGISTER}|zr), \[(?:x{REGISTER}|sp)(?:, {IMM})?\]")
+
+
 def step(op, args, depth):
     """Return the new distance below entry SP. Only constant adjustments
     are admissible. Never infer a frame size from a register's name."""
@@ -35,6 +41,10 @@ def step(op, args, depth):
     if op in ("sub", "add") and (m := re.fullmatch(r"sp, sp, " + IMM + r"(, lsl #(?:12|0xc))?", args)):
         offset = int(m[1], 0) << (12 if m[2] else 0)
         depth += offset if op == "sub" else -offset
+    elif op == "stlur":
+        store = RELEASE_STORE.fullmatch(args)
+        if not store or not -256 <= int(store[1] or "0", 0) <= 255:
+            raise Inconclusive("unsupported arm64 release store: " + args)
     elif base in MEMORY or re.fullmatch(r"(?:ldadd|ldset|ldclr|swp|cas)(?:a?l?)[bh]?", base):
         # A post-indexed replicate load can advance a GPR. Never treat a
         # changed frame pointer as a reliable source for an SP restore.
