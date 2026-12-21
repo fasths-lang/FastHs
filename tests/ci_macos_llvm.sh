@@ -31,3 +31,26 @@ export -f brew
 export root
 if RUNNER_ARCH=X64 bash tools/ci_macos_llvm.sh 2>/dev/null; then exit 1; fi
 test "$(wc -l < "$GITHUB_PATH")" -eq 2
+
+# The hosted Intel runner needs more time to compile whole suites. The
+# Apple Silicon, Linux and Windows budgets must remain unchanged.
+python3 -I -B - <<'PY'
+import os
+from pathlib import Path
+import runpy
+import sys
+from unittest.mock import patch
+
+for runner, arch, stack, full in (("macOS", "X64", 900, 6000),
+                                   ("macOS", "ARM64", 300, 1800),
+                                   ("Windows", "X64", 300, 1800),
+                                   ("Linux", "X64", 300, 1800)):
+    with patch.dict(os.environ, RUNNER_OS=runner, RUNNER_ARCH=arch):
+        for file, key, expected in (("tests/run.py", "STACK_SUITE_TIMEOUT", stack),
+                                    ("qa/gate.py", "REGRESSION_TIMEOUT", full)):
+            sys.path.insert(0, str(Path(file).resolve().parent))
+            actual = runpy.run_path(file)[key]
+            sys.path.pop(0)
+            if actual != expected:
+                raise AssertionError((runner, arch, file, expected, actual))
+PY

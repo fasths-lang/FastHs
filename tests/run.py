@@ -15,6 +15,8 @@ TESTS = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("FASTHS_DIR", TESTS.parent)).resolve()
 WIN = os.name == "nt"
 MAC = sys.platform == "darwin"
+# Only the aggregate build budget changes. Each executable retains its own limit.
+STACK_SUITE_TIMEOUT = 900 if (os.environ.get("RUNNER_OS") == "macOS" and os.environ.get("RUNNER_ARCH") == "X64") else 300
 EXT = ".exe" if WIN else ""
 FHS = Path(os.environ.get("FHS", ROOT / "bin" / ("fhs" + EXT))).resolve()
 RT = Path(os.environ.get("RT_C", ROOT / "rt/fastrt.c")).resolve()
@@ -1473,7 +1475,8 @@ def suite(tmp):
     checked([sys.executable, TESTS / "native_targets.py"], timeout=60)
     checked([sys.executable, TESTS / "ordered_float.py"], env=dict(ENV, FHS=str(FHS)), timeout=120)
     check("ordered floating-point reductions on supported targets", True)
-    checked([sys.executable, TESTS / "stack_gate.py"], env=dict(ENV, FHS=str(FHS)), timeout=300)
+    checked([sys.executable, TESTS / "stack_gate.py"], env=dict(ENV, FHS=str(FHS)),
+            timeout=STACK_SUITE_TIMEOUT)
     check("mandatory native stack, call depth and publication controls", True)
     if WIN or sys.platform.startswith("linux"):
         checked([sys.executable, TESTS / "paired_bench.py"], timeout=60)

@@ -17,6 +17,8 @@ import evidence as e
 ROOT = Path(__file__).resolve().parents[1]
 PY = sys.executable
 WIN = os.name == "nt"
+# Allow the hosted Intel Mac enough time for all the compiler invocations.
+REGRESSION_TIMEOUT = 6000 if (os.environ.get("RUNNER_OS") == "macOS" and os.environ.get("RUNNER_ARCH") == "X64") else 1800
 FHS = ROOT / "bin" / ("fhs.exe" if WIN else "fhs")
 LEVELS = ("pr", "nightly", "release", "native", "shard", "soak")
 CONTROL_SUITES = ("ffi", "profile", "runtime", "semantics", "mutation", "replay", "tests")
@@ -148,7 +150,8 @@ class Job:
         os.environ.update(FHS=str(FHS), FASTHS_DIR=str(ROOT))
         expanded = lvl in ("nightly", "release")
         if lvl not in ("shard", "soak"):
-            self.step("regression", [PY, "-u", "tests/run.py"], result_counts)
+            self.step("regression", [PY, "-u", "tests/run.py"], result_counts,
+                      timeout=REGRESSION_TIMEOUT)
             self.json_step("abi", ["qa/abi/check.py"], lambda data: e.abi(data, compiler))
         if lvl == "native":
             return
