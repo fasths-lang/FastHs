@@ -24,6 +24,7 @@ from ir import functions
 from proof import Proof, Refused
 import recursion
 import stack
+import z3
 
 
 GROW = """module Main where
@@ -358,6 +359,35 @@ class Machine(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(Refused) as failed:
                 certify(bad)
             self.assertEqual(failed.exception.details["status"], "counterexample")
+
+    def test_least_capacity_is_a_complete_witness(self):
+        # Any counterexample above the lower bound is also a counterexample
+        # at the lower bound. Prove both implications for all 64-bit inputs,
+        # including values where signed and unsigned comparisons disagree.
+        remaining, base, need = z3.BitVecs("remaining base need", 64)
+        old = z3.And(z3.UGE(remaining, base), z3.ULT(remaining, need))
+        new = z3.ULT(base, need)
+        witness = z3.substitute(old, (remaining, base))
+        proof = Proof({}, 5000)
+        proof.check("old counterexample implies new", z3.And(old, z3.Not(new)))
+        proof.check("new gives old counterexample", z3.And(new, z3.Not(witness)))
+
+    def test_stack_queries_have_no_symbolic_capacity_search(self):
+        from z3.z3util import get_vars
+
+        class Inspect(Proof):
+            def check(proof, name, condition, **kwargs):
+                self.assertEqual(get_vars(condition), [])
+                super().check(name, condition, **kwargs)
+
+        graph = dict(frames={"f": dict(charged_bytes=32), "exit": dict(charged_bytes=64)},
+                     calls={"f": ["f", "exit"], "exit": []}, tail_jumps={"f": [], "exit": []})
+        guarded = {"f": {"f"}}
+        stack_info = native.summarize(graph, "f", guarded=guarded, limit=2)
+        proof = Inspect({}, 5000)
+        stack.certify(proof, "f", stack_info, dict(max_stack=native.MAX_STACK,
+                      max_call_depth=native.MAX_CALL_DEPTH), guarded=guarded, limit=2)
+        self.assertEqual([q["result"] for q in proof.queries], ["unsat", "unsat"])
 
     def test_deep_graph_at_and_above_default(self):
         self.assertEqual((native.MAX_STACK, native.MAX_CALL_DEPTH), (104857600, 25600))

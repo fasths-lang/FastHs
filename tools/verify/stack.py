@@ -43,8 +43,10 @@ def certify(proof, entry, stack, policy, *, closed=False, guarded=None, limit=No
             raise Refused("resource_limit", f"{metric} bound {bound} exceeds budget {capacity}",
                           entry=entry, property=metric, bound=bound, budget=capacity,
                           call_path=stack["critical_path" if charge else "depth_path"])
-        remaining = z3.BitVec("remaining_" + label, 64)
-        slack = z3.BitVec("recursive_slack_" + label, 64)
+        # For each unsigned threshold T, there exists R >= B with R < T
+        # iff B < T. Use the least admissible capacity as the witness.
+        # This keeps every frame and edge in the solver query, without a
+        # symbolic search over thousands of overlapping capacity ranges.
         violations = [z3.ULT(z3.BitVecVal(capacity, 64), frames[entry][summary])]
         for name, frame in frames.items():
             own = frame[charge] if charge else 1
@@ -57,7 +59,8 @@ def certify(proof, entry, stack, policy, *, closed=False, guarded=None, limit=No
                 step = component["step_bytes"] if charge else 1
                 require(0 < base and 0 < step and frame[summary] == base + limit * step,
                         "inconsistent bounded recursion summary")
-            bad = [z3.ULT(remaining, own)]
+            available = z3.BitVecVal(base, 64)
+            violations.append(z3.ULT(available, own))
             tails = set(stack["tail_jumps"][name])
             for child in stack["calls"][name]:
                 cost = 0 if not closed and child in tails else own
@@ -66,10 +69,10 @@ def certify(proof, entry, stack, policy, *, closed=False, guarded=None, limit=No
                     # Both ends use the same B + rank * step. Subtract
                     # the child's bound from the available capacity. This
                     # slack is at least step (no wrap, even at rank one).
-                    violations.append(z3.And(z3.UGE(slack, step), z3.ULT(slack, cost)))
+                    violations.append(z3.ULT(z3.BitVecVal(step, 64), cost))
                 else:
-                    bad.append(z3.ULT(remaining, z3.BitVecVal(cost, 64) + frames[child][summary]))
-            violations.append(z3.And(z3.UGE(remaining, base), z3.Or(*bad)))
+                    required = z3.BitVecVal(cost, 64) + frames[child][summary]
+                    violations.append(z3.ULT(available, required))
         suffix = " (closed entry)" if closed else ""
         proof.check("native stack " + label + suffix, z3.Or(*violations), entry=entry)
 

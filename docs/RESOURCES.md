@@ -21,6 +21,12 @@ Read `bytes` as the bound on the analyzed frames. Provision at least `required_s
 
 On macOS, the ordinary profile resolves the POSIX clock and socket functions used by `System.Time` and `Network.Socket` through the Mach-O import stubs. Library internals consume the external reserve. If a call has no matching stub or the mapping is ambiguous, verification fails. The closed profile rejects these external calls.
 
+## How the stack bound is checked
+
+The verifier checks every frame and outgoing edge against the advertised subtree bound. A frame needs room for its own stack use. An ordinary call also needs room for the child. A verified tail jump can reuse the caller's space. Guarded recursion requires a separate check of the capacity released by one unit of the recursion budget.
+
+For a lower bound `B` and a requirement `T`, a failure at any unsigned capacity `R >= B` is possible exactly when `B < T`. Taking `R = B` witnesses the failure. The [stack tests](../tests/stack_gate.py) prove both implications over 64-bit values and exercise the default depth boundary. Z3 still checks both byte and call-depth obligations. A timeout or unknown result blocks publication.
+
 ## Try the failure paths
 
 1. Repeat the compile with `-O0` and a fresh name. A growing recursive native call prevents publication. Inspect the diagnostic and retained IR.
