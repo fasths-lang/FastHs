@@ -27,6 +27,8 @@ The compiler, REPL, formatter and language server have recursive parsers and dep
 
 Every host compiles `src/Main.hs` from the checkout using the same relative paths and writes the LLVM IR in binary mode. On Windows, `bootstrap\build.ps1` automatically discovers LLVM `clang.exe`, Visual Studio (including Insiders / Build Tools), and the Windows SDK, and precompiles `rt/fastrt.o` and `rt/parallel.o` with zero MSYS2 required; `fhs` also auto-discovers `lib/` and `rt/` from its executable directory. [Platform prerequisites](../README.md#quick-start)
 
+The hosted Intel macOS job uses the LLVM 18 installation on the runner image. The Apple Silicon job uses Homebrew’s current LLVM. Both jobs run the same bootstrap and native program checks. See the [tool selection script](../tools/ci_macos_llvm.sh).
+
 ## 3. Verified fixpoint
 
 Linux x86-64, Windows x64, macOS arm64 and macOS x86-64 compare the decompressed seed, `bin/fhs.ll` and `build/fhs-stage3.ll` byte for byte. The digest changes when the seed changes. To print the SHA-256 of the uncompressed seed for this checkout, run the following command from the repository root.

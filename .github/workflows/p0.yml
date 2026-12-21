@@ -62,9 +62,7 @@ jobs:
           python -m pip install --only-binary=:all: --target build/verify-python -r tools/verify/requirements.txt
       - name: Select LLVM tools for both macOS architectures
         if: runner.os == 'macOS'
-        run: |
-          brew list llvm >/dev/null 2>&1 || brew install llvm
-          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+        run: bash tools/ci_macos_llvm.sh
       - name: Native bootstrap, regressions and C ABI
         if: runner.os != 'Windows'
         run: python3 qa/gate.py native --out build/proof
