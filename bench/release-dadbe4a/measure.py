@@ -2,7 +2,6 @@
 import argparse
 from hashlib import sha256
 import json
-import math
 import os
 from pathlib import Path
 import random
@@ -74,9 +73,9 @@ def sources(d, case):
             "Rust": p/"kernels.rs"}
 
 
-def build(tool, src, d, tree, flags=("-O2",), rss=False):
+def build(tool, src, d, tree, flags=("-O2",), rss=False, relative=False):
     exe = d/"app"
-    env = dict(os.environ, FASTHS_DIR=str(tree), LC_ALL="C.UTF-8")
+    env = dict(os.environ, FASTHS_DIR="." if relative else str(tree), LC_ALL="C.UTF-8")
     args = {"Rust": ["rustc", "--edition=2024", "-C", "opt-level=2"],
             "Clang": ["clang", "-O2"],
             "GHC": ["ghc", "-O2", "-v0", "-fforce-recomp", "-outputdir", d]}
@@ -192,21 +191,27 @@ def compile_tests(args, d, verification):
         print("build", case, flush=True)
         ref, products = None, {}
         samples = {t: [] for t in files}
-        verify_output = {}
+        parent_proof = None
         if not verification:
             data, _, want, _ = fixture(d, case, 23 if case == "fib" else 1337)
         # The final extra builds with GNU time are exclusively for RSS.
         for seed, i, order in [*blocks(files), (None, 0, list(files))]:
             for tool in order:
                 with tempfile.TemporaryDirectory(dir=d) as tmp:
-                    app, meta = build(tool, files[tool], Path(tmp), refs.get(tool, ROOT), rss=seed is None)
+                    # A library path is embedded in two SIMD failure strings. Use the
+                    # same relative lookup root in every checkout for this fixture.
+                    app, meta = build(tool, files[tool], Path(tmp), refs.get(tool, ROOT),
+                                      rss=seed is None, relative=case == "simd")
                     if verification:
                         out = sp.check_output([app], timeout=15)
                         fp = sha256(out).hexdigest()
                         ref = ref or fp
                         check(ref == fp, (tool, case, out))
                         meta["output"] = fp
-                        verify_output[tool] = fp
+                        if tool in ("FastHs", "parent"):
+                            fingerprint = tuple(meta[k] for k in ("ir", "binary", "stack", "frames"))
+                            parent_proof = parent_proof or fingerprint
+                            check(fingerprint == parent_proof, (case, tool, "changed proof input"))
                     else:
                         sample([app], data, want)
                     if seed is None:

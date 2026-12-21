@@ -96,5 +96,20 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual(c["ns"][name], m.statistics.median(ns))
 
 
+    def test_verify(self):
+        rows = load("verify")
+        self.assertEqual(rows.keys(), m.FILES.keys())
+        for r in rows.values():
+            self.assertEqual(set(r["ns"]), {"FastHs", "rc1", "parent"})
+            for t, samples in r["ns"].items():
+                self.assertEqual(len(samples), 30)
+                self.assertGreater(min(samples), 0)
+                self.assertGreater(r["product"][t]["queries"], 0)
+            for key in ("source", "output"):
+                self.assertEqual(len({x[key] for x in r["product"].values()}), 1)
+            for key in ("ir", "binary", "stack", "frames"):
+                self.assertEqual(r["product"]["FastHs"][key], r["product"]["parent"][key])
+
+
 if __name__ == "__main__":
     unittest.main()
