@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
+import report
 import measure as m
 
 
@@ -182,6 +183,29 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(decisions[0]["reason"], decisions[-1]["reason"])
         self.assertIn("andn", decisions[0]["reason"])
         self.assertEqual(decisions[4]["fixtures"], 201)
+
+    def test_summary(self):
+        import csv
+        with (m.HERE/"summary.csv").open(newline="") as file:
+            rows = list(csv.DictReader(file))
+        self.assertEqual(len(rows), 1110)
+        self.assertEqual(len(rows), len({tuple(row[k] for k in ("suite", "case", "input", "tool"))
+                                        for row in rows}))
+        for row in rows:
+            self.assertTrue(0 < float(row["min_ms"]) <= float(row["median_ms"]) <= float(row["max_ms"]))
+            if row["verdict"]:
+                self.assertLessEqual(float(row["ci_low"]), float(row["ci_high"]))
+        self.assertEqual(report.ratio([100]*30, [200]*30, 2), (0.5, 0.5, 0.5, "reference faster"))
+        self.assertEqual(report.ratio([99]*30, [100]*30, 2)[3], "inconclusive")
+        self.assertEqual(report.ratio([80, 80, 130]*10, [100]*30, 2)[3], "inconclusive")
+        with self.assertRaises(ValueError):
+            report.ratio([1, 2], [1], 1)
+        for name in "ab":
+            group = [r for r in rows if r["suite"] == "race-"+name and r["tool"] == "Rattle"]
+            large = group[2::2]
+            self.assertEqual(len(large), 11)
+            self.assertEqual(sum(float(r["reference_over_tool"]) < 1 for r in large), 10)
+            self.assertEqual(sum(r["verdict"] == "reference faster" for r in large), 8)
 
 
 if __name__ == "__main__":
