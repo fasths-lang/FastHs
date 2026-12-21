@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "contracts": [
+    {
+      "entry": "meter_step",
+      "inputs": ["state", "event"],
+      "ensures": "result == state * 33 + event"
+    }
+  ]
+}

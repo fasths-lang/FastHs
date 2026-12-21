@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FastHs Studio · 3D physics studio</title>
+<style>{{STYLE}}</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="29" height="32" viewBox="0 0 32 32"><path fill="#66edcb" d="M3 7 16 0l13 7-13 7zM3 10l11.5 6.5V31L3 24z"/><path fill="#29b596" d="m17.5 16.5 11.5-6.5v7l-11.5 6.5z"/></svg>FastHs <b>Studio</b></div>
+  <div class="bar"></div>
+  <div class="dropdown"><i data-icon="layers"></i><select id="preset" aria-label="Switch scene">
+    <option value="wall">Impact lab</option><option value="domino">Domino path</option><option value="tower">Balance tower</option>
+    <option value="rain">Falling spheres</option><option value="bounce">High speed</option><option value="chain">Pendulum chain</option>
+    <option value="fabric">Hanging cloth</option><option value="jelly">Soft body</option><option value="armature">Armature</option>
+    <option value="rotor">Rotating sweep</option><option value="net">Elastic net</option><option value="cargo">Offset box</option><option value="workshop">Boolean solids</option>
+    <option value="thread">Ring test</option><option value="materials">Materials</option><option value="sculpt">Mesh modeling</option><option value="empty">Empty scene</option><option value="custom" hidden>Imported scene</option>
+  </select><i data-icon="down"></i></div>
+  <div class="bar small"></div>
+  <button id="undo" data-icon="undo" title="Undo Ctrl+Z"></button>
+  <button id="redo" data-icon="redo" title="Redo Ctrl+Y"></button>
+  <div class="fill"></div>
+  <button id="open" data-icon="folder" title="Open scene JSON or import OBJ Model"><span>Open</span></button>
+  <input type="file" id="file" accept="application/json,.json,.obj" hidden>
+  <button id="save" data-icon="save" title="Save scene JSON · Ctrl+S"><span>Save</span></button>
+  <div class="bar small"></div>
+  <button id="export" data-icon="camera" class="accent" title="Save clean PNG Snapshot">Render image</button>
+  <button id="traceOpen" data-icon="ball" title="Offline path tracing"><span>Path trace</span></button>
+</header>
+<main>
+<section id="viewport">
+  <canvas id="canvas" tabindex="0" aria-label="3D scene, Drag background to orbit, Scroll to zoom, Right drag to pan"></canvas>
+  <div class="viewtop">
+    <div class="tools">
+      <button id="add" title="Add geometry" data-icon="plus">Add<i data-icon="down"></i></button>
+      <div class="bar"></div>
+      <button id="perspective" title="Toggle perspective and orthographic camera" data-icon="cube">Perspective</button>
+      <button id="editMesh" data-icon="mesh" title="Object or mesh mode · Tab">Modeling</button>
+    </div>
+    <div class="fill"></div>
+    <div class="tools">
+      <button id="solid" class="active" data-icon="ball" title="Material view"></button>
+      <button id="wire" data-icon="mesh" title="Wireframe"></button>
+      <div class="bar"></div>
+      <button id="grid" class="active" data-icon="grid" title="Scene grid"></button>
+      <button id="fit" data-icon="focus" title="Focus selection · F"></button>
+      <button id="home" data-icon="home" title="Reset camera · H"></button>
+    </div>
+  </div>
+  <div id="primitives" class="menu" hidden>
+    <button id="addBox" data-icon="cube">Cube</button>
+    <button id="addSphere" data-icon="ball">Sphere</button>
+    <button id="addCylinder" data-icon="cylinder">Cylinder</button>
+    <button id="addTorus" data-icon="torus">Torus</button>
+    <button id="addFloor" data-icon="floor">Fixed platform</button>
+    <button id="addMesh" data-icon="folder">Import OBJ</button>
+  </div>
+  <div class="toolbar tools">
+    <button id="select" data-icon="select" title="Select · Q"></button>
+    <button id="move" data-icon="move" title="Move · W"></button>
+    <button id="rotate" data-icon="rotate" title="Rotation · E"></button>
+    <button id="scale" data-icon="scale" title="Scale · R"></button>
+    <button id="kick" data-icon="kick" title="Strike dynamic body along view · T"></button>
+    <div class="bar"></div>
+    <button id="duplicate" data-icon="copy" title="Duplicate · Ctrl+D"></button>
+    <button id="remove" data-icon="trash" title="Remove · Delete"></button>
+  </div>
+  <svg id="axes" viewBox="0 0 100 100"></svg>
+  <svg id="gizmo"></svg>
+  <svg id="guides"></svg>
+  <div id="editTools" class="tools" hidden>
+    <select id="component" aria-label="Element"><option value="face">Faces</option><option value="edge">Edge</option><option value="vertex">Vertex</option><option value="brush">Sculpt</option></select>
+    <label id="brushRadius" hidden>Radius m <input type="number" id="brushWidth" min="0.05" max="8" step=".05" value=".8"></label>
+    <input type="number" id="amount" step="0.05" min="-5" max="5" value="0.25" aria-label="Amount">
+    <select id="operation" aria-label="Mesh tools">
+      <option value="extrude">Extrude</option><option value="inset">Inset</option>
+      <option value="loop">Loop cut</option><option value="bevel">Bevel all</option><option value="shell">Solidify</option>
+      <option value="x">Move X</option><option value="y">Move Y</option><option value="z">Move Z</option>
+      <option value="scale">Scale selection</option><option value="split">Split edge</option>
+      <option value="delete">Delete face</option><option value="flip">Flip normals</option>
+      <option value="fill">Fill face</option><option value="weld">Merge vertices</option>
+      <option value="divide">Subdivide mesh</option><option value="catmull">Subdivision surface</option>
+      <option value="mirror">Mirror X</option><option value="tri">Triangulate</option><option value="smooth">Smooth</option>
+    </select>
+    <button id="applyEdit" class="accent">Apply</button>
+    <span id="meshInfo"></span>
+  </div>
+  <div id="info"><strong id="selname"></strong><span id="stats"></span></div>
+  <div id="hint">Drag to orbit　·　Right drag to pan　·　Scroll to zoom</div>
+  <div id="notice" role="status" hidden></div>
+</section>
+<section id="timeline">
+  <div class="player">
+    <label class="title"><i data-icon="timeline"></i>Timeline</label>
+    <div class="fill"></div>
+    <button id="first" data-icon="first" title="First frame"></button>
+    <button id="back" data-icon="back" title="Previous frame"></button>
+    <button id="play" class="accent" data-icon="play" title="Play or pause · Space"></button>
+    <button id="next" data-icon="next" title="Next frame"></button>
+    <button id="loop" data-icon="loop" title="Loop"></button>
+    <div class="fill"></div>
+    <select id="speed" title="Speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select>
+    <span class="frame"><b id="frame">000</b> / 360</span>
+  </div>
+  <div id="scrub"><div id="ruler"></div><div id="track"><div id="played"></div></div><div id="cursor"></div>
+    <input id="time" type="range" min="0" max="360" value="0" aria-label="Timeline frames"></div>
+</section>
+<aside>
+  <div class="scene">
+    <div class="heading"><i data-icon="layers"></i>Scene collection <span id="count"></span><div class="fill"></div>
+      <button id="obj" data-icon="download" title="Export geometry as Wavefront OBJ">OBJ</button></div>
+    <div id="outliner"></div>
+  </div>
+  <div class="heading properties"><i data-icon="tune"></i>Object properties<div class="fill"></div>
+    <button id="focus" data-icon="focus" title="Focus selection"></button></div>
+  <div id="properties">
+    <div class="object"><i id="swatch"></i><input id="name" maxlength="42" aria-label="Name"><i data-icon="pen"></i></div>
+    <details id="atelier"><summary>Modeling and modifiers <em id="modCount"></em></summary>
+      <label>Boolean operand<select id="operand" aria-label="Boolean operand"></select></label>
+      <label>Precision<select id="precision"><option value="rational">Exact · Rational</option><option value="fast">Fast · Float</option></select></label>
+      <div class="lineup"><select id="boolKind" aria-label="Boolean"><option value="subtract">Difference</option><option value="union">Union</option><option value="intersect">Intersection</option></select>
+        <button id="boolApply" title="Use current shape, Replace both objects with result, Undo available">Merge result</button></div>
+      <div class="lineup"><input id="voxels" aria-label="Voxels on longest axis" type="number" min="4" max="40" step="1" value="16"><button id="retopo" title="Voxelize closed solids, Keep outer quads">Quad remesh</button></div>
+      <div class="lineup"><button id="uvOpen">Edit UV</button><span id="uvInfo"></span></div>
+      <div class="lineup"><select id="modKind" aria-label="Modifiers"></select><button id="addMod">＋ Modifiers</button></div>
+      <div id="stack"></div>
+      <button id="bake" class="accent">Apply stack</button>
+      <small id="modelHelp"></small>
+    </details>
+    <details id="animPanel"><summary>Bones and soft bodies</summary>
+      <label>Deform<select id="deform"><option value="none">None</option><option value="rig">Auto rig</option><option value="cloth">Cloth</option><option value="volume">Soft solid</option></select></label>
+      <div id="rigOptions" hidden>
+        <label>Bone count<input id="boneCount" type="number" min="2" max="8" step="1"></label>
+        <label>Active bone<select id="boneIndex"></select></label>
+        <label>Local rotation ° <span class="rigAngles"><input id="angleX" type="number" aria-label="Rotation X"><input id="angleY" type="number" aria-label="Rotation Y"><input id="angleZ" type="number" aria-label="Rotation Z"></span></label>
+        <div class="keyButtons"><button id="setKey">Insert key</button><button id="dropKey">Delete key</button></div>
+        <div id="keys"></div>
+        <label>End target m<span class="rigAngles"><input id="goalX" aria-label="Target X" type="number" value="2" step=".1"><input id="goalY" aria-label="Target Y" type="number" value="1.4" step=".1"><input id="goalZ" aria-label="Target Z" type="number" value="0" step=".1"></span></label>
+        <button id="solveIK" class="accent">IK Solve and key</button>
+      </div>
+      <div id="softOptions" hidden>
+        <label>Compliance<input type="number" id="softness" min="0" max=".001" step=".000001"></label>
+        <label>Pin top edge<input type="checkbox" id="pinTop"></label>
+        <label>Self-collision diameter m<input type="number" id="selfSize" min="0" max="2" step=".01" title="0 to disable"></label>
+        <label>Vertex-face, edge-edge self-collision<input type="checkbox" id="surfaceContact"></label>
+        <label>Two-way rigid body coupling<input type="checkbox" id="coupled"></label>
+        <label title="Soft particles collide with mesh triangles, Preserve holes.Use bounding box when off.">Triangle collisions<input type="checkbox" id="meshContact"></label>
+      </div>
+      <button id="freeze" hidden>Convert to mesh</button>
+    </details>
+    <details open><summary>Transform <em>m / °</em></summary><div id="transform"></div></details>
+    <details open><summary>Surface</summary>
+      <div class="colors"><input type="color" title="Custom color" id="color"></div>
+      <label>Roughness<input type="range" min="0" max="1" step=".01" id="rough"><output for="rough"></output></label>
+      <label>Emission · Path trace<input id="emission" type="number" min="0" max="100" step=".25" value="0"></label>
+      <div class="lineup"><button id="editMaterial">Material nodes</button><span id="materialInfo"></span></div>
+    </details>
+    <details open><summary>Rigid body</summary>
+      <label>Continuous collision · Global<input id="ccd" type="checkbox"></label>
+      <label>Joint target<select id="linkTarget"></select></label>
+      <label>Joint type<select id="jointKind"><option value="none">None</option><option value="distance">Rod</option><option value="socket">Ball joint</option><option value="hinge">Hinge · Z</option></select></label>
+      <div id="proxy" hidden>Oriented bounds for custom meshes</div>
+      <label>Type<select id="motion"><option value="dynamic">Dynamic</option><option value="static">Static collider</option></select></label>
+      <label>Mass (kg)<input type="number" id="mass" min=".01" max="10000" step=".5"></label>
+      <label>Friction<input type="range" id="mu" min="0" max="2" step=".01"><output for="mu"></output></label>
+      <label>Restitution<input type="range" id="bounce" min="0" max="1" step=".01"><output for="bounce"></output></label>
+      <div id="velocity"></div>
+    </details>
+  </div>
+  <div id="noSelection" hidden>Select or add an object to edit its properties</div>
+  <div class="world"><label><i data-icon="gravity"></i>Gravity<input type="number" id="gravity" min="-50" max="50" step=".1" value="-9.81"><em>m/s²</em></label></div>
+</aside>
+</main>
+<dialog id="uvDialog">
+  <div class="dialogBar"><strong>UV Edit</strong><span id="uvStatus"></span><div class="fill"></div><button id="uvCancel">Cancel</button><button class="accent" id="uvSave">Save UV</button></div>
+  <div class="dialogBar">
+    <select id="uvMethod" aria-label="Projection"><option value="atlas">Per face</option><option value="box">Cube</option><option value="xy">Front</option><option value="xz">Top</option><option value="sphere">Spherical</option></select>
+    <button id="unwrap">Unwrap</button>
+    <select id="uvMode" aria-label="UV Select"><option value="face">Face</option><option value="point">Point</option><option value="all">All</option></select>
+    <button id="uvRotate" title="Rotation 90°">Rotation 90°</button><button id="uvShrink">Zoom out</button><button id="uvGrow">Zoom in</button>
+    <button id="uvFit">Fit</button>
+  </div>
+  <div class="uvViews">
+    <canvas id="uvCanvas" width="850" height="850" aria-label="UV plane"></canvas>
+    <canvas id="uvPreview" width="720" height="720" aria-label="3D checker preview"></canvas>
+  </div>
+  <small>Drag faces or vertices · Shift Multi-select · Drag the preview to orbit · Checker units UV Region</small>
+</dialog>
+<dialog id="materialDialog">
+  <div class="dialogBar"><strong>Material nodes</strong><span>Path trace</span><div class="fill"></div>
+    <button id="clearMaterial">Clear</button><button id="cancelMaterial">Cancel</button><button id="saveMaterial" class="accent">Apply material</button></div>
+  <div class="dialogBar"><select id="materialPreset" aria-label="Preset"><option value="tile">Two-tone glaze</option><option value="ore">Rock and metal</option><option value="stripe">Glowing stripes</option><option value="glass">Crystal glass</option></select>
+   <button id="loadMaterial">Load preset</button><div class="fill"></div><select id="nodeType" aria-label="Node type"></select><button id="addNode">＋ Add node</button></div>
+  <div class="nodeLayout"><div><canvas width="224" height="224" id="nodePreview" aria-label="Sphere preview"></canvas><small id="previewInfo"></small></div><div id="nodeList"></div></div><div id="outputs"></div>
+  <div class="dialogBar"><label><input type="checkbox" id="glass">Glass</label><label>IOR<input type="number" id="ior" min="1" max="3" step=".01" value="1.5"></label><small id="nodeHint"></small></div>
+</dialog>
+<dialog id="traceDialog">
+  <div class="dialogBar"><strong>Path trace</strong><span id="traceStatus" role="status"></span><div class="fill"></div><button id="traceSave" disabled>Save PNG</button><button id="traceClose">Close</button></div>
+  <div id="traceView"><canvas id="traceCanvas" width="640" height="360"></canvas></div>
+  <progress id="traceProgress" value="0" max="1"></progress>
+  <div class="dialogBar">
+    <label>Device<select id="traceEngine"><option value="auto">Auto</option><option value="gpu">WebGPU</option><option value="cpu">CPU</option></select></label>
+    <label>Denoise<select id="traceFilter"><option value="0">Close</option><option value="1">Light</option><option value="2">Normal</option><option value="3">Strong</option></select></label>
+    <button id="traceCompare" hidden>Original</button><span id="traceDevice"></span>
+    <div class="fill"></div><button id="traceExport" title="Export frame for Windows native DXR renderer">Export DXR Frame</button>
+  </div>
+  <div class="dialogBar">
+    <label>Width<select id="traceWidth"><option>320</option><option selected>640</option><option>960</option><option>1280</option><option>1920</option></select></label>
+    <label>Aspect<select id="traceAspect"><option value="view">Viewport</option><option value="wide">16∶9</option><option value="square">1∶1</option></select></label>
+    <label>Samples per pixel<select id="traceSamples"><option>2</option><option selected>8</option><option>32</option><option>64</option><option>128</option></select></label>
+    <label>Bounces<input id="traceDepth" type="number" min="1" max="12" value="5"></label>
+    <label>Area light<input id="traceLight" type="number" min="0" max="500" value="30"></label>
+    <div class="fill"></div><button id="traceStop" disabled>Stop</button><button class="accent" id="traceStart">Render</button>
+  </div>
+</dialog>
+<script>
+"use strict";
+const LIMIT=1024;
+const wasmBytes=Uint8Array.from(atob('{{WASM}}'),c=>c.charCodeAt(0));
+{{WORLD}}
+{{RENDERER}}
+{{MESH}}
+{{MODELING}}
+{{MOTION}}
+{{TOPOLOGY}}
+{{ATELIER}}
+{{UV}}
+const traceShader=String.raw`{{WGSL}}`;
+{{COMPUTE}}
+{{MATERIAL}}
+{{TRACER}}
+{{EDITOR}}
+</script>
+</body>
+</html>

@@ -1,0 +1,478 @@
+{
+  "status": "dynamically_tested",
+  "platform": "Linux",
+  "machine": "x86_64",
+  "target": "x86_64-pc-linux-gnu",
+  "levels": [
+    "-O0",
+    "-O1",
+    "-O2"
+  ],
+  "checks": [
+    {
+      "name": "abi-O0/recursive-newtype",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "abi-O0/compile",
+      "status": "dynamically_tested",
+      "exit": 0,
+      "artifact_sha256": "4ad802ac971ad642d845df9e26a790ace79b85fa2bd87184dc5dafdfd45d2a1e"
+    },
+    {
+      "name": "abi-O0/signatures",
+      "status": "statically_established"
+    },
+    {
+      "name": "abi-O0/call-return",
+      "status": "dynamically_tested",
+      "exit": 0
+    },
+    {
+      "name": "abi-O1/recursive-newtype",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "abi-O1/compile",
+      "status": "dynamically_tested",
+      "exit": 0,
+      "artifact_sha256": "f535bd2ddf04aaaa855be1d065541a124300c4d3f8d41d3f8edbbedb42caaa19"
+    },
+    {
+      "name": "abi-O1/signatures",
+      "status": "statically_established"
+    },
+    {
+      "name": "abi-O1/call-return",
+      "status": "dynamically_tested",
+      "exit": 0
+    },
+    {
+      "name": "abi-O2/recursive-newtype",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "abi-O2/compile",
+      "status": "dynamically_tested",
+      "exit": 0,
+      "artifact_sha256": "a4c426fb0970c09fe9da64937b04e49442678f35a2cbeccc5a910c9a2a1d82aa"
+    },
+    {
+      "name": "abi-O2/signatures",
+      "status": "statically_established"
+    },
+    {
+      "name": "abi-O2/call-return",
+      "status": "dynamically_tested",
+      "exit": 0
+    },
+    {
+      "name": "marshal-O0/compile",
+      "status": "dynamically_tested",
+      "exit": 0,
+      "artifact_sha256": "e8f841c53cfc4b484a52b16a0f72bd3157971ce9cac7df4a1dd67706ba9544a4"
+    },
+    {
+      "name": "marshal-O0/grow-shrink-alignment",
+      "status": "dynamically_tested",
+      "exit": 0
+    },
+    {
+      "name": "marshal-O0/negative-malloc",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O0/header-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O0/zero-alignment",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O0/odd-alignment",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O0/alignment-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O0/negative-count",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O0/count-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O0/terminator-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O0/negative-realloc",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O0/realloc-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O0/copy-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O0/offset-underflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O0/copy-control",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O0/header-one-short",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O0/header-exact",
+      "status": "dynamically_tested",
+      "exit": 0
+    },
+    {
+      "name": "marshal-O0/move-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O0/alloca-terminator-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O0/negative-alignment",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O0/negative-calloc",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O0/realloc-terminator-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/compile",
+      "status": "dynamically_tested",
+      "exit": 0,
+      "artifact_sha256": "883739bcee5e0dde6fc4fc4ef774ff8b11a84226570a7ffe0ff7200c015d919e"
+    },
+    {
+      "name": "marshal-O1/grow-shrink-alignment",
+      "status": "dynamically_tested",
+      "exit": 0
+    },
+    {
+      "name": "marshal-O1/negative-malloc",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/header-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/zero-alignment",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/odd-alignment",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/alignment-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/negative-count",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/count-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/terminator-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/negative-realloc",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/realloc-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/copy-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/offset-underflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/copy-control",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/header-one-short",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/header-exact",
+      "status": "dynamically_tested",
+      "exit": 0
+    },
+    {
+      "name": "marshal-O1/move-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/alloca-terminator-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/negative-alignment",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/negative-calloc",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O1/realloc-terminator-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/compile",
+      "status": "dynamically_tested",
+      "exit": 0,
+      "artifact_sha256": "677e28172183bc016b372b2d4e9a2b31a08d7a5a6f08523e18839c602e97f9a8"
+    },
+    {
+      "name": "marshal-O2/grow-shrink-alignment",
+      "status": "dynamically_tested",
+      "exit": 0
+    },
+    {
+      "name": "marshal-O2/negative-malloc",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/header-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/zero-alignment",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/odd-alignment",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/alignment-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/negative-count",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/count-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/terminator-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/negative-realloc",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/realloc-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/copy-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/offset-underflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/copy-control",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/header-one-short",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/header-exact",
+      "status": "dynamically_tested",
+      "exit": 0
+    },
+    {
+      "name": "marshal-O2/move-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/alloca-terminator-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/negative-alignment",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/negative-calloc",
+      "status": "dynamically_tested",
+      "exit": 1
+    },
+    {
+      "name": "marshal-O2/realloc-terminator-overflow",
+      "status": "dynamically_tested",
+      "exit": 1
+    }
+  ],
+  "passed": 78,
+  "failed": 0,
+  "compiler_sha256": "0480a776cfbb0717e9942dfebb7aa38e653055f5e0d3debcef9c55dbceabf8c7",
+  "c_signatures": {
+    "abi_i8": [
+      "i64",
+      "i8 signext"
+    ],
+    "abi_i16": [
+      "i64",
+      "i16 signext"
+    ],
+    "abi_u8": [
+      "i64",
+      "i8 zeroext"
+    ],
+    "abi_u16": [
+      "i64",
+      "i16 zeroext"
+    ],
+    "abi_invert": [
+      "i8 zeroext",
+      "i8 zeroext"
+    ],
+    "abi_neg": [
+      "i16 signext",
+      "i16 signext"
+    ],
+    "abi_wrapped_neg": [
+      "i16 signext",
+      "i16 signext"
+    ],
+    "abi_wrapped_ptr": [
+      "i64",
+      "ptr"
+    ],
+    "abi_mixed": [
+      "ptr",
+      "i8 signext",
+      "float",
+      "i16 zeroext",
+      "double",
+      "i32",
+      "i32",
+      "i64",
+      "i64",
+      "i64",
+      "ptr"
+    ],
+    "abi_exports": [
+      "i64"
+    ],
+    "abi_sub16": [
+      "i16 signext",
+      "i16 signext",
+      "i16 signext"
+    ],
+    "abi_byte8": [
+      "i8 zeroext",
+      "i8 zeroext"
+    ],
+    "abi_affine": [
+      "double",
+      "float",
+      "double"
+    ],
+    "abi_wrapped_plus": [
+      "i16 signext",
+      "i16 signext"
+    ]
+  },
+  "probe_contract_sha256": "05fb7577c08ef0e7e81839efe9924d11f1013c12bef07515023d2b51a2b5b7d6"
+}

@@ -1,0 +1,1 @@
+deriving Bounded requires an enumeration or a single constructor

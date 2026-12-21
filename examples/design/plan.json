@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "functions": {
+    "Delivery.final": {
+      "owner": "Imaging",
+      "acceptance": [{"kind": "test", "file": "pixels.json"}]
+    },
+    "Render.denoise": {"owner": "Imaging"}
+  }
+}

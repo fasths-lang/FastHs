@@ -1,0 +1,310 @@
+module Fhs.MirMemory where
+import Fhs.Util
+import Fhs.StrMap
+import Fhs.Types
+import Fhs.Mir
+import Fhs.MirFunctions (sameOperand)
+import Fhs.MirOpt (totalPrim)
+
+-- End cursor, peak reservation and maximum extra depth, relative to an
+-- aligned region start. A nested region restores its parent's cursor.
+data Usage = Usage Int Int Int
+-- A returned view remains live in the caller. A reader cannot store the
+-- argument or return any alias of it. Unknown includes concurrent captures.
+data ParamUse = UnknownUse | Inspected | Forwarded
+data Summary = Summary (Maybe Usage) [ParamUse]
+type MemoryFacts = StrMap Summary
+
+emptyUsage :: Usage
+emptyUsage = Usage 0 0 0
+
+-- Keep all intermediate additions in range and decline larger proofs.
+proofLimit :: Int
+proofLimit = 1152921504606846976
+
+advance :: Usage -> Usage -> Maybe Usage
+advance (Usage a p d) (Usage b q e) =
+  if a+q > proofLimit then Nothing else Just (Usage (a+b) (max p (a+q)) (max d e))
+
+alternative :: Maybe Usage -> Maybe Usage -> Maybe Usage
+alternative (Just (Usage a p d)) (Just (Usage b q e)) =
+  Just (Usage (max a b) (max p q) (max d e))
+alternative _ _ = Nothing
+
+-- Use an upper bound for each payload, even for one-byte empty structs
+-- nested inside other structs. Boxed children contribute a pointer only.
+upperSize :: [Layout] -> MTy -> Int
+upperSize ls (MData i) =
+  let ly = nth ls i
+      add a t = min proofLimit (a + upperSize ls t)
+      payload = foldl (\n (_,ts) -> max n (foldl add 0 ts)) 0 (lyCons ly)
+  in max 8 (min proofLimit (payload + if layoutHasTag ly then 8 else 0))
+upperSize ls t = mtySize ls t
+
+allocation :: Int -> Maybe Usage
+allocation n =
+  if n < 0 || n >= proofLimit then Nothing
+  else let bytes = max 8 (quot (n+7) 8 * 8)
+       in Just (Usage bytes bytes 0)
+
+rhsUsage :: [Layout] -> MemoryFacts -> Slots -> MVar -> MRhs -> Maybe Usage
+rhsUsage ls facts plans v rhs =
+  let zero = Just emptyUsage
+  in case rhs of
+    RAlloc i _ _ ->
+      if smMember (mvName v) plans then zero
+      else case mvTy v of
+        MBox _ -> allocation (upperSize ls (MData i))
+        _ -> Nothing
+    RCall name _ -> case smLookup name facts of
+      Just (Summary cost _) -> cost
+      _ -> Nothing
+    RPrim p xs | totalPrim p -> zero
+    -- These primitives can fail, but never reserve bytes. The checked
+    -- accesses and region-capacity tests themselves remain in the IR.
+    RPrim p _ | elemStr p ["fast.listSlice","fast.listPoke","fast.packedAt",
+                            "fast.packedAtKnown","fast.listSpan"] -> zero
+    RPrim p [OInt n] | strEq p "fast.strAlloc" -> allocation n
+    RPrim p [OInt n] | strEq p "fast.listAlloc" && smMember (mvName v) plans -> zero
+    RPrim p [OInt n] | strEq p "fast.listAlloc" -> case mvTy v of
+      MList i -> case listElement (nth ls i) of
+        Just t ->
+          let stride = upperSize ls t
+          in if n <= 0 then zero else if n > quot (proofLimit-24) stride then Nothing
+             else allocation (24+n*stride)
+        _ -> Nothing
+      _ -> Nothing
+    RPrim p [val,_] | strEq p "fast.newRef" -> allocation (upperSize ls (operandMTy val))
+    RPrim _ _ -> Nothing
+    RParallel _ _ _ _ _ -> Nothing
+    RField x _ _ -> case operandMTy x of { MList _ -> Nothing; _ -> zero }
+    _ -> zero
+
+usage :: [Layout] -> MemoryFacts -> [MStmt] -> Maybe Usage
+usage ls facts = usageWithPlans ls facts smEmpty
+
+-- Only emission knows the final slots. The fit and escape proofs above
+-- placement must still charge every original allocation. Calls use the
+-- callee's conservative summary, never a slot from the caller.
+usageWithPlans :: [Layout] -> MemoryFacts -> Slots -> [MStmt] -> Maybe Usage
+usageWithPlans ls facts plans body =
+  let block = usageWithPlans ls facts plans
+      one stmt = case stmt of
+        SSet v rhs -> rhsUsage ls facts plans v rhs
+        SIf _ t e -> alternative (block t) (block e)
+        SSwitch _ alts d -> foldl (\a (_,b) -> alternative a (block b)) (block d) alts
+        SRegion (OInt cap) _ bs | cap >= 0 && cap <= proofLimit ->
+          case block bs of
+            Just (Usage _ peak depth) | peak <= cap -> Just (Usage 0 cap (depth+1))
+            _ -> Nothing
+        SReturn _ -> Just emptyUsage
+        STrap _ -> Just emptyUsage
+        _ -> Nothing
+      walk acc [] = Just acc
+      walk acc (s:ss) = case one s of
+        Nothing -> Nothing
+        Just cost -> case advance acc cost of
+          Nothing -> Nothing
+          Just next -> walk next ss
+  in walk emptyUsage body
+
+-- A box's identity may be inspected or passed to a proven reader. A
+-- returned box, even an alias through a local, is conservatively captured.
+readsOnly :: MemoryFacts -> MVar -> [MStmt] -> Bool
+readsOnly facts var =
+  let uses = sameOperand (OVar var)
+      clean x = not (uses x)
+      arg flags (i,x) = clean x || (i < length flags && case nth flags i of
+          Inspected -> True
+          _ -> False)
+      safe (RTag _) = True
+      safe (RField _ _ _) = True
+      safe (RCall name xs) =
+        let flags = case smLookup name facts of { Just (Summary _ ys) -> ys; _ -> [] }
+        in all (arg flags) (zipIdx xs)
+      safe rhs = all clean (rhsOperands rhs)
+      block = all ok
+      ok stmt = case stmt of
+        SSet _ rhs -> safe rhs
+        SIf c t e -> clean c && block t && block e
+        SSwitch c alts d -> clean c && all (\(_,b) -> block b) alts && block d
+        SLoop b -> block b
+        SRegion cap _ b -> clean cap && block b
+        SReturn x -> clean x
+        SPanic x -> clean x
+        SExit x -> clean x
+        _ -> True
+  in block
+
+-- Follow a list through explicit copies, slices and proven callees. Local
+-- arrays start with an uninitialized prefix of length n. Before sharing
+-- them require an exact sequence of writes to slots 0..n-1 of the base.
+-- Function arguments arrive fully initialized and cannot be written.
+listLifetime :: MemoryFacts -> MVar -> Int -> [MStmt] -> Maybe ([MVar], ParamUse)
+listLifetime facts root n body =
+  let alias vs x = any (\v -> sameOperand (OVar v) x) vs
+      done vs k how = if k == n then Just (vs,how) else Nothing
+      walk vs k [] = done vs k Inspected
+      walk vs k [SReturn x] = done vs k (if alias vs x then Forwarded else Inspected)
+      walk vs k (SSet dst rhs:ss) =
+        let use = alias vs
+            next = walk vs k ss
+            bind pos = if mtyEq (mvTy root) (mvTy dst) then walk (dst:vs) pos ss else Nothing
+            transfer xs flags =
+              let used = [f | (x,f) <- zip xs flags, use x]
+                  unknown UnknownUse = True
+                  unknown _ = False
+                  returns Forwarded = True
+                  returns _ = False
+              in if length xs /= length flags || any unknown used then Nothing
+                 else if any returns used then bind k else next
+        in if use (OVar dst) then Nothing
+           else if not (any use (rhsOperands rhs)) then next
+           else if k < n then case rhs of
+             RPrim "fast.listPoke" [a,OInt j,_] | j == k && use a -> bind (k+1)
+             _ -> Nothing
+           else case rhs of
+             RAtom a | use a -> bind k
+             RPrim "fast.listSlice" [a,_,_] | use a -> bind k
+             RPrim p (a:_) | use a && elemStr p ["fast.packedAt","fast.packedAtKnown","fast.listSpan"]
+                             && mtyEq (mvTy dst) MInt -> next
+             RCall fn xs -> case smLookup fn facts of
+               Just (Summary _ flags) -> transfer xs flags
+               _ -> Nothing
+             _ -> Nothing
+      walk _ _ _ = Nothing
+  in walk [root] 0 body
+
+-- Finite ascending iteration. Unknown callees lend no permissions. Each
+-- known cost needs known dependencies and no optimistic recursive seed.
+-- Stop at a fixed point even when definitions are in reverse call order.
+memoryFacts :: [Layout] -> [MFun] -> MemoryFacts
+memoryFacts ls fs =
+  let rank UnknownUse = 0
+      rank Inspected = 1
+      rank Forwarded = 2
+      cost Nothing = False
+      cost (Just _) = True
+      visit (acc,dirty) f =
+        let body = mfBody f
+            param v = case mvTy v of
+              MBox _ | isRegionFree ls (mfRet f) && readsOnly acc v body -> Inspected
+              MList _ -> case listLifetime acc v 0 body of
+                Just (_,access) -> access
+                _ -> UnknownUse
+              _ -> UnknownUse
+            budget = usage ls acc body
+            flags = map param (mfParams f)
+            changed = case smLookup (mfName f) acc of
+              Just (Summary old prior) -> cost old /= cost budget ||
+                or (zipWith (\x y -> rank x /= rank y) prior flags)
+              _ -> True
+        in (smInsert (mfName f) (Summary budget flags) acc,dirty || changed)
+      pass m = let (next,dirty) = foldl visit (m,False) fs
+               in if dirty then pass next else next
+  in pass smEmpty
+
+-- A slot always has one layout. For a proven in-place update, retain the
+-- existing tag and any identical immutable fields.
+data Placement = Placement Str Int Bool [Int]
+               | PackedPlacement Str Int
+type Slots = StrMap Placement
+data Cell = Cell Str Int Int [Operand] [MVar]
+
+data Memory = Memory [Str] Int MemoryFacts Slots
+
+initMemory :: [Str] -> Int -> [Layout] -> [MFun] -> Memory
+initMemory passes limit ls fs =
+  let enabled = any (\p -> elemStr p passes) ["escape","stack","reuse","update","regions"]
+  in Memory passes limit (if enabled then memoryFacts ls fs else smEmpty) smEmpty
+
+-- Count definitions and uses throughout the function, including branches
+-- and sites outside the lexical region. Never promote a join or loop slot.
+occurrences :: MVar -> [MStmt] -> Int
+occurrences v =
+  let count x = if sameOperand (OVar v) x then 1 else 0
+      block ss = sum (map one ss)
+      one stmt = case stmt of
+        SSet dst rhs -> count (OVar dst) + sum (map count (rhsOperands rhs))
+        SIf x t e -> count x + block t + block e
+        SSwitch x as d -> count x + sum (map (\(_,b) -> block b) as) + block d
+        SRegion x dst b -> count x + count (OVar dst) + block b
+        SLoop b -> block b
+        SReturn x -> count x
+        SPanic x -> count x
+        SExit x -> count x
+        _ -> 0
+  in block
+
+-- Straight-line blocks make last use unambiguous. The original region
+-- must fit *before* moving any storage, including nested reservations.
+planBlock :: [Layout] -> Memory -> [MStmt] -> [MStmt] -> (Int, Slots) -> (Int, Slots)
+planBlock ls (Memory passes _ facts _) whole body initial =
+  let update = elemStr "update" passes
+      reuse = update || elemStr "reuse" passes
+      readers = if elemStr "escape" passes then facts else smEmpty
+      once v = length [() | SSet dst _ <- body, mvarEq v dst] == 1 &&
+               occurrences v body == occurrences v whole && readsOnly readers v body
+      unchanged (OInt a) (OInt b) = a == b
+      unchanged (OBool a) (OBool b) = a == b
+      unchanged OUnit OUnit = True
+      unchanged _ _ = False
+      choose _ _ _ [] = Nothing
+      choose i len tailBody (c@(Cell _ j oldLen _ old):cs) =
+        if i == j && (len == 0 || len == oldLen) && all (\v -> occurrences v tailBody == 0) old
+        then Just c else choose i len tailBody cs
+      -- Every name in the family must have one local definition and all
+      -- its uses in this block, including the region result and closures.
+      confined v = length [() | SSet dst _ <- body, mvarEq v dst] == 1 &&
+                   occurrences v body == occurrences v whole
+      step cells state [] = state
+      step cells state@(budget,plans) (s:ss) = case s of
+        SSet v@(MVar key (MList i) _) (RPrim "fast.listAlloc" [OInt n])
+          | elemStr "escape" passes && n > 0 && n <= 512 ->
+          case (listElement (nth ls i),listLifetime readers v n ss) of
+            (Just MInt,Just (family,Inspected)) | all confined family ->
+              let place cell bytes =
+                    let keep (Cell nm _ _ _ _) = not (strEq nm cell)
+                        next = Cell cell i n [] family:filter keep cells
+                    in step next (budget-bytes,smInsert key (PackedPlacement cell bytes) plans) ss
+              in case (if reuse then choose i n (s:ss) cells else Nothing) of
+                   Just (Cell cell _ _ _ _) -> place cell 0
+                   _ -> if n*8 <= budget then place key (n*8) else step cells state ss
+            _ -> step cells state ss
+        SSet v (RAlloc i tag xs) | mtyEq (mvTy v) (MBox i) && once v ->
+          let n = upperSize ls (MData i)
+              key = mvName v
+              keep cell (Cell name _ _ _ _) = not (strEq cell name)
+          in case (if reuse then choose i 0 (s:ss) cells else Nothing) of
+            Just (Cell cell _ oldTag ys _) ->
+              let patch = update && oldTag == tag
+                  skip = if patch then [k | (k,(a,b)) <- zipIdx (zip xs ys), unchanged a b] else []
+                  next = Cell cell i tag xs [v] : filter (keep cell) cells
+              in step next (budget,smInsert key (Placement cell 0 patch skip) plans) ss
+            _ -> if n > budget then step cells state ss
+                 else step (Cell key i tag xs [v]:cells) (budget-n,smInsert key (Placement key n False []) plans) ss
+        _ -> step cells state ss
+  in step [] initial body
+
+functionMemory :: [Layout] -> MFun -> Memory -> Memory
+functionMemory ls f mem@(Memory passes limit facts _) =
+  let body = mfBody f
+      straight (SSet _ _) = True
+      straight _ = False
+      visit st (SRegion (OInt cap) _ bs) | length bs <= 128 && all straight bs =
+        case usage ls facts bs of
+          Just (Usage _ peak _) | peak <= cap -> planBlock ls mem body bs st
+          _ -> st
+      visit st (SIf _ t e) = foldl visit (foldl visit st t) e
+      visit st (SSwitch _ alts d) = foldl (\a (_,b) -> foldl visit a b) (foldl visit st d) alts
+      visit st _ = st
+      budget = min 4096 (limit - funFrameBytes ls f)
+      plans = if elemStr "stack" passes then snd (foldl visit (budget,smEmpty) body) else smEmpty
+  in Memory passes limit facts plans
+
+-- Compression is private to by-value layouts. Raw list nodes, constant
+-- boxed cells, worker protocol and foreign scalar signatures are unchanged.
+tagType :: [Str] -> Layout -> Str
+tagType passes ly =
+  if elemStr "tags" passes && not (lyBoxed ly) && not (layoutIsUnion ly) && length (lyCons ly) <= 256
+  then "i8" else "i64"

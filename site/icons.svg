@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="sun" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+  </symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M20.5 14a9 9 0 0 1-10.6-11 9.2 9.2 0 1 0 10.6 11Z"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+  <symbol id="github" viewBox="0 0 24 24">
+    <path stroke="none" fill="currentColor" d="M12 .8a11.5 11.5 0 0 0-3.63 22.41c.57.1.78-.25.78-.55l-.01-2.14c-3.18.7-3.85-1.35-3.85-1.35-.52-1.32-1.28-1.67-1.28-1.67-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.76 2.68 1.25 3.34.96.11-.74.4-1.25.72-1.54-2.54-.29-5.22-1.27-5.22-5.66 0-1.25.45-2.27 1.18-3.08-.11-.29-.51-1.46.12-3.04 0 0 .97-.31 3.16 1.18a11 11 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.63 1.58.23 2.75.12 3.04.73.81 1.18 1.83 1.18 3.08 0 4.4-2.68 5.36-5.24 5.65.41.36.78 1.06.78 2.14l-.01 3.13c0 .31.2.66.79.55A11.5 11.5 0 0 0 12 .8Z"/>
+  </symbol>
+  <symbol id="up-right" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14q6-2 10 1 4-3 10-1V5q-6-1.5-10 1v14"/></symbol>
+  <symbol id="lambda" viewBox="0 0 24 24"><path d="M4.5 3H7q2 0 3 2.5l6 13Q17 21 19 21h1M4 21l7.65-12"/></symbol>
+  <symbol id="layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7Zm10 10-10 5-10-5m20 5-10 5-10-5"/></symbol>
+  <symbol id="chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/></symbol>
+  <symbol id="network" viewBox="0 0 24 24"><circle cx="12" cy="4" r="2.5"/><circle cx="12" cy="20" r="2.5"/><circle cx="4" cy="12" r="2.5"/><circle cx="20" cy="12" r="2.5"/><path d="m5.8 10.2 4.4-4.4m3.6 0 4.4 4.4m0 3.6-4.4 4.4m-3.6 0-4.4-4.4M12 7v10"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9q0 1 2 1"/></symbol>
+  <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9-1h7"/></symbol>
+</svg>

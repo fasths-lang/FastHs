@@ -1,0 +1,17 @@
+bin/
+build/
+bench/build/
+*.o
+*.hi
+*.comb
+*.tmp
+.mhscache
+a.out
+a.out.ll
+/a.exe
+/a.ll
+*~
+
+__pycache__/
+.fhspkg/
+fhs.lock.prev

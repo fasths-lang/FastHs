@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 540 440" fill="none" stroke-linejoin="round">
+  <defs>
+    <!-- All four panes share the same plane of illumination. -->
+    <linearGradient id="glass" gradientUnits="userSpaceOnUse" x1="62" y1="-42" x2="280" y2="310">
+      <stop stop-color="#ecfffc"/><stop offset=".14" stop-color="#85fff1"/><stop offset=".33" stop-color="#1fe7d3"/>
+      <stop offset=".48" stop-color="#0aaebc"/><stop offset=".61" stop-color="#2084d1"/><stop offset=".76" stop-color="#5571f1"/>
+      <stop offset=".94" stop-color="#9786ff"/><stop offset="1" stop-color="#caafff"/>
+    </linearGradient>
+    <linearGradient id="rim" x1=".8" y1="0" x2=".2" y2="1">
+      <stop stop-color="white"/><stop offset=".28" stop-color="#adfff8"/><stop offset=".54" stop-color="#5fe7ff"/><stop offset=".85" stop-color="#afbaff"/><stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="10" y2="280">
+      <stop stop-color="#69ffed"/><stop offset=".06" stop-color="#108d8f"/><stop offset=".2" stop-color="#044759"/>
+      <stop offset=".44" stop-color="#057c88"/><stop offset=".47" stop-color="#2af4e0"/><stop offset=".5" stop-color="#114885"/>
+      <stop offset=".78" stop-color="#141d65"/><stop offset=".89" stop-color="#3946c2"/><stop offset=".92" stop-color="#a9a4ff"/><stop offset="1" stop-color="#3836a7"/>
+    </linearGradient>
+    <linearGradient id="foot" x2="1" y2=".35">
+      <stop stop-color="#222073"/><stop offset=".18" stop-color="#665efa"/><stop offset=".6" stop-color="#353093"/><stop offset="1" stop-color="#babaff"/>
+    </linearGradient>
+    <linearGradient id="shine" x1=".3" y1="0" x2=".76" y2="1">
+      <stop stop-color="#fff"/><stop offset=".29" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".88" stop-color="#dbfff8" stop-opacity=".45"/><stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <linearGradient id="face" x1=".96" y1=".39" x2=".08" y2=".66">
+      <stop stop-color="#031433" stop-opacity=".5"/><stop offset=".32" stop-color="#033574" stop-opacity=".23"/>
+      <stop offset=".35" stop-color="#21acc4" stop-opacity="0"/><stop offset=".83" stop-color="#9affe7" stop-opacity=".1"/><stop offset="1" stop-color="#bff" stop-opacity=".45"/>
+    </linearGradient>
+    <linearGradient id="reflection" x2="1" y2="1">
+      <stop stop-color="white" stop-opacity=".38"/><stop offset=".22" stop-color="white" stop-opacity=".02"/>
+      <stop offset=".46" stop-color="white" stop-opacity=".45"/><stop offset=".465" stop-color="white" stop-opacity=".02"/><stop offset=".85" stop-color="#cebeff" stop-opacity=".25"/><stop offset="1" stop-color="white" stop-opacity=".4"/>
+    </linearGradient>
+    <linearGradient id="bar" x2="1" y2=".2"><stop stop-color="#092745"/><stop offset=".58" stop-color="#2251a7"/><stop offset="1" stop-color="#5276cf"/></linearGradient>
+    <radialGradient id="glint">
+      <stop stop-color="white"/><stop offset=".12" stop-color="#efffff" stop-opacity=".9"/>
+      <stop offset=".48" stop-color="#8dfff7" stop-opacity=".22"/><stop offset="1" stop-color="#a7f4ff" stop-opacity="0"/>
+    </radialGradient>
+    <g id="flash">
+      <circle r="26" fill="url(#glint)"/><ellipse rx="55" ry="2.7" fill="url(#glint)"/>
+      <ellipse ry="32" rx="1" fill="url(#glint)" transform="rotate(-25)"/>
+    </g>
+    <path id="chevron" d="M0 0H62L144 126 62 252H0L82 126Z"/>
+    <path id="lambda" d="M95 0H157L321 252H259L208 173.6 157 252H95L177 126Z"/>
+    <path id="bars" d="M227 50H383V100H259.55ZM276 126H383V176H308.54Z"/>
+    <g id="front">
+      <use xlink:href="#chevron"/><use xlink:href="#lambda"/><use xlink:href="#bars"/>
+    </g>
+    <clipPath id="panes"><use xlink:href="#chevron"/><use xlink:href="#lambda"/><use xlink:href="#bars"/></clipPath>
+    <filter id="soft" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="17"/></filter>
+  </defs>
+  <g transform="matrix(1 -.19 .025 1 64 113)">
+    <use xlink:href="#front" transform="translate(7 15)" fill="url(#glass)" opacity=".57" filter="url(#soft)"/>
+    <g stroke="url(#rim)" stroke-width=".9">
+      <use xlink:href="#front" transform="translate(19 26)" fill="url(#edge)"/>
+      <path fill="url(#edge)" d="M0 0H62L144 126 62 252H0L19 278H81L163 152 81 26 62 0ZM95 0H157L321 252 340 278H278L227 199.6 176 278H114L95 252 157 252 208 173.6 259 252H321L157 0Z"/>
+      <path fill="url(#foot)" d="M0 252H62L81 278H19ZM95 252H157L176 278H114ZM259 252H321L340 278H278Z"/>
+      <path fill="url(#bar)" d="M259.55 100H383L402 126H278.55ZM308.54 176H383L402 202H327.54Z"/>
+      <path fill="url(#edge)" d="M383 50 402 76V126L383 100ZM383 126 402 152V202L383 176Z"/>
+      <path d="M144 126 163 152M62 252 81 278M157 252 176 278M321 252 340 278" stroke-width="1.5"/>
+      <g opacity=".25" stroke-width=".65">
+        <use xlink:href="#front" transform="translate(14 19)"/><use xlink:href="#front" transform="translate(10 14)"/><use xlink:href="#front" transform="translate(4 6)"/>
+      </g>
+    </g>
+    <use xlink:href="#front" fill="url(#glass)" fill-opacity=".94" stroke="url(#rim)" stroke-width="3"/>
+    <g clip-path="url(#panes)">
+      <use xlink:href="#front" fill="url(#face)"/>
+      <path d="M-10 4 70 0 227 247 16 267 118 182Z" fill="url(#reflection)" opacity=".67"/>
+      <path d="M0 252 275 -40 374 29 105 260Z" fill="url(#reflection)" opacity=".52"/>
+      <path d="M48 -40 137 120H390V-55Z" fill="url(#shine)" opacity=".22"/>
+      <path d="M0 0 82 126H144L62 0ZM208 173.6 177 126 95 252H157Z" fill="url(#shine)" opacity=".34"/>
+      <path d="M82 126H144M177 126 208 173.6" stroke="white" opacity=".42"/>
+      <use xlink:href="#front" stroke="url(#glass)" stroke-width="10"/>
+      <use xlink:href="#front" stroke="url(#shine)" stroke-width="8"/>
+      <use xlink:href="#front" stroke="url(#glass)" stroke-width="5"/>
+      <use xlink:href="#front" stroke="url(#rim)" stroke-width="2.8"/>
+    </g>
+    <use xlink:href="#flash" x="3" y="1"/><use xlink:href="#flash" x="144" y="126"/>
+    <use xlink:href="#flash" x="381" y="51"/><use xlink:href="#flash" x="262" y="252"/>
+  </g>
+</svg>

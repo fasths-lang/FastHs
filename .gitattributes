@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.gz binary
+# The profiler fixture is hashed byte for byte, including the final empty line.
+bench/acceptance-20261220/editor/hot.mir -text whitespace=-blank-at-eof

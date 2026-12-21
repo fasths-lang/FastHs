@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "contracts": [
+    {"entry": "double_sample", "inputs": ["x"], "ensures": "result == x * 2"}
+  ]
+}

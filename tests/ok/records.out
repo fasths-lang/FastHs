@@ -1,0 +1,19 @@
+Point {px = 10, py = 20}
+Point {px = 99, py = 1}
+Point {px = 42, py = 20}
+Point {px = 5, py = 6}
+129
+62
+6
+(True,[10,99,42])
+Pair {fstP = 1, sndP = "hi"}
+Pair {fstP = True, sndP = "hi"}
+(Empty,True,False)
+Circle {tag = 7, radius = 5.0}
+Rect {tag = 8, width = 3.0, height = 4.0}
+15
+Node {nVal = 20, nLeft = Node {nVal = 3, nLeft = Leaf, nRight = Leaf}, nRight = Leaf}
+23
+(Age {unAge = 30},Age {unAge = 31},31)
+31
+15

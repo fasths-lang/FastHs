@@ -1,0 +1,245 @@
+{
+  "cases": [
+    {
+      "method": "Schur",
+      "n": 32,
+      "stats": {
+        "FastHs": {
+          "first_ns": 107658,
+          "first_solve_ns": 0,
+          "ns": 69139,
+          "solve_ns": 0,
+          "max_residual": 7.723322945351576e-14
+        },
+        "Eigen-Clang": {
+          "first_ns": 206535,
+          "first_solve_ns": 0,
+          "ns": 150496,
+          "solve_ns": 0,
+          "max_residual": 7.223072972931309e-14
+        },
+        "Eigen-GCC": {
+          "first_ns": 209496,
+          "first_solve_ns": 0,
+          "ns": 139322,
+          "solve_ns": 0,
+          "max_residual": 7.223072972931309e-14
+        }
+      }
+    },
+    {
+      "method": "Schur",
+      "n": 96,
+      "stats": {
+        "FastHs": {
+          "first_ns": 1237833,
+          "first_solve_ns": 0,
+          "ns": 1152856,
+          "solve_ns": 0,
+          "max_residual": 3.563624877551984e-13
+        },
+        "Eigen-Clang": {
+          "first_ns": 2743314,
+          "first_solve_ns": 0,
+          "ns": 2519087,
+          "solve_ns": 0,
+          "max_residual": 3.151090478709348e-13
+        },
+        "Eigen-GCC": {
+          "first_ns": 2594383,
+          "first_solve_ns": 0,
+          "ns": 2414206,
+          "solve_ns": 0,
+          "max_residual": 3.151090478709348e-13
+        }
+      }
+    },
+    {
+      "method": "LDL",
+      "n": 8192,
+      "stats": {
+        "FastHs": {
+          "first_ns": 95837,
+          "first_solve_ns": 48490,
+          "ns": 61572,
+          "solve_ns": 31134,
+          "max_residual": 2.0608921411652052e-14
+        },
+        "Eigen-Clang": {
+          "first_ns": 376192,
+          "first_solve_ns": 61268,
+          "ns": 252479,
+          "solve_ns": 59749,
+          "max_residual": 2.4798018620911367e-14
+        },
+        "Eigen-GCC": {
+          "first_ns": 383088,
+          "first_solve_ns": 60722,
+          "ns": 258768,
+          "solve_ns": 59003,
+          "max_residual": 2.4798018620911367e-14
+        }
+      }
+    },
+    {
+      "method": "LDL",
+      "n": 65536,
+      "stats": {
+        "FastHs": {
+          "first_ns": 854409,
+          "first_solve_ns": 410048,
+          "ns": 515608,
+          "solve_ns": 254197,
+          "max_residual": 5.832106271479807e-14
+        },
+        "Eigen-Clang": {
+          "first_ns": 3036879,
+          "first_solve_ns": 589210,
+          "ns": 2792212,
+          "solve_ns": 551415,
+          "max_residual": 7.021719599457948e-14
+        },
+        "Eigen-GCC": {
+          "first_ns": 3093820,
+          "first_solve_ns": 559644,
+          "ns": 2757144,
+          "solve_ns": 548877,
+          "max_residual": 7.021719599457948e-14
+        }
+      }
+    },
+    {
+      "method": "CG",
+      "n": 8192,
+      "stats": {
+        "FastHs": {
+          "first_ns": 410209,
+          "first_solve_ns": 0,
+          "ns": 257143,
+          "solve_ns": 0,
+          "max_residual": 3.1955582542095944e-09
+        },
+        "Eigen-Clang": {
+          "first_ns": 569342,
+          "first_solve_ns": 0,
+          "ns": 407027,
+          "solve_ns": 0,
+          "max_residual": 3.195557993555625e-09
+        },
+        "Eigen-GCC": {
+          "first_ns": 542900,
+          "first_solve_ns": 0,
+          "ns": 421366,
+          "solve_ns": 0,
+          "max_residual": 3.195557993555625e-09
+        }
+      }
+    },
+    {
+      "method": "BiCGSTAB",
+      "n": 8192,
+      "stats": {
+        "FastHs": {
+          "first_ns": 432617,
+          "first_solve_ns": 0,
+          "ns": 279302,
+          "solve_ns": 0,
+          "max_residual": 9.75181589008743e-09
+        },
+        "Eigen-Clang": {
+          "first_ns": 700451,
+          "first_solve_ns": 0,
+          "ns": 527065,
+          "solve_ns": 0,
+          "max_residual": 3.3233394320645836e-09
+        },
+        "Eigen-GCC": {
+          "first_ns": 703113,
+          "first_solve_ns": 0,
+          "ns": 533942,
+          "solve_ns": 0,
+          "max_residual": 3.3233394320645836e-09
+        }
+      }
+    },
+    {
+      "method": "LDL-grid",
+      "n": 1024,
+      "stats": {
+        "FastHs": {
+          "first_ns": 249480,
+          "first_solve_ns": 23360,
+          "ns": 151267,
+          "solve_ns": 19999,
+          "max_residual": 6.286549033961978e-14
+        },
+        "Eigen-Clang": {
+          "first_ns": 606050,
+          "first_solve_ns": 39722,
+          "ns": 508982,
+          "solve_ns": 38711,
+          "max_residual": 6.274724777956173e-14
+        },
+        "Eigen-GCC": {
+          "first_ns": 663919,
+          "first_solve_ns": 43171,
+          "ns": 551333,
+          "solve_ns": 42157,
+          "max_residual": 6.274724777956173e-14
+        }
+      }
+    },
+    {
+      "method": "LDL-grid",
+      "n": 4096,
+      "stats": {
+        "FastHs": {
+          "first_ns": 2187881,
+          "first_solve_ns": 140643,
+          "ns": 1499507,
+          "solve_ns": 111012,
+          "max_residual": 1.1952230227141902e-13
+        },
+        "Eigen-Clang": {
+          "first_ns": 7077352,
+          "first_solve_ns": 417127,
+          "ns": 5956667,
+          "solve_ns": 374045,
+          "max_residual": 1.2211883006645196e-13
+        },
+        "Eigen-GCC": {
+          "first_ns": 8009176,
+          "first_solve_ns": 449464,
+          "ns": 7012437,
+          "solve_ns": 404506,
+          "max_residual": 1.2211883006645196e-13
+        }
+      }
+    }
+  ],
+  "rounds": 15,
+  "core": 2,
+  "sources": {
+    "bench/flow/Linear.hs": "58b61d89cbe6941930b563c7532c1faa38b45762660b35c31c6db4b8564053a5",
+    "bench/flow/linear.cpp": "2f6ad797005dcb443a8d4bcf4931fab2a56ef6173b12f81a647a1e207347abec",
+    "bench/flow/linear.py": "9c018fd266d4c397371e08184fc3df9a8bb22ddab5dfc2100505fec7a8eb2389",
+    "lib/Numeric/Schur.hs": "dc1608b5016a55f6c8d712249747bbe3556e457094cd879553a13ddeca94fc6e",
+    "lib/Numeric/Sparse.hs": "e5d2b0113f328a32af1db5eda1e06b4c1e34ff09a7f6239b6bc4ecb521deda97",
+    "lib/Data/Matrix.hs": "c1bdcf658614000f7b2b68592e3c5eadb3346ac746bd3eb986512be334cb0654",
+    "bootstrap/fhs.ll.gz": "8baeb303f5a63f82053ec22a5335c9f98da563c0cafcfedda0123673904791a3",
+    "tools/verify/native.py": "6f62b2d51b79cf052174e9680faf827ef70232af42b3da95245d30b71176cebb",
+    "rt/linear.inc": "94105bdc0be2097ab46bdb916b11f712d3e81d6629e2e7e8372e91cf18d08bb8",
+    "rt/fastrt.c": "bbfc4514b136138f7fa4ad2e4e37c606b11f3c5a656e01bd2ce74c82720d8c37",
+    "rt/list.inc": "dcc7c4a262571f0370efb63c9024ba39bd34f814b1bf7b9dcd82794d35efdaea",
+    "rt/simd.inc": "6f83a806721ed63394e4336b901aa4f902b718aaa66d5a2bacf61ff2a437b50d",
+    "src/Fhs/LLVM.hs": "c0381781bbce8dbbb2527c18cafd1e10f5334be0feb5eee8ebab5ab0161a6dfa",
+    "src/Fhs/MirCheck.hs": "34a8b10a31406ab320fdb593b2ff09db44e93e5a8bfb22e6906010421174067a",
+    "src/Fhs/Spec.hs": "5b80b500c37937575875e9fd7a37b0fb77f56da40e804c278bdbb1b7e75ebf3b"
+  },
+  "raw_sha256": "6936114c1c9af1151f4dde1926b6c3603917bc87257b01926cddd5b09b6e20b8",
+  "binaries": {
+    "build/flow/linear": "9626a333bce35bcdf2c49bad946a73c247606216c9999e296128b209cbb5ed03",
+    "build/flow/clang++": "d32ed2353b90acfd905c9d07ed369891408f5f4fffe7c8db8470c0ba66b153f0",
+    "build/flow/g++": "607d64cbe7ca07c2c14c052857544504ad8c6895a624585940095acf41d20b64"
+  }
+}

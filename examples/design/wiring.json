@@ -1,0 +1,11 @@
+{
+  "version": 1, "interface": "Render", "module": "Delivery", "entry": "final",
+  "inputs": ["scene", "camera"],
+  "calls": [
+    {"name": "raw", "function": "Render.trace", "arguments": ["scene", "camera"]},
+    {"name": "aux", "function": "Render.guides", "arguments": ["scene"]},
+    {"name": "clean", "function": "Render.denoise", "arguments": ["raw", "aux"]},
+    {"name": "image", "function": "Render.toneMap", "arguments": ["clean"]}
+  ],
+  "result": "image"
+}

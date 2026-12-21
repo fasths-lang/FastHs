@@ -1,0 +1,2 @@
+z3-solver==4.13.3.0
+llvmlite==0.45.1 ; sys_platform == "win32" and python_version >= "3.10"

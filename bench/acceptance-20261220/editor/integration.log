@@ -1,0 +1,4 @@
+VS Code 1.147.0
+Cross-file definition and applied rename passed
+Breakpoint stopped at fh2_Main_spin line 14
+PASS [["fh2_Main_spin",13]]

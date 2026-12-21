@@ -1,0 +1,1 @@
+deriving Enum requires constructors with no fields

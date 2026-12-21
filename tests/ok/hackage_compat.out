@@ -1,0 +1,15 @@
+(42,1)
+"ok"
+"infer"
+True
+42
+Sum {getSum = 10}
+Just [2,4,6]
+Sum {getSum = 6}
+((11,40),(False,5),Right 10)
+(True,"Identity 3")
+True
+(WrapInt 99,WrapInt 7)
+Right ("abc","123")
+(Just ('x',"y"),Just ('a',"b"))
+done

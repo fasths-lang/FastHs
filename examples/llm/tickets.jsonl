@@ -1,0 +1,18 @@
+{"split":"train","text":"I canceled my order. When will I get my money back?","label":"A"}
+{"split":"train","text":"The item is damaged. Can I return it for a refund?","label":"A"}
+{"split":"train","text":"I was overcharged. Please refund the difference.","label":"A"}
+{"split":"train","text":"My refund request is still under review.","label":"A"}
+{"split":"train","text":"Where is my parcel?","label":"B"}
+{"split":"train","text":"There has been no tracking update for three days.","label":"B"}
+{"split":"train","text":"Can I have the tracking number for this shipment?","label":"B"}
+{"split":"train","text":"Tracking shows delivery but I have not received the parcel.","label":"B"}
+{"split":"train","text":"How do I reset my account password?","label":"C"}
+{"split":"train","text":"My sign-in code never arrives.","label":"C"}
+{"split":"train","text":"My account is frozen and I cannot log in.","label":"C"}
+{"split":"train","text":"How do I change the phone number linked to my account?","label":"C"}
+{"split":"test","text":"My return was accepted but the refund is missing.","label":"A"}
+{"split":"test","text":"I bought the wrong item. Can I get my money back?","label":"A"}
+{"split":"test","text":"My parcel is stuck at the transit depot.","label":"B"}
+{"split":"test","text":"Please check the delivery status of my order.","label":"B"}
+{"split":"test","text":"I forgot the password I use to sign in.","label":"C"}
+{"split":"test","text":"The site keeps rejecting my login verification code.","label":"C"}

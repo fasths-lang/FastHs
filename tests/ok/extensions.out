@@ -1,0 +1,23 @@
+none
+zero
+val=7
+big:20
+pos:3
+neg-k
+other
+(1,True)
+("a",2)
+(1,"mid",3)
+(10,True,'x')
+example.com:443/tls
+("example.com",443,True)
+1000435
+12.5
+99
+True
+Left "err"
+Left "wild"
+Just "123"
+[55]
+Nothing
+done

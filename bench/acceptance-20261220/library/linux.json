@@ -1,0 +1,186 @@
+{
+  "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "files": {
+    "tests/stats_extensions.hs": "f14f899b9f0b957ab18d36ed15ce08b59ea58cda5790a0e9eae31eda529f384b",
+    "tests/library_extensions.py": "496c98abd5100fe603d3b2834c45023ceda5ee26a1aa8006e18080c5b3788e62",
+    "bin/fhs.ll": "4f7084d76cab9766fa6ce01b6b6921a859ee0233815b74c709d8a73cc0b1f404",
+    "lib/Numeric/Stable.hs": "6c7f8cc527d6b4dc7b3bf227a84917858d1e8173ff4ee30ce1602f9ede8e2855",
+    "lib/Statistics/Sample.hs": "36ba0a5c709981b8dcaae3927a115c89c9022b07fe0946f2a188b80c72ef2de0",
+    "lib/AI/Binary.hs": "9d69543e2ead8674452c5a8a6d0fd4a55af165e235d08951f2521ea9c23ed2f7",
+    "lib/Audio/Signal.hs": "b10b48783cf23edc1d302f882f689f4bd555a1b5e2c6925f4e857d15a73549df"
+  },
+  "numeric_rows": 96,
+  "trim_cases": 63,
+  "pcm_frames": 65536,
+  "runs": {
+    "O0": {
+      "build_ns": 705360715,
+      "binary_sha256": "a523ebd8a49871437f1ba2499388c87cbf16d5a50f617459536843bf71fbcbda",
+      "timings": {
+        "numbers": {
+          "input": "f9f0130cef1745071cee679a9fb67edc3517ae5744e06501cb4ffc9d5c4c3428",
+          "output": "09800e569aca665152ea25b906bc016739c002159193ddec4918e8a9aab68531",
+          "ns": [
+            5794544,
+            5814194,
+            5695618,
+            6750504,
+            5599945,
+            5655145,
+            5622372
+          ],
+          "median_ns": 5695618
+        },
+        "trim": {
+          "input": "66661092e1a74edbb8c676dfe378a878b2b5ced3b4c5001e6ad31623a4baaabe",
+          "output": "d71914ba7a0b2c9911b4f4248b59719837afa1115cdfc7dd3061e356658bcb67",
+          "ns": [
+            1321661,
+            1275811,
+            1255038,
+            1372354,
+            1483551,
+            1310249,
+            1317031
+          ],
+          "median_ns": 1317031
+        },
+        "audio": {
+          "input": "7d23db1055a92baedc68ec62e4d0f07332ea6113991995d4436d66ecbe2c529b",
+          "output": "1ede4e85e66c60c0c843b90f547c572523ec64acf4ce114db76f557917dbbbe5",
+          "ns": [
+            2749841,
+            2585914,
+            2773826,
+            3234956,
+            2619455,
+            2634013,
+            2602276
+          ],
+          "median_ns": 2634013
+        }
+      },
+      "max_budget_fraction": [
+        0.0014947683109118087,
+        0.0017195888018434692,
+        0.0019788117138547293,
+        0.0029898661056291438,
+        0.0019788117138547293,
+        0.0017195888018434692
+      ]
+    },
+    "O1": {
+      "build_ns": 686177069,
+      "binary_sha256": "890a89c04ddfa8139274eefb906b8231af3f3dbd364c4f33d37c161959808ca1",
+      "timings": {
+        "numbers": {
+          "input": "f9f0130cef1745071cee679a9fb67edc3517ae5744e06501cb4ffc9d5c4c3428",
+          "output": "09800e569aca665152ea25b906bc016739c002159193ddec4918e8a9aab68531",
+          "ns": [
+            5816617,
+            6435193,
+            5649338,
+            5700337,
+            5667830,
+            5761123,
+            5877633
+          ],
+          "median_ns": 5761123
+        },
+        "trim": {
+          "input": "66661092e1a74edbb8c676dfe378a878b2b5ced3b4c5001e6ad31623a4baaabe",
+          "output": "d71914ba7a0b2c9911b4f4248b59719837afa1115cdfc7dd3061e356658bcb67",
+          "ns": [
+            1228190,
+            1184987,
+            1780589,
+            1231936,
+            1319754,
+            1264323,
+            1208185
+          ],
+          "median_ns": 1231936
+        },
+        "audio": {
+          "input": "7d23db1055a92baedc68ec62e4d0f07332ea6113991995d4436d66ecbe2c529b",
+          "output": "1ede4e85e66c60c0c843b90f547c572523ec64acf4ce114db76f557917dbbbe5",
+          "ns": [
+            1439174,
+            1240694,
+            1111044,
+            1157165,
+            1184023,
+            1129200,
+            1155547
+          ],
+          "median_ns": 1157165
+        }
+      },
+      "max_budget_fraction": [
+        0.0014947683109118087,
+        0.0017195888018434692,
+        0.0019788117138547293,
+        0.0029898661056291438,
+        0.0019788117138547293,
+        0.0017195888018434692
+      ]
+    },
+    "O2": {
+      "build_ns": 684455246,
+      "binary_sha256": "6422787f6b2fe9d5bddb79c71d4af9828ca7cdd11beaebdf4ababc349ab939a6",
+      "timings": {
+        "numbers": {
+          "input": "f9f0130cef1745071cee679a9fb67edc3517ae5744e06501cb4ffc9d5c4c3428",
+          "output": "09800e569aca665152ea25b906bc016739c002159193ddec4918e8a9aab68531",
+          "ns": [
+            5727175,
+            5749859,
+            5620887,
+            6317876,
+            5812704,
+            6055326,
+            5614531
+          ],
+          "median_ns": 5749859
+        },
+        "trim": {
+          "input": "66661092e1a74edbb8c676dfe378a878b2b5ced3b4c5001e6ad31623a4baaabe",
+          "output": "d71914ba7a0b2c9911b4f4248b59719837afa1115cdfc7dd3061e356658bcb67",
+          "ns": [
+            1394666,
+            1307533,
+            1228903,
+            1256909,
+            1219273,
+            1211255,
+            1236399
+          ],
+          "median_ns": 1236399
+        },
+        "audio": {
+          "input": "7d23db1055a92baedc68ec62e4d0f07332ea6113991995d4436d66ecbe2c529b",
+          "output": "1ede4e85e66c60c0c843b90f547c572523ec64acf4ce114db76f557917dbbbe5",
+          "ns": [
+            1160045,
+            1099135,
+            1151361,
+            1271827,
+            1283892,
+            1058106,
+            1064937
+          ],
+          "median_ns": 1151361
+        }
+      },
+      "max_budget_fraction": [
+        0.0014947683109118087,
+        0.0017195888018434692,
+        0.0019788117138547293,
+        0.0029898661056291438,
+        0.0019788117138547293,
+        0.0017195888018434692
+      ]
+    }
+  }
+}

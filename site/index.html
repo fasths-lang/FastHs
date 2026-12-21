@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FastHs · A strict Haskell dialect for native programs</title>
+  <meta name="description" content="Try FastHs, a strict Haskell dialect with a self-hosted compiler that checks stack bounds on linked native programs.">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+  <script src="waves.js" defer></script>
+</head>
+<body class="home">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <nav class="wrap" aria-label="Main navigation">
+    <a class="brand" href="index.html"><img src="mark.svg" width="37" height="30" alt="">FastHs</a>
+    <div class="links" id="nav">
+      <a href="index.html">Overview</a>
+      <a href="index.html#features">Features</a>
+      <a href="llm.html">Train a Transformer</a>
+      <a href="qwen.html">Qwen LoRA</a>
+    </div>
+    <div class="utilities">
+      <button class="theme" type="button" aria-label="Switch theme"><svg aria-hidden="true"><use href="icons.svg#sun"/></svg></button>
+      <a class="github" href="https://github.com/fasths-lang/FastHs"><svg aria-hidden="true"><use href="icons.svg#github"/></svg>GitHub<svg aria-hidden="true"><use href="icons.svg#up-right"/></svg></a>
+      <button class="menu" type="button" aria-controls="nav" aria-expanded="false" aria-label="Navigation menu"><svg aria-hidden="true"><use href="icons.svg#menu"/></svg></button>
+    </div>
+  </nav>
+</header>
+<main id="main">
+  <section class="hero">
+    <div class="wrap">
+      <div class="art" aria-hidden="true">
+        <canvas></canvas>
+        <img class="prism" src="prism.svg" width="540" height="440" alt="">
+      </div>
+      <div class="intro">
+        <a class="license" href="https://github.com/fasths-lang/FastHs/blob/main/LICENSE"><i></i>Open source <span>·</span> Apache 2.0</a>
+        <h1>FastHs</h1>
+        <p class="headline">Strict Haskell. <strong>Checked stacks.</strong></p>
+        <p class="lead">FastHs compiles a strict dialect of Haskell to native code via LLVM. Before it writes an executable, it checks how much stack the linked program can use.</p>
+        <div class="actions">
+          <a class="primary" href="playground.html">Playground<svg aria-hidden="true"><use href="icons.svg#arrow"/></svg></a>
+          <a class="secondary" href="#start"><svg aria-hidden="true"><use href="icons.svg#book"/></svg>Quick start</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" id="features">
+    <div class="section-title">
+      <h2>Features</h2>
+      <a class="more" href="https://github.com/fasths-lang/FastHs/blob/main/docs/LANGUAGE.md">Language reference<svg aria-hidden="true"><use href="icons.svg#up-right"/></svg></a>
+    </div>
+    <div class="features">
+      <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/LANGUAGE.md">
+        <svg aria-hidden="true"><use href="icons.svg#lambda"/></svg>
+        <h3>Strict by default</h3>
+        <p>Use pattern matching and algebraic data types. The compiler infers types and specializes higher-order functions.</p>
+      </a>
+      <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/DESIGN.md">
+        <svg aria-hidden="true"><use href="icons.svg#layers"/></svg>
+        <h3>Scoped storage</h3>
+        <p>Use withRegion to set a budget and free objects together. FastHs manages these objects without a tracing collector.</p>
+      </a>
+      <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/CONCURRENCY.md">
+        <svg aria-hidden="true"><use href="icons.svg#chip"/></svg>
+        <h3>Parallel execution</h3>
+        <p>Use parMap and parFoldMap to split work across a thread pool. The compiler checks shared writes and region use.</p>
+      </a>
+      <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/KUDA.md">
+        <svg aria-hidden="true"><use href="icons.svg#network"/></svg>
+        <h3>GPU computing</h3>
+        <p>Use the same KUDA tensor operations on a supported NVIDIA GPU or a CPU. Try attention, gradients and parameter updates.</p>
+      </a>
+    </div>
+  </section>
+
+  <section class="wrap section" id="start">
+    <div class="section-title">
+      <h2>Quick start</h2>
+      <a class="more" href="https://github.com/fasths-lang/FastHs/blob/main/docs/BOOTSTRAP.md">How it bootstraps<svg aria-hidden="true"><use href="icons.svg#up-right"/></svg></a>
+    </div>
+    <div class="start-grid">
+      <div>
+        <h3>01 <span>Build the compiler</span></h3>
+        <p>Build from the bundled LLVM IR seed with Python 3.9+, pip, Make, gzip and LLVM. On Linux x86-64 use Clang 18+, opt and GNU objdump. On macOS install Xcode Command Line Tools and put Homebrew LLVM on PATH.</p>
+        <div class="code-block shell">
+          <div class="code-header">
+            <div class="tabs" aria-label="Choose a platform">
+              <button aria-pressed="true" aria-controls="unix">Linux / macOS</button>
+              <button aria-pressed="false" aria-controls="win">Windows</button>
+            </div>
+            <button data-copy class="copy-btn">Copy</button>
+          </div>
+          <pre id="unix" tabindex="0"><code>git clone https://github.com/fasths-lang/FastHs.git
+cd FastHs
+make verify-deps
+make</code></pre>
+          <pre id="win" tabindex="0" hidden><code>git clone https://github.com/fasths-lang/FastHs.git
+cd FastHs
+python -m pip install --only-binary=:all: --target build/verify-python -r tools/verify/requirements.txt
+.\bootstrap\build.ps1</code></pre>
+        </div>
+        <p id="windows-note" hidden>Windows x64 requires Python 3.10+, pip, LLVM with Clang, lld-link and llvm-objdump, Visual Studio C++ Build Tools and the Windows SDK.</p>
+        <h3>02 <span>Compile and run</span></h3>
+        <p>Save the selected example as <code>hello.hs</code> in the repository root and run these commands.</p>
+        <div class="code-block shell">
+          <div class="code-header"><span id="shell-name">Shell</span><button data-copy class="copy-btn">Copy</button></div>
+          <pre tabindex="0"><code id="run">bin/fhs -O2 hello.hs -o hello
+./hello</code></pre>
+        </div>
+      </div>
+      <div>
+        <div class="code-block example">
+          <div class="code-header">
+            <div class="tabs" aria-label="Choose an example">
+              <button aria-pressed="true" aria-controls="hello">Recursion</button>
+              <button aria-pressed="false" aria-controls="cpu">Parallel CPU</button>
+              <button aria-pressed="false" aria-controls="gpu">KUDA</button>
+            </div>
+            <button data-copy class="copy-btn">Copy</button>
+          </div>
+          <pre id="hello" tabindex="0"><code class="language-haskell"><span class="kw">module</span> Main <span class="kw">where</span>
+
+<span class="fn">fib</span> <span class="op">::</span> <span class="type">Int</span> <span class="op">-&gt;</span> <span class="type">Int</span>
+<span class="fn">fib</span> <span class="num">0</span> <span class="op">=</span> <span class="num">0</span>
+<span class="fn">fib</span> <span class="num">1</span> <span class="op">=</span> <span class="num">1</span>
+<span class="fn">fib</span> n <span class="op">=</span> fib (n <span class="op">-</span> <span class="num">1</span>) <span class="op">+</span> fib (n <span class="op">-</span> <span class="num">2</span>)
+
+<span class="fn">main</span> <span class="op">::</span> <span class="type">IO</span> ()
+<span class="fn">main</span> <span class="op">=</span> withRegion (<span class="num">1024</span> <span class="op">*</span> <span class="num">1024</span>) <span class="op">$</span> <span class="kw">do</span>
+  printInt (fib <span class="num">20</span>)</code></pre>
+          <pre id="cpu" hidden tabindex="0"><code class="language-haskell"><span class="kw">module</span> Main <span class="kw">where</span>
+
+<span class="kw">import</span> Control.Concurrent
+
+<span class="fn">main</span> <span class="op">::</span> <span class="type">IO</span> ()
+<span class="fn">main</span> <span class="op">=</span> withRegion (<span class="num">1024</span> <span class="op">*</span> <span class="num">1024</span>) <span class="op">$</span> <span class="kw">do</span>
+  <span class="kw">let</span> squares <span class="op">=</span> parMap <span class="num">4</span> (<span class="fn">\</span>x <span class="op">-&gt;</span> x <span class="op">*</span> x) [<span class="num">1</span><span class="op">..</span><span class="num">1000</span>]
+  printInt (sum squares)</code></pre>
+          <pre id="gpu" hidden tabindex="0"><code class="language-haskell"><span class="kw">module</span> Main <span class="kw">where</span>
+
+<span class="kw">import</span> Control.KUDA
+
+<span class="fn">main</span> <span class="op">::</span> <span class="type">IO</span> ()
+<span class="fn">main</span> <span class="op">=</span> withRegion (<span class="num">1024</span> <span class="op">*</span> <span class="num">1024</span>) <span class="op">$</span> withKUDA <span class="op">$</span> <span class="kw">do</span>
+  a <span class="op">&lt;-</span> upload <span class="num">2</span> <span class="num">2</span> [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>, <span class="num">4</span>]
+  b <span class="op">&lt;-</span> matmul a a
+  xs <span class="op">&lt;-</span> download b
+  putStrLn (strFromChars (show xs))</code></pre>
+          <div class="output"><span><svg aria-hidden="true"><use href="icons.svg#terminal"/></svg>Expected output</span><output id="result">6765</output></div>
+        </div>
+        <p id="explain">Two base cases and one recursive rule define Fibonacci. At -O2 the compiler recognizes this recurrence and emits a loop.</p>
+        <p>The build also includes the fhsi interactive shell, fhsfmt formatter and fhsls language server.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" id="bench">
+    <div class="section-title">
+      <h2>CPU and GPU measurements</h2>
+      <a class="more" href="https://github.com/fasths-lang/FastHs/blob/main/docs/KUDA.md">Method<svg aria-hidden="true"><use href="icons.svg#up-right"/></svg></a>
+    </div>
+    <div class="benchmark">
+      <div class="chart">
+        <div class="bar-head">
+          <label>FP32 matrix size
+            <select id="size">
+              <option>32</option><option>128</option><option>512</option><option selected>1024</option>
+            </select>
+          </label>
+          <label><input type="checkbox" id="copies"> Include transfers</label>
+        </div>
+        <div aria-live="polite">
+          <div class="bar"><label>CPU</label><div><i style="width:100%"></i></div><b>40.3662 ms</b></div>
+          <div class="bar"><label>GPU</label><div><i style="width:14.55%"></i></div><b>5.8751 ms</b></div>
+        </div>
+      </div>
+      <div class="bench-note">
+        <strong id="ratio">6.87×</strong>
+        <h3>CPU time / GPU time</h3>
+        <p id="verdict">The GPU was faster for resident 1024 × 1024 matrices.</p>
+        <p>Historical medians of nine runs of one FastHs program on a Core i7-9750H and RTX 2060 6 GB under Ubuntu 24.04 on WSL2.</p>
+      </div>
+    </div>
+    <p class="note">Transfers and initialization matter. In a separate 600-step TinyGPT run the GPU training loop was 1.27× faster, yet the full job took 1,035 ms on GPU and 763 ms on CPU.</p>
+  </section>
+
+  <section class="wrap section" id="guides">
+    <div class="section-title"><h2>Model tutorials</h2></div>
+    <div class="lessons">
+      <a href="llm.html">
+        <div class="eyebrow">01 <i></i> AI.LLM</div>
+        <h3>Train a small Transformer</h3>
+        <p>Implement causal attention, backpropagation and Adam. Train a small language model and check that its saved weights reproduce a sample.</p>
+        <span>Read tutorial<svg aria-hidden="true"><use href="icons.svg#arrow"/></svg></span>
+      </a>
+      <a href="qwen.html">
+        <div class="eyebrow">02 <i></i> AI.Qwen</div>
+        <h3>Fine-tune Qwen3.5-2B with LoRA</h3>
+        <p>Freeze the text backbone and train a small adapter on a GPU with 6 GB of memory. Evaluate it on held-out support tickets.</p>
+        <span>Read tutorial<svg aria-hidden="true"><use href="icons.svg#arrow"/></svg></span>
+      </a>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="28" height="24" alt="">FastHs</a><a href="https://github.com/fasths-lang/FastHs/blob/main/LICENSE">Apache 2.0</a><a href="#main">Back to top ↑</a></div></footer>
+</body>
+</html>

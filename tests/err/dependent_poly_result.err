@@ -1,0 +1,1 @@
+type family result kind variable must occur in an input

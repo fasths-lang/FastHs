@@ -1,0 +1,6 @@
+('a',0,"ab","",True,True,"")
+(11,31,"0123456789",'o',23,'t',"Other","end",True)
+True
+('1',12,'1',"56789\nOther\nend")
+('b','\r',"")
+(True,True,True,True,True)

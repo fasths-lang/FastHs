@@ -1,0 +1,167 @@
+{
+  "whole_document_stderr": "recursion limit exceeded",
+  "full_json_means": [
+    -5.0033630931673564e-30,
+    5.0054193527149364e+30,
+    0.4997693568578725
+  ],
+  "json_exponents": {
+    "original": {
+      "size": 14384653,
+      "rows": 65536,
+      "sha256": "8c5944cd556c1124dab1191c88a5b964e06d55767811a7a6bc8fcaa6372d0778",
+      "ns": [
+        2415854021,
+        2401655841,
+        2391527715
+      ],
+      "expected": [
+        -5.0247318309266875e-30,
+        5.0203628564143673e+30,
+        0.49960431637181457
+      ],
+      "median_ns": 2401655841
+    },
+    "zero_exponent": {
+      "size": 14384653,
+      "rows": 65536,
+      "sha256": "e0d950e61ea8252d4e3602797d712cdb1ed629e451138a7766e5913daebfe1ea",
+      "ns": [
+        86483506,
+        90630623,
+        88658382
+      ],
+      "expected": [
+        -5.518604802503771,
+        5.514168535330744,
+        0.49960431637181457
+      ],
+      "median_ns": 88658382
+    }
+  },
+  "primes": [
+    323381,
+    323383,
+    3233803,
+    3233809,
+    3233851,
+    3233863,
+    3233873,
+    3233887,
+    3233897
+  ],
+  "base64_encode_assembly": {
+    "clang": [
+      "2682:\tmov    QWORD PTR [rbp-0x38],rax",
+      "    2686:\tcs nop WORD PTR [rax+rax*1+0x0]",
+      "    2690:\tadd    ebx,0xfffffff0",
+      "    2693:\tjne    2690 <main+0x10f0>"
+    ],
+    "gcc": [
+      "1944:\tmov    QWORD PTR [rbp-0x90],rax",
+      "    194b:\tnop    DWORD PTR [rax+rax*1+0x0]",
+      "    1950:\tcs cs cs cs lea rax,[rsp-0x2a000]",
+      "    195c:\tcs mov r15,rsp",
+      "    1960:\tcmp    rsp,rax",
+      "    1963:\tje     197a <main+0x69a>",
+      "    1965:\tsub    rsp,0x1000",
+      "    196c:\tor     QWORD PTR [rsp+0xff8],0x0",
+      "    1975:\tcmp    rsp,rax",
+      "    1978:\tjne    1965 <main+0x685>",
+      "    197a:\tsub    rsp,0xab0",
+      "    1981:\tor     QWORD PTR [rsp+0xaa8],0x0",
+      "    198a:\tmov    rdx,rsp",
+      "    198d:\tmov    rsi,r12",
+      "    1990:\tmov    rdi,r13",
+      "    1993:\tcall   1f20 <encode.constprop.0>",
+      "    1998:\tmov    r8d,DWORD PTR [rbp-0x78]",
+      "    199c:\tmov    rsp,r15",
+      "    199f:\tadd    r8d,r14d",
+      "    19a2:\tsub    ebx,0x1",
+      "    19a5:\tmov    r14d,r8d",
+      "    19a8:\tjne    1950 <main+0x670>",
+      "    19aa:\tmov    r9d,DWORD PTR [rbp-0xa0]",
+      "    19b1:\tmov    r14,QWORD PTR [rbp-0x90]",
+      "    19b8:\tmov    ebx,0x2000",
+      "    19bd:\tmov    DWORD PTR [rbp-0xa8],r8d",
+      "    19c4:\tmov    DWORD PTR [rbp-0x90],r9d"
+    ]
+  },
+  "stack_probes": {
+    "dom-4096": {
+      "command": [
+        "bin/fhs",
+        "-O2",
+        "--recursion-limit=4096",
+        "--pool=8589934592",
+        "-ibench/kostya",
+        "--json",
+        "bench/kostya/JsonDom.hs",
+        "-o",
+        "build/kostya/probes/dom-4096"
+      ],
+      "status": "proven",
+      "reason": null,
+      "source_sha256": "a9dcddcd920fa467b3685131204d6eb4e7ac1ae92c628288056a7f7d52a79173",
+      "build_returncode": 0,
+      "returncode": 1,
+      "stderr": "recursion limit exceeded",
+      "stdout": ""
+    },
+    "dom-12793": {
+      "command": [
+        "bin/fhs",
+        "-O2",
+        "--recursion-limit=12793",
+        "--pool=8589934592",
+        "-ibench/kostya",
+        "--json",
+        "bench/kostya/JsonDom.hs",
+        "-o",
+        "build/kostya/probes/dom-12793"
+      ],
+      "status": "proven",
+      "reason": null,
+      "source_sha256": "a9dcddcd920fa467b3685131204d6eb4e7ac1ae92c628288056a7f7d52a79173",
+      "build_returncode": 0,
+      "returncode": 1,
+      "stderr": "recursion limit exceeded",
+      "stdout": ""
+    },
+    "dom-25599": {
+      "command": [
+        "bin/fhs",
+        "-O2",
+        "--recursion-limit=25599",
+        "--pool=8589934592",
+        "-ibench/kostya",
+        "--json",
+        "bench/kostya/JsonDom.hs",
+        "-o",
+        "build/kostya/probes/dom-25599"
+      ],
+      "status": "resource_limit",
+      "reason": "max_call_depth bound 51211 exceeds budget 25600",
+      "source_sha256": "a9dcddcd920fa467b3685131204d6eb4e7ac1ae92c628288056a7f7d52a79173",
+      "build_returncode": 2
+    },
+    "json-native": {
+      "command": [
+        "bin/fhs",
+        "-O2",
+        "-march=native",
+        "--recursion-limit=256",
+        "--pool=1073741824",
+        "-ibench/kostya",
+        "--json",
+        "bench/kostya/Json.hs",
+        "-o",
+        "build/kostya/probes/json-native"
+      ],
+      "status": "unsupported",
+      "reason": "unsupported native stack/control instruction: blsr rsi,rsi",
+      "source_sha256": "a0c23485ae0e6d096911bc48f978c824aaa5f1ccc6bc716be837f9f12b296056",
+      "build_returncode": 2
+    }
+  }
+}

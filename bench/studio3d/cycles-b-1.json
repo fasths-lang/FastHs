@@ -1,0 +1,58 @@
+{
+  "blender": "5.3.1",
+  "build": "6dba84d904e6",
+  "width": 192,
+  "height": 108,
+  "spp": 16,
+  "triangles": 28,
+  "device": "CPU",
+  "threads": 1,
+  "indirect_bounces": 2,
+  "warmups": 1,
+  "trials": 6,
+  "nanoseconds": {
+    "Cycles": [
+      250175370,
+      243447786,
+      249103850,
+      246918542,
+      243624658,
+      256858641
+    ],
+    "FastHs": [
+      139238611,
+      138954517,
+      140385669,
+      139341402,
+      140257291,
+      139063072
+    ]
+  },
+  "median_ms": {
+    "Cycles": 248.011196,
+    "FastHs": 139.2900065
+  },
+  "error": {
+    "cycles_mean": 0.11787984520196915,
+    "native_mean": 0.11792980987986515,
+    "relative_l1": 0.11709350754146515,
+    "relative_l1_12px_blocks": 0.009441826811877189
+  },
+  "seeds": [
+    320,
+    321,
+    322,
+    323,
+    324,
+    325
+  ],
+  "comparison_seed": 325,
+  "timing": "Cycles bpy.ops.render.render vs hs3_trace. Excludes scene creation and file I/O.",
+  "logical_cpu": 2,
+  "cpu": "Intel(R) Core(TM) Ultra 9 285K",
+  "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "inputs": {
+    "bench/studio3d/cycles.py": "8609042634eeceeaefe189a41973e27ce31919a892d32e7a637981440679058b",
+    "native/pathtrace.c": "0a80d51750472528cd67cd07732355dee18514732bb96b33a88ddad64702ac83"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "title": "Sample service",
+  "version": "1.0.0",
+  "models": {
+    "Create": {
+      "kind": {"type": ["create"]},
+      "when": {"type": "instant"},
+      "price": {"type": "decimal"},
+      "note": {"type": "text", "optional": true, "nullable": true}
+    },
+    "Stop": {"kind": {"type": ["stop"]}},
+    "Result": {"accepted": {"type": "boolean"}}
+  },
+  "routes": [
+    {"id": "submit", "method": "POST", "path": "/items/{id}", "limit": 4096,
+     "query": ["mode"], "headers": ["X-Key"], "body": ["Create","Stop"],
+     "responses": {"200":"Result"}}
+  ]
+}

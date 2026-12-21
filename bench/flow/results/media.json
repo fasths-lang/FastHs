@@ -1,0 +1,595 @@
+{
+  "cases": [
+    {
+      "task": "RGBA",
+      "size": 65536,
+      "ns": {
+        "reuse": {
+          "setup": 72645,
+          "first": 11828,
+          "steady": 7879,
+          "total": 113461,
+          "including_setup": 185962
+        },
+        "FastHs-packed": {
+          "setup": 0,
+          "first": 82955,
+          "steady": 7785,
+          "total": 188471,
+          "including_setup": 188471
+        },
+        "Rust-auto": {
+          "setup": 0,
+          "first": 81984,
+          "steady": 21511,
+          "total": 343060,
+          "including_setup": 343060
+        },
+        "Clang-auto": {
+          "setup": 0,
+          "first": 25588,
+          "steady": 22342,
+          "total": 299572,
+          "including_setup": 299572
+        },
+        "Clang-avx2": {
+          "setup": 0,
+          "first": 13508,
+          "steady": 9385,
+          "total": 134234,
+          "including_setup": 134234
+        },
+        "Clang-wide": {
+          "setup": 0,
+          "first": 10626,
+          "steady": 7902,
+          "total": 108256,
+          "including_setup": 108256
+        },
+        "GCC-auto": {
+          "setup": 0,
+          "first": 76978,
+          "steady": 58220,
+          "total": 823145,
+          "including_setup": 823145
+        },
+        "GCC-avx2": {
+          "setup": 0,
+          "first": 12739,
+          "steady": 9009,
+          "total": 132632,
+          "including_setup": 132632
+        },
+        "GCC-wide": {
+          "setup": 0,
+          "first": 11563,
+          "steady": 8758,
+          "total": 125599,
+          "including_setup": 125599
+        }
+      },
+      "best": {
+        "first": "Clang-wide",
+        "steady": "Clang-wide",
+        "total": "Clang-wide"
+      }
+    },
+    {
+      "task": "RGBA",
+      "size": 2073600,
+      "ns": {
+        "reuse": {
+          "setup": 2407329,
+          "first": 1033576,
+          "steady": 617378,
+          "total": 8907231,
+          "including_setup": 11354189
+        },
+        "FastHs-packed": {
+          "setup": 0,
+          "first": 2929710,
+          "steady": 560851,
+          "total": 10459085,
+          "including_setup": 10459085
+        },
+        "Rust-auto": {
+          "setup": 0,
+          "first": 3101885,
+          "steady": 914870,
+          "total": 14082160,
+          "including_setup": 14082160
+        },
+        "Clang-auto": {
+          "setup": 0,
+          "first": 1275075,
+          "steady": 920088,
+          "total": 13238310,
+          "including_setup": 13238310
+        },
+        "Clang-avx2": {
+          "setup": 0,
+          "first": 1202597,
+          "steady": 622188,
+          "total": 9667416,
+          "including_setup": 9667416
+        },
+        "Clang-wide": {
+          "setup": 0,
+          "first": 1003975,
+          "steady": 572165,
+          "total": 8605578,
+          "including_setup": 8605578
+        },
+        "GCC-auto": {
+          "setup": 0,
+          "first": 2304236,
+          "steady": 1963431,
+          "total": 27054738,
+          "including_setup": 27054738
+        },
+        "GCC-avx2": {
+          "setup": 0,
+          "first": 1059180,
+          "steady": 757409,
+          "total": 10266651,
+          "including_setup": 10266651
+        },
+        "GCC-wide": {
+          "setup": 0,
+          "first": 1173173,
+          "steady": 691506,
+          "total": 10149010,
+          "including_setup": 10149010
+        }
+      },
+      "best": {
+        "first": "Clang-wide",
+        "steady": "Clang-wide",
+        "total": "Clang-wide"
+      }
+    },
+    {
+      "task": "over",
+      "size": 65536,
+      "ns": {
+        "reuse": {
+          "setup": 66417,
+          "first": 14013,
+          "steady": 8608,
+          "total": 119228,
+          "including_setup": 188445
+        },
+        "FastHs-packed": {
+          "setup": 0,
+          "first": 76294,
+          "steady": 8651,
+          "total": 189357,
+          "including_setup": 189357
+        },
+        "Rust-auto": {
+          "setup": 0,
+          "first": 93165,
+          "steady": 28527,
+          "total": 454407,
+          "including_setup": 454407
+        },
+        "Clang-auto": {
+          "setup": 0,
+          "first": 43543,
+          "steady": 43125,
+          "total": 577441,
+          "including_setup": 577441
+        },
+        "Clang-avx2": {
+          "setup": 0,
+          "first": 10965,
+          "steady": 10331,
+          "total": 143750,
+          "including_setup": 143750
+        },
+        "Clang-wide": {
+          "setup": 0,
+          "first": 9477,
+          "steady": 9825,
+          "total": 131203,
+          "including_setup": 131203
+        },
+        "GCC-auto": {
+          "setup": 0,
+          "first": 22807,
+          "steady": 22429,
+          "total": 303695,
+          "including_setup": 303695
+        },
+        "GCC-avx2": {
+          "setup": 0,
+          "first": 10360,
+          "steady": 9971,
+          "total": 134675,
+          "including_setup": 134675
+        },
+        "GCC-wide": {
+          "setup": 0,
+          "first": 11891,
+          "steady": 9588,
+          "total": 147061,
+          "including_setup": 147061
+        }
+      },
+      "best": {
+        "first": "Clang-wide",
+        "steady": "GCC-wide",
+        "total": "Clang-wide"
+      }
+    },
+    {
+      "task": "over",
+      "size": 2073600,
+      "ns": {
+        "reuse": {
+          "setup": 2474240,
+          "first": 1435302,
+          "steady": 904952,
+          "total": 13207395,
+          "including_setup": 15869136
+        },
+        "FastHs-packed": {
+          "setup": 0,
+          "first": 3198807,
+          "steady": 917257,
+          "total": 15229274,
+          "including_setup": 15229274
+        },
+        "Rust-auto": {
+          "setup": 0,
+          "first": 3398840,
+          "steady": 1315565,
+          "total": 20174177,
+          "including_setup": 20174177
+        },
+        "Clang-auto": {
+          "setup": 0,
+          "first": 1867875,
+          "steady": 1646182,
+          "total": 22649302,
+          "including_setup": 22649302
+        },
+        "Clang-avx2": {
+          "setup": 0,
+          "first": 1163050,
+          "steady": 1040733,
+          "total": 13966893,
+          "including_setup": 13966893
+        },
+        "Clang-wide": {
+          "setup": 0,
+          "first": 1251361,
+          "steady": 1055982,
+          "total": 14529438,
+          "including_setup": 14529438
+        },
+        "GCC-auto": {
+          "setup": 0,
+          "first": 1394333,
+          "steady": 1353025,
+          "total": 18420649,
+          "including_setup": 18420649
+        },
+        "GCC-avx2": {
+          "setup": 0,
+          "first": 1380426,
+          "steady": 1168729,
+          "total": 15681966,
+          "including_setup": 15681966
+        },
+        "GCC-wide": {
+          "setup": 0,
+          "first": 1244228,
+          "steady": 1109298,
+          "total": 14726195,
+          "including_setup": 14726195
+        }
+      },
+      "best": {
+        "first": "Clang-avx2",
+        "steady": "Clang-avx2",
+        "total": "Clang-avx2"
+      }
+    },
+    {
+      "task": "PCM16",
+      "size": 96000,
+      "ns": {
+        "reuse": {
+          "setup": 55335,
+          "first": 5600,
+          "steady": 3974,
+          "total": 58698,
+          "including_setup": 113776
+        },
+        "FastHs-packed": {
+          "setup": 0,
+          "first": 56055,
+          "steady": 5230,
+          "total": 123820,
+          "including_setup": 123820
+        },
+        "Rust-auto": {
+          "setup": 0,
+          "first": 48084,
+          "steady": 4334,
+          "total": 103398,
+          "including_setup": 103398
+        },
+        "Clang-auto": {
+          "setup": 0,
+          "first": 6162,
+          "steady": 4312,
+          "total": 60211,
+          "including_setup": 60211
+        },
+        "Clang-avx2": {
+          "setup": 0,
+          "first": 6361,
+          "steady": 4445,
+          "total": 66167,
+          "including_setup": 66167
+        },
+        "GCC-auto": {
+          "setup": 0,
+          "first": 12045,
+          "steady": 11299,
+          "total": 160830,
+          "including_setup": 160830
+        },
+        "GCC-avx2": {
+          "setup": 0,
+          "first": 5875,
+          "steady": 4484,
+          "total": 62831,
+          "including_setup": 62831
+        }
+      },
+      "best": {
+        "first": "GCC-avx2",
+        "steady": "Clang-auto",
+        "total": "Clang-auto"
+      }
+    },
+    {
+      "task": "PCM16",
+      "size": 1920000,
+      "ns": {
+        "reuse": {
+          "setup": 1109392,
+          "first": 486379,
+          "steady": 255561,
+          "total": 3847166,
+          "including_setup": 4969656
+        },
+        "FastHs-packed": {
+          "setup": 0,
+          "first": 1473006,
+          "steady": 247796,
+          "total": 4769799,
+          "including_setup": 4769799
+        },
+        "Rust-auto": {
+          "setup": 0,
+          "first": 1289964,
+          "steady": 266237,
+          "total": 4593459,
+          "including_setup": 4593459
+        },
+        "Clang-auto": {
+          "setup": 0,
+          "first": 350148,
+          "steady": 266412,
+          "total": 3596248,
+          "including_setup": 3596248
+        },
+        "Clang-avx2": {
+          "setup": 0,
+          "first": 320943,
+          "steady": 267316,
+          "total": 3617983,
+          "including_setup": 3617983
+        },
+        "GCC-auto": {
+          "setup": 0,
+          "first": 372648,
+          "steady": 334438,
+          "total": 4526056,
+          "including_setup": 4526056
+        },
+        "GCC-avx2": {
+          "setup": 0,
+          "first": 402206,
+          "steady": 270097,
+          "total": 3912350,
+          "including_setup": 3912350
+        }
+      },
+      "best": {
+        "first": "Clang-avx2",
+        "steady": "Rust-auto",
+        "total": "Clang-auto"
+      }
+    },
+    {
+      "task": "XYZ",
+      "size": 16384,
+      "ns": {
+        "reuse": {
+          "setup": 99699,
+          "first": 17224,
+          "steady": 11866,
+          "total": 170154,
+          "including_setup": 269355
+        },
+        "FastHs-packed": {
+          "setup": 0,
+          "first": 127216,
+          "steady": 19818,
+          "total": 403700,
+          "including_setup": 403700
+        },
+        "Rust-auto": {
+          "setup": 0,
+          "first": 114793,
+          "steady": 20889,
+          "total": 378518,
+          "including_setup": 378518
+        },
+        "Clang-auto": {
+          "setup": 0,
+          "first": 20631,
+          "steady": 20283,
+          "total": 373877,
+          "including_setup": 373877
+        },
+        "Clang-avx2": {
+          "setup": 0,
+          "first": 23438,
+          "steady": 20848,
+          "total": 294741,
+          "including_setup": 294741
+        },
+        "Clang-eigen": {
+          "setup": 0,
+          "first": 155278,
+          "steady": 20503,
+          "total": 483446,
+          "including_setup": 483446
+        },
+        "GCC-auto": {
+          "setup": 0,
+          "first": 22624,
+          "steady": 21605,
+          "total": 297186,
+          "including_setup": 297186
+        },
+        "GCC-avx2": {
+          "setup": 0,
+          "first": 22594,
+          "steady": 21863,
+          "total": 293978,
+          "including_setup": 293978
+        },
+        "GCC-eigen": {
+          "setup": 0,
+          "first": 153256,
+          "steady": 23170,
+          "total": 502911,
+          "including_setup": 502911
+        }
+      },
+      "best": {
+        "first": "Clang-auto",
+        "steady": "Clang-auto",
+        "total": "GCC-avx2"
+      }
+    },
+    {
+      "task": "XYZ",
+      "size": 262144,
+      "ns": {
+        "reuse": {
+          "setup": 1754561,
+          "first": 489863,
+          "steady": 318536,
+          "total": 4556666,
+          "including_setup": 6311227
+        },
+        "FastHs-packed": {
+          "setup": 0,
+          "first": 2055438,
+          "steady": 406109,
+          "total": 7810678,
+          "including_setup": 7810678
+        },
+        "Rust-auto": {
+          "setup": 0,
+          "first": 1999434,
+          "steady": 418355,
+          "total": 7429409,
+          "including_setup": 7429409
+        },
+        "Clang-auto": {
+          "setup": 0,
+          "first": 595235,
+          "steady": 404162,
+          "total": 6025390,
+          "including_setup": 6025390
+        },
+        "Clang-avx2": {
+          "setup": 0,
+          "first": 560398,
+          "steady": 423707,
+          "total": 6030973,
+          "including_setup": 6030973
+        },
+        "Clang-eigen": {
+          "setup": 0,
+          "first": 2897348,
+          "steady": 1000802,
+          "total": 16615714,
+          "including_setup": 16615714
+        },
+        "GCC-auto": {
+          "setup": 0,
+          "first": 500064,
+          "steady": 429201,
+          "total": 6059844,
+          "including_setup": 6059844
+        },
+        "GCC-avx2": {
+          "setup": 0,
+          "first": 509025,
+          "steady": 437062,
+          "total": 6256950,
+          "including_setup": 6256950
+        },
+        "GCC-eigen": {
+          "setup": 0,
+          "first": 2964441,
+          "steady": 1150719,
+          "total": 18759245,
+          "including_setup": 18759245
+        }
+      },
+      "best": {
+        "first": "GCC-auto",
+        "steady": "Clang-auto",
+        "total": "Clang-auto"
+      }
+    }
+  ],
+  "core": 2,
+  "rounds": 15,
+  "sources": {
+    "bench/studio/run.py": "3db8795d832fcf2abcab172f0ba8c431b9933939876885385da114a4a7a4982c",
+    "bench/studio/stream.py": "498ec1625a072207d9d669f33b39740584fcc4718853cc5271979ab5ee20c04b",
+    "bench/studio/Studio.hs": "f9b8a8d7455c1cad6e84fbf276e1827704f07aef7aaa7931d0d14b5130b35165",
+    "bench/studio/peer.cpp": "5a00e45d8b0b46e5969cb44f7f4c3e9c89fea326ccc1c0879708c59dcd9f1d72",
+    "bench/studio/rust/Cargo.toml": "449e3c5ce853219e8556db3e9bedddf05e3afc0f0a4e74f9b803c0ea8e738222",
+    "bench/studio/rust/Cargo.lock": "fc88dac7dac6f5b01fa55b642a1461aa8c56eab9b38280e52ead966a3149113e",
+    "bench/studio/rust/src/main.rs": "1195f796e55f8268d46575c1f9eb94ffa12b992544c91e96bb1a48ab4b2c715a",
+    "lib/Data/Media.hs": "3d029bf007e554570dd933a0c2b1e30d420633647d5c4b773edc2decc25a4a3b",
+    "lib/Graphics/ThreeD.hs": "fc4cade40f345692a6c1b92e3657615bd074132986342dc4f5fc13ff182fa748",
+    "rt/media.inc": "0e442453283335f25c739187e16cf0890792898c4f735ef19c6155df8e7c653e",
+    "bootstrap/fhs.ll.gz": "8baeb303f5a63f82053ec22a5335c9f98da563c0cafcfedda0123673904791a3",
+    "bench/flow/Buffer.hs": "d5b3570d1c5bf4ee79bb5e3fc9e3b5784fd70b724ce2bd811ef6d5c90f491f9a",
+    "bench/flow/media.py": "10b412e58dde8f9fb96c22d0cf25de36f59abeb8570ae75d9c8f870075ffb667",
+    "lib/Data/Media/Buffer.hs": "3552c3c5a79ac9b2b93d320d33b074246b19fcb7fba9894d7aea86e30ca5251e"
+  },
+  "binaries": {
+    "build/studio/stream/fhs": "d8d1a841a61f8d2eead960ac823643dbcf43d3aeb86e10b49c4d607f8a11f5e9",
+    "build/studio/stream/clang++": "694f24077f06f58c5fa5d6e8969d41400c79eab545c8ad1a7c95126a56d70ca7",
+    "build/studio/stream/g++": "8a90df0cfcc6cb167a50ab57623b879a59aa0419c621dfb5c0cb5711646933ff",
+    "build/studio/stream/cargo/release/rust-studio": "fa7ec68425ea9303d6cf18cd692ae038306faa792580d7e3b965f54a14db25fc",
+    "build/flow/buffer": "f33bc9481df232e1ec13e9e56236d73c5be59c643e5327cb59bf431f25e88c3f",
+    "bin/fhs": "dc4e158218516299dc4265e687fb1db9e114384c1f5157c9a80e31bcfc16384a"
+  },
+  "raw_sha256": "5944c40f6815203b6559b886f0ff6f1e518a6223ad40be081cfa60026b529060"
+}

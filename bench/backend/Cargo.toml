@@ -1,0 +1,12 @@
+[package]
+name = "echo-tokio"
+version = "0.1.0"
+publish = false
+edition = "2021"
+
+[[bin]]
+name = "echo-tokio"
+path = "echo.rs"
+
+[dependencies]
+tokio = { version = "=1.54.1", features = ["net", "rt", "io-util"] }

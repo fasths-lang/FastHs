@@ -1,0 +1,16 @@
+Branch (Leaf (Age (-1))) (Leaf (Age 3))
+(True,True)
+(LT,GT)
+[Red,Green,Blue]
+[Blue,Green,Red]
+(1,Blue,Green,Green)
+(Pair Red False,Age 9223372036854775807)
+(True,False)
+Payload (False,"a\n",1.25,[Nothing,Just (-2)])
+(True,True)
+(True,0)
+True
+False
+4
+Just (Right (Age 4))
+[9223372036854775806,9223372036854775807]

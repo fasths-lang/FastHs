@@ -1,0 +1,306 @@
+{
+  "scope": "CPU emulation only, no OS or SDK",
+  "status": "passed",
+  "compiler_ir": "4f7084d76cab9766fa6ce01b6b6921a859ee0233815b74c709d8a73cc0b1f404",
+  "unicorn": "2.0.1",
+  "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "cases": [
+    {
+      "target": "arm64-apple-macos11",
+      "level": "-O0",
+      "ir": "4b7c9c1d4f6256f643d9e451f71421e41b5c61cf7a12509707eb073a1b08f5ce",
+      "exports": "6c3baeef947be0475f98b5491d606170664402e8c060ee8f52d2fcb809b864de",
+      "runs": [
+        {
+          "image": "c759dc3684e35a3c82b50a16a3ad2ee00a1df9e958d72a99cc51b1c8d4071343",
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "image": "f76897943c6a5609d0d3d20812a801c24d307bb754891ac54bb4b0fb66bfa011",
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "image": "0a6ec342d75658863603d50dfb665d746b16c0b6a63083a599c3c2c9063f1c05",
+          "expected": 2,
+          "actual": 2
+        },
+        {
+          "image": "e555556e323a05c4a828116bba3a8fdc8571f68c7f9708b58a9d3efffd7997b8",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "image": "bbbed54162fbe21c41d451fda8e233be7d2b7f7e8ee9327cb21848edb5c6db04",
+          "expected": 4,
+          "actual": 4
+        }
+      ]
+    },
+    {
+      "target": "arm64-apple-macos11",
+      "level": "-O1",
+      "ir": "4b7c9c1d4f6256f643d9e451f71421e41b5c61cf7a12509707eb073a1b08f5ce",
+      "exports": "77c73979a8d11c6d9df9c54d2a8b20c0a37e8d3f5192eaaa9f5662246611c0b1",
+      "runs": [
+        {
+          "image": "ab2f4c7030ee4eab5c2e381b3e6bc53d609aaa7d9baaa8fa43aca179f8beb71f",
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "image": "92909eae08650e6651475833ea62830e18e2326d4da373a0b57d7f4787bd91f8",
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "image": "a27a9bd326ed48ff399f2b2979d9846273e711cc2c9daedc57e7952bc39788e0",
+          "expected": 2,
+          "actual": 2
+        },
+        {
+          "image": "94c3a48ed0915a5ff70f59ce349a90bbfa0dc8610fbfa38df42dc6d928358477",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "image": "df2e3c8a1712f4bb41c283600a97337504de0901c641d42233c641001617af9d",
+          "expected": 4,
+          "actual": 4
+        }
+      ]
+    },
+    {
+      "target": "arm64-apple-macos11",
+      "level": "-O2",
+      "ir": "bb655a4886c92319f4e90bd1f77bff0e4debe63ed9649f5dcf9a95ba33addea9",
+      "exports": "3ce891570f64175db15deee279cb420d0761a7f835b833d2c005660cd9be5bdd",
+      "runs": [
+        {
+          "image": "ab2f4c7030ee4eab5c2e381b3e6bc53d609aaa7d9baaa8fa43aca179f8beb71f",
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "image": "92909eae08650e6651475833ea62830e18e2326d4da373a0b57d7f4787bd91f8",
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "image": "a27a9bd326ed48ff399f2b2979d9846273e711cc2c9daedc57e7952bc39788e0",
+          "expected": 2,
+          "actual": 2
+        },
+        {
+          "image": "94c3a48ed0915a5ff70f59ce349a90bbfa0dc8610fbfa38df42dc6d928358477",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "image": "df2e3c8a1712f4bb41c283600a97337504de0901c641d42233c641001617af9d",
+          "expected": 4,
+          "actual": 4
+        }
+      ]
+    },
+    {
+      "target": "x86_64-apple-macos11",
+      "level": "-O0",
+      "ir": "4b7c9c1d4f6256f643d9e451f71421e41b5c61cf7a12509707eb073a1b08f5ce",
+      "exports": "6c3baeef947be0475f98b5491d606170664402e8c060ee8f52d2fcb809b864de",
+      "runs": [
+        {
+          "image": "edde5e2b77cda5486a9a6590d5ace14997cf88682aad6c7520cccec77253d933",
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "image": "16d5e8ce987982e73759b8919113413ae4385ed6691c287b7612ce5650c3a90a",
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "image": "a2fe6c6c8cb710d4afa6c599651774edc2d52fa60874dd2543f617e900af5dec",
+          "expected": 2,
+          "actual": 2
+        },
+        {
+          "image": "93fe2d35419e89648269e6a62721162ee8b3c72b2e7a7cd9fa356bd6584d3be1",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "image": "79eeec46ffb7e0f0a5c5da179ad1da194a960f85f9e68cbc8e2b6d76f5406e26",
+          "expected": 4,
+          "actual": 4
+        }
+      ]
+    },
+    {
+      "target": "x86_64-apple-macos11",
+      "level": "-O1",
+      "ir": "4b7c9c1d4f6256f643d9e451f71421e41b5c61cf7a12509707eb073a1b08f5ce",
+      "exports": "77c73979a8d11c6d9df9c54d2a8b20c0a37e8d3f5192eaaa9f5662246611c0b1",
+      "runs": [
+        {
+          "image": "0bf551ab71a5c316564fd8f2aec28e1f9c2f5a53321d91ac11809dac42e82f5a",
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "image": "41d825af62d34736ab83d050b245422bccd976023d13ee15cdbd41d08e26fc20",
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "image": "3857bc710a6b9c6dad471b3ec0abf270c807f10a21f4af247f6c896adafe4f95",
+          "expected": 2,
+          "actual": 2
+        },
+        {
+          "image": "92f959080af2864b008f1f3ec9edf01f993fe30e6cc91f4cbf4549f37f2bdae3",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "image": "633aa9404408d671d961f28b947599485afb375d07247ff8c505ea846adb68bf",
+          "expected": 4,
+          "actual": 4
+        }
+      ]
+    },
+    {
+      "target": "x86_64-apple-macos11",
+      "level": "-O2",
+      "ir": "bb655a4886c92319f4e90bd1f77bff0e4debe63ed9649f5dcf9a95ba33addea9",
+      "exports": "3ce891570f64175db15deee279cb420d0761a7f835b833d2c005660cd9be5bdd",
+      "runs": [
+        {
+          "image": "0bf551ab71a5c316564fd8f2aec28e1f9c2f5a53321d91ac11809dac42e82f5a",
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "image": "41d825af62d34736ab83d050b245422bccd976023d13ee15cdbd41d08e26fc20",
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "image": "3857bc710a6b9c6dad471b3ec0abf270c807f10a21f4af247f6c896adafe4f95",
+          "expected": 2,
+          "actual": 2
+        },
+        {
+          "image": "92f959080af2864b008f1f3ec9edf01f993fe30e6cc91f4cbf4549f37f2bdae3",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "image": "633aa9404408d671d961f28b947599485afb375d07247ff8c505ea846adb68bf",
+          "expected": 4,
+          "actual": 4
+        }
+      ]
+    },
+    {
+      "target": "aarch64-pc-windows-msvc",
+      "level": "-O0",
+      "ir": "0f23bdb54201c3935897da7fe46d692c3ef136f21fda8a2ab977476be077be9b",
+      "exports": "256f0bba87d12f016673b6f402810ae328453002f934adbaaaf00e4d1bdc526e",
+      "runs": [
+        {
+          "image": "a5a5addef59c349b459fb17d7247e356b695f8ea17c86796991b9b604f62527d",
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "image": "c835310027e4cd7b8cdb86daa2a7fa4da0d0d57433f4ff80a402ef39446811ed",
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "image": "437aac086929745a534fd43bb5ef9016672874974cdd743da7b11cfb716b78bc",
+          "expected": 2,
+          "actual": 2
+        },
+        {
+          "image": "702cec0fd71913cc6b26773ab2052da2b278ef8e8e6744b18f5c0559eee30c61",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "image": "45a2f345c49ae57623035e0479ea1a3335440cb1971e18eb461a316189f64b3c",
+          "expected": 4,
+          "actual": 4
+        }
+      ]
+    },
+    {
+      "target": "aarch64-pc-windows-msvc",
+      "level": "-O1",
+      "ir": "0f23bdb54201c3935897da7fe46d692c3ef136f21fda8a2ab977476be077be9b",
+      "exports": "c25d7343e13aafde1bf5f7fee0b700c6fc45179149bae4d9d13e8959284c0f81",
+      "runs": [
+        {
+          "image": "8d5c0c4a79492d3b8bf0ba41b339af84b8facc6342c2779708ba6d0b911cda60",
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "image": "d07cdc2c9cd3c1d1f9dbe5570caf00231ea85a54c7f7f5d0b706dfe874070bb7",
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "image": "d14a8c639dabb89ba9b0be1c218e53b4ad6043748791f7584a7ae894b0a6501f",
+          "expected": 2,
+          "actual": 2
+        },
+        {
+          "image": "22c58cc161daf5140efcf60b9ff6e4d1e131c272c5a5240d1fa5fddbbc255438",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "image": "36964c80f5f320a75d1efcace4e4f2e6ae0a3b52b2a6fa9c359dfa7146f77560",
+          "expected": 4,
+          "actual": 4
+        }
+      ]
+    },
+    {
+      "target": "aarch64-pc-windows-msvc",
+      "level": "-O2",
+      "ir": "a70d2842fb70a1c28f034353b40b5d67007ebfa7a698440e7190448727c08c32",
+      "exports": "83d231f3f3e538d8a145e787e290bfe44dd7e5d14da0610fb015759386199fa1",
+      "runs": [
+        {
+          "image": "8d5c0c4a79492d3b8bf0ba41b339af84b8facc6342c2779708ba6d0b911cda60",
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "image": "d07cdc2c9cd3c1d1f9dbe5570caf00231ea85a54c7f7f5d0b706dfe874070bb7",
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "image": "d14a8c639dabb89ba9b0be1c218e53b4ad6043748791f7584a7ae894b0a6501f",
+          "expected": 2,
+          "actual": 2
+        },
+        {
+          "image": "22c58cc161daf5140efcf60b9ff6e4d1e131c272c5a5240d1fa5fddbbc255438",
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "image": "36964c80f5f320a75d1efcace4e4f2e6ae0a3b52b2a6fa9c359dfa7146f77560",
+          "expected": 4,
+          "actual": 4
+        }
+      ]
+    }
+  ]
+}

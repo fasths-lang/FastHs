@@ -1,0 +1,13 @@
+{
+  "version": 1, "schema": "public", "table": "sample",
+  "columns": [
+    {"name": "id", "type": "uuid", "nullable": false, "enum": null},
+    {"name": "type", "type": "side", "nullable": false, "enum": ["buy", "sell"]},
+    {"name": "qty", "type": "integer", "nullable": false, "enum": null},
+    {"name": "price", "type": "numeric(38,12)", "nullable": false, "enum": null},
+    {"name": "ts", "type": "timestamp with time zone", "nullable": false, "enum": null},
+    {"name": "civil", "type": "timestamp(3) without time zone", "nullable": false, "enum": null},
+    {"name": "day", "type": "date", "nullable": false, "enum": null},
+    {"name": "note", "type": "text", "nullable": true, "enum": null}
+  ]
+}

@@ -1,0 +1,254 @@
+"""Host-independent checks of linked native stack evidence."""
+from pathlib import Path
+import struct
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "tools/verify"), str(ROOT / "build/verify-python")]
+
+import native
+import native_image as images
+from effects import Inconclusive
+from proof import Proof, Refused
+import stack
+
+
+def macho(arm=True, reserve=1 << 28):
+    # A minimal __TEXT,__text with one return, plus LC_MAIN.
+    code = bytes.fromhex("c0035fd6" if arm else "c3")
+    size = 32+152+24
+    image = bytearray(size) + code
+    struct.pack_into("<8I", image, 0, 0xfeedfacf, 0x100000c if arm else 0x1000007,
+                     0 if arm else 0x80000003, 2, 2, size-32, 0, 0)
+    struct.pack_into("<II16s4Q4I", image, 32, 0x19, 152, b"__TEXT", 0, len(image), 0,
+                     len(image), 5, 5, 1, 0)
+    struct.pack_into("<16s16sQQI", image, 104, b"__text", b"__TEXT", size, len(code), size)
+    struct.pack_into("<IIQQ", image, size-24, 0x80000028, 24, size, reserve)
+    return image
+
+
+def pe(reserve=1 << 28):
+    image = bytearray(512)
+    image[:2] = b"MZ"
+    struct.pack_into("<I", image, 60, 64)
+    struct.pack_into("<4sHH12xHH", image, 64, b"PE\0\0", 0x8664, 1, 240, 2)
+    struct.pack_into("<H", image, 88, 0x20b)
+    struct.pack_into("<Q", image, 112, 0x140000000)
+    struct.pack_into("<II8xQQ", image, 144, 0x3000, 512, reserve, 4096)
+    struct.pack_into("<8sIIII12xI", image, 328, b".text", 7, 4096, 7, 512, 0x60000020)
+    return image + bytes.fromhex("ff15fa0f0000c3")
+
+
+class LinkedTargets(unittest.TestCase):
+    def test_x86_cwde_uses_only_the_accumulator(self):
+        self.assertEqual(native.delta("cwde", ""), 0)
+        self.assertEqual(native.delta("vpmovsxbq", "zmm0,QWORD PTR [rip+0xc21c]"), 0)
+        for args in ("rsp,xmm0", "zmm32,xmm0", "esp,xmm0", "zmm1"):
+            with self.assertRaises(Inconclusive):
+                native.delta("vpmovsxbq", args)
+        for args in ("rsp", "esp", "eax,ax"):
+            with self.assertRaises(Inconclusive):
+                native.delta("cwde", args)
+        report = native.trace({"inc": [(1, "cwde"), (2, "ret")]}, {"inc": 0}, "inc")
+        self.assertEqual(report["external_calls"], [])
+
+    def test_x86_scalar_min_and_max_leave_sp_unchanged(self):
+        for op in ("minss", "minsd", "maxss", "maxsd"):
+            self.assertEqual(native.delta(op, "xmm1,QWORD PTR [rip+0x123]"), 0)
+            with self.assertRaises(Inconclusive):
+                native.delta(op, "rsp,xmm1")
+
+    def test_linux_clock_and_file_imports_are_external_only_in_the_open_profile(self):
+        def trace(symbol, **options):
+            fn = {"f": [(1, f"call 20 <{symbol}>"), (2, "ret")]}
+            return native.trace(fn, {"f": 8}, "f", **options)
+
+        for name in ("memfd_create", "ftruncate", "flock", "fcntl", "msync", "clock_gettime"):
+            symbol = name + "@plt"
+            self.assertEqual(trace(symbol)["external_calls"], [symbol])
+            with self.assertRaises(Inconclusive):
+                trace(name)
+            with self.assertRaises(Inconclusive):
+                trace(symbol, allowed={"f"})
+            with self.assertRaises(Inconclusive):
+                trace(symbol, kind=images.MAC_X64)
+        with self.assertRaises(Inconclusive):
+            trace("qsort@plt")
+
+    def test_hosts_and_retention(self):
+        for system, arch, triple, prefix in (
+                ("Linux", "x86_64", "x86_64-pc-linux-gnu", "-Wl,-u,"),
+                ("Darwin", "arm64", "arm64-apple-darwin24.0.0", "-Wl,-u,_"),
+                ("Darwin", "x86_64", "x86_64-apple-darwin23.3.0", "-Wl,-u,_"),
+                ("Windows", "AMD64", "x86_64-pc-windows-msvc19.44.0", "-Wl,/include:")):
+            kind = images.host(system, arch)
+            self.assertRegex(triple, "^" + images.TRIPLES[kind] + "$")
+            self.assertIn(prefix+"api", images.link_options(kind, {"api", "fast_main"}))
+        with self.assertRaises(Inconclusive):
+            images.host("Windows", "arm64")
+
+    def test_macho_cpu_and_text(self):
+        for arm, kind, raw in [(True, images.MAC_ARM, "d65f03c0"), (False, images.MAC_X64, "c3")]:
+            buf = macho(arm)
+            segments, reserve, text = images.mach(buf, kind)
+            self.assertEqual((segments["bytes"], reserve), (len(buf), 1 << 28))
+            listing = f"00000000000000d0 <_f>:\nd0: {raw}  ret"
+            code = images.decode(kind, listing, "", text, {"f": 0})
+            self.assertEqual(code, {"f": [(208, "ret")]})
+            with self.assertRaises(Inconclusive):
+                images.mach(buf[:-1], kind)
+            with self.assertRaises(Inconclusive):
+                images.mach(buf, images.MAC_X64 if arm else images.MAC_ARM)
+            with self.assertRaises(Inconclusive):
+                images.decode(kind, listing.replace(raw, "00"), "", text, {"f": 0})
+
+    def test_missing_launch_stack_blocks_publication(self):
+        for kind, reserve in ((images.MAC_ARM, images.mach(macho(reserve=0), images.MAC_ARM)[1]),
+                              (images.WINDOWS, images.pe(pe(1 << 20))[1])):
+            report = dict(scope=[])
+            with self.assertRaisesRegex(Refused, "insufficient linked"):
+                stack.check(Proof(report, 5000), report, {"f"}, {"f": [(1, "ret")]},
+                            ["app:f\t0\tstatic", ""], {}, b"", False, {}, kind, reserve)
+            self.assertNotEqual(report["native_stack"]["status"], "proven")
+
+    def test_pe_map_and_import_slots(self):
+        data = pe()
+        segments, reserve, text = images.pe(data)
+        self.assertEqual((segments["bytes"], reserve), (0x3000, 1 << 28))
+        symbols = (" 0001:00000000  f   0000000140001000  app.o\n"
+                   " 0002:00000000  __imp__write   0000000140002000  crt:ucrtbase.dll\n")
+        listing = ("140001000: ff 15 fa 0f 00 00   call qword ptr [rip + 0xffa]\n"
+                   "140001006: c3    ret")
+        def decode(table):
+            return images.decode(images.WINDOWS, listing, table, text, {"f": 32})
+        result = native.trace(decode(symbols), {"f": 32}, "f", kind=images.WINDOWS)
+        self.assertEqual(result["external_calls"], ["_write@plt"])
+        for name, provider in images.WIN_PROVIDERS.items():
+            table = symbols.replace("_write", name).replace("crt:ucrtbase.dll", "lib:" + provider.upper())
+            graph = decode(table)
+            self.assertEqual(native.trace(graph, {"f": 32}, "f", kind=images.WINDOWS)["external_calls"],
+                             [name + "@plt"])
+            for invalid in (table.replace(provider.upper(), "other.dll"), table.replace(name, name + "X"),
+                            table.replace("2000", "2008"), table + symbols.splitlines(True)[1]):
+                with self.assertRaises(Inconclusive):
+                    native.trace(decode(invalid), {"f": 32}, "f", kind=images.WINDOWS)
+            with self.assertRaises(Inconclusive):
+                native.trace(graph, {"f": 32}, "f", allowed={"f"}, kind=images.WINDOWS)
+            if name in ("socket", "connect", "bind", "listen", "accept", "send", "recv", "shutdown",
+                        "setsockopt", "getaddrinfo", "freeaddrinfo"):
+                self.assertEqual(native.trace(graph, {"f": 32}, "f", kind=images.LINUX)["external_calls"],
+                                 [name + "@plt"])
+            else:
+                with self.assertRaises(Inconclusive):
+                    native.trace(graph, {"f": 32}, "f", kind=images.LINUX)
+        for table in ("", symbols.replace("2000", "2008"), symbols.replace(".dll", ".o")):
+            with self.assertRaises(Inconclusive):
+                native.trace(decode(table), {"f": 32}, "f", kind=images.WINDOWS)
+        with self.assertRaises(Inconclusive):
+            native.trace(decode(symbols.replace("_write", "unknown")), {"f": 32}, "f", kind=images.WINDOWS)
+        with self.assertRaises(Inconclusive):
+            images.pe(data[:-1])
+        data[68] ^= 1
+        with self.assertRaises(Inconclusive):
+            images.pe(data)
+
+    def test_missing_frame_cannot_hide_a_linked_callback(self):
+        for kind, listing, table in (
+                (images.MAC_ARM, "100 <_f>:\n108 <_sha2_arm>:", ""),
+                (images.WINDOWS, "", " 0001:0000 f 0000000000000100 app.o\n"
+                                      " 0001:0008 worker_main 0000000000000108 parallel.o")):
+            with self.assertRaisesRegex(Inconclusive, "missing linked callback frame"):
+                images.symbols(kind, listing, table, 256, 300, {"f": 16})
+        with self.assertRaisesRegex(Inconclusive, "overrides Win64 stack probe"):
+            images.symbols(images.WINDOWS, "", "", 0, 1, {"__chkstk": 32})
+
+    def test_constant_windows_probe(self):
+        code = [(1, "mov eax,0x2400"), (6, "call 100 <__chkstk>"), (11, "sub rsp,rax"),
+                (14, "add rsp,0x2400"), (21, "ret")]
+        def check(body):
+            return native.trace({"f": body}, {"f": 0x2400}, "f", kind=images.WINDOWS)
+        self.assertEqual(check(code)["frames"]["f"]["observed_sp_delta"], 0x2400)
+        for broken in (code[1:], [(0, "je b <f+10>"), *code], [(1, "mov eax,0x2500"), *code[1:]]):
+            with self.assertRaises(Inconclusive):
+                check(broken)
+
+    def test_arm64_calls_and_stack_mutations(self):
+        def check(body):
+            return native.trace({"f": list(enumerate(body, 1)), "g": [(256, "ret")]},
+                                {"f": 16, "g": 0}, "f", kind=images.MAC_ARM)
+        alloc = "stp x29, x30, [sp, #-0x10]!"
+        free = "ldp x29, x30, [sp], #0x10"
+        body = [alloc, "sub sp, sp, #0x2, lsl #12", "call 100 <g>",
+                "add sp, sp, #0x2, lsl #12", free, "ret"]
+        graph = check(body)
+        self.assertEqual(graph["frames"]["f"]["observed_sp_delta"], 8208)
+        self.assertEqual(native.summarize(graph, "f")["call_depth"], 2)
+        for body in ([alloc, "jmp 100 <g>"], ["sub sp, sp, x1", "ret"], ["mov sp, x29", "ret"],
+                     [alloc, "jne 1 <f>", free, "ret"], ["call x9", "ret"], ["jmp x10"],
+                     ["ldr x1, [sp], x4", "ret"], ["unknown"], ["sub sp, sp, #0x8", "ret"]):
+            with self.assertRaises(Inconclusive, msg=body):
+                check(body)
+
+    def test_overaligned_frames_require_an_exact_restore(self):
+        win = ["push rbp", "sub rsp,0x118", "lea rbp,[rsp+0x80]", "and rsp,-0x40",
+               "lea rsp,[rbp+0x98]", "pop rbp", "ret"]
+        arm = ["stp x29, x30, [sp, #-0x10]!", "add x29, sp, #0x0",
+               "sub x9, sp, #0x1, lsl #12", "sub x9, x9, #0x60", "and sp, x9, #0xffffffffffffffc0",
+               "sub sp, x29, #0x0", "ldp x29, x30, [sp], #0x10", "ret"]
+        def check(kind, body):
+            code = {"f": list(enumerate(body, 1))}
+            return native.trace(code, {"f": 0}, "f", kind=kind)["frames"]["f"]["observed_sp_delta"]
+        self.assertEqual(check(images.WINDOWS, win), 8+0x118+63)
+        self.assertEqual(check(images.MAC_ARM, arm), 16+4096+96+48)
+        for kind, bad in ((images.WINDOWS, win[:4]+["mov ebp,0x0"]+win[4:]),
+                          (images.MAC_ARM, arm[:2]+["jne 5 <f+4>"]+arm[3:]),
+                          (images.MAC_ARM, arm[:2]+["jne 6 <f+5>"]+arm[2:]),
+                          (images.MAC_ARM, arm[:5]+["mov x29, x2"]+arm[5:])):
+            with self.assertRaises(Inconclusive):
+                check(kind, bad)
+
+    def test_x86_alignment_padding_cannot_be_executed(self):
+        listing = """0000000000000010 <_f>:
+10: c3      ret
+11: 00 55 48     add byte ptr [rbp+0x48], dl
+0000000000000012 <_g>:
+12: 55    push rbp
+13: 48 89 e5    mov rbp, rsp
+16: 5d   pop rbp
+17: c3   ret"""
+        text = (16, bytes.fromhex("c300554889e55dc3"))
+        sizes = {"f": 0, "g": 8}
+        code = images.decode(images.MAC_X64, listing, "", text, sizes)
+        for entry in sizes:
+            native.trace(code, sizes, entry, kind=images.MAC_X64)
+        code["f"][0] = 16, "nop"
+        with self.assertRaises(Inconclusive):
+            native.trace(code, sizes, "f", kind=images.MAC_X64)
+
+    def test_arm64_sha_dispatch_must_have_a_reviewed_target(self):
+        code = {"sha2_update": [(1, "call x8"), (2, "ret")], "sha2_arm": [(4, "ret")]}
+        sizes = dict.fromkeys(code, 0)
+        data = native.trace(code, sizes, "sha2_update", runtime=sizes, kind=images.MAC_ARM)
+        self.assertEqual(data["calls"]["sha2_update"], ["sha2_arm"])
+        del code["sha2_arm"]
+        with self.assertRaises(Inconclusive):
+            native.trace(code, sizes, "sha2_update", runtime=sizes, kind=images.MAC_ARM)
+
+    def test_arm64_stub_resolution_and_conditional_targets(self):
+        stub = "Indirect symbols for (__TEXT,__stubs) 1 entries\n0x100000020  4  _write"
+        listing = """0000000100000000 <_f>:
+100000000: b4000040 cbz x0, 0x100000008 <_f+0x8>
+100000004: 94000007 bl  0x100000020 <misleading>
+100000008: d65f03c0 ret"""
+        text = (0x100000000, bytes.fromhex("400000b407000094c0035fd6"))
+        fn = images.decode(images.MAC_ARM, listing, stub, text, {"f": 16})
+        self.assertEqual(native.trace(fn, {"f": 16}, "f", kind=images.MAC_ARM)["external_calls"],
+                         ["write@plt"])
+        with self.assertRaises(Inconclusive):
+            fn = images.decode(images.MAC_ARM, listing, "", text, {"f": 16})
+            native.trace(fn, {"f": 16}, "f", kind=images.MAC_ARM)
+
+
+if __name__ == "__main__":
+    unittest.main()

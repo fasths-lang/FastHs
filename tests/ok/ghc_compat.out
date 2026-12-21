@@ -1,0 +1,36 @@
+maybe
+yes
+2
+very-neg
+neg
+non-neg
+0
+Infinity
+Infinity
+-Infinity
+Infinity
+0.0
+-0.0
+True
+Infinity
+-0.0
+Hash {(#) = 3}
+True
+PairOp {(<+>) = 7, label = "hi"}
+True
+[False,True,True]
+[False,True,True]
+[True,False]
+True
+[NaN,Infinity,-Infinity,-0.0]
+[NaN,Infinity,-Infinity,-0.0]
+Just (-Infinity)
+[0 % 0,1 % 0,(-1) % 0,0 % (-1)]
+[NaN,Infinity,-Infinity,-0.0]
+[0 % 0,1 % 0,(-1) % 0,0 % (-1)]
+[NaN,Infinity,-Infinity,-0.0]
+"\NULa"
+True
+Node {color = Black, key = 1, item = 2, left = None, right = None}
+True
+LT

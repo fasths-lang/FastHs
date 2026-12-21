@@ -1,0 +1,23 @@
+{
+  "module": "Lifecycle",
+  "fields": {
+    "done": [0, 2, 0], "remaining": [0, 2, 2], "cancelled": [0, 1, 0],
+    "seenA": [0, 1, 0], "seenB": [0, 1, 0]
+  },
+  "assumptions": [
+    "Only two distinct executions can exist. Each has one unit.",
+    "The caller maps each delivery to its stable A or B identity.",
+    "Cancel stops new orders. Delayed execution reports may still arrive."
+  ],
+  "events": {
+    "FillA": {"requires": "True", "when": "seenA == 0",
+              "set": {"seenA": "1", "done": "done + 1", "remaining": "remaining - 1"}},
+    "FillB": {"requires": "True", "when": "seenB == 0",
+              "set": {"seenB": "1", "done": "done + 1", "remaining": "remaining - 1"}},
+    "Cancel": {"requires": "True", "when": "True", "set": {"cancelled": "1"}}
+  },
+  "invariants": {
+    "conservation": "done + remaining == 2",
+    "unique_executions": "done == seenA + seenB"
+  }
+}

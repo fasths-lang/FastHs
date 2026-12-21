@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "scope": "FastHs runtime, 64-bit hosts, normal return only. Panic may block writing diagnostics and terminates the process. Unlisted imports are untrusted.",
+  "symbols": {
+    "fast_rt_init": {
+      "abi": {"calling_convention": "c", "args": ["i32", "ptr"], "return": "void"},
+      "allocation": "platform", "blocking": false, "native_stack_bytes": null,
+      "ownership": "borrows argv and its strings", "lifetime": "until process exit",
+      "buffer_lengths": {"argv": "argc + 1 pointers, strings NUL terminated"},
+      "threading": "single_owner", "preconditions": ["once before program entry", "argc >= 0", "argv[argc] == NULL"]
+    },
+    "fast_rt_region_enter": {
+      "abi": {"calling_convention": "c", "args": ["i64"], "return": "void"},
+      "allocation": "reserve", "blocking": false, "native_stack_bytes": null,
+      "ownership": "runtime pool", "lifetime": "until matching region exit",
+      "buffer_lengths": {"region": "cap bytes from aligned current cursor"},
+      "threading": "single_owner", "preconditions": ["runtime initialized", "0 <= cap <= remaining parent capacity", "depth < 256"]
+    },
+    "fast_rt_region_check": {
+      "abi": {"calling_convention": "c", "args": ["i64"], "return": "void"},
+      "allocation": "none", "blocking": false, "native_stack_bytes": null,
+      "ownership": "runtime pool", "lifetime": "capacity check only",
+      "buffer_lengths": {"region": "cap bytes from aligned current cursor"},
+      "threading": "single_owner", "preconditions": ["runtime initialized without tracking", "0 <= cap <= remaining parent capacity", "depth < 256"]
+    },
+    "fast_rt_region_exit": {
+      "abi": {"calling_convention": "c", "args": [], "return": "void"},
+      "allocation": "none", "blocking": false, "native_stack_bytes": null,
+      "ownership": "invalidates all allocations in the current region", "lifetime": "LIFO",
+      "buffer_lengths": {}, "threading": "single_owner", "preconditions": ["depth > 0", "no escaping references or active borrowers"]
+    },
+    "fast_rt_alloc": {
+      "abi": {"calling_convention": "c", "args": ["i64"], "return": "ptr"},
+      "allocation": "region", "blocking": false, "native_stack_bytes": null,
+      "ownership": "returns fresh region storage, no free", "lifetime": "until current region exits",
+      "buffer_lengths": {"return": "size bytes, zero consumes eight, aligned to eight"},
+      "threading": "single_owner", "preconditions": ["depth > 0", "size >= 0", "rounded size <= remaining capacity"]
+    },
+    "fast_rt_flush": {
+      "abi": {"calling_convention": "c", "args": [], "return": "void"},
+      "allocation": "none", "blocking": true, "native_stack_bytes": null,
+      "ownership": "runtime file slots", "lifetime": "process",
+      "buffer_lengths": {}, "threading": "single_owner", "preconditions": ["runtime initialized"]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+([("b",12),("c",3)],[1,5],Just 7,[1,2,3,4],[1,2,3,4,5],True)
+((Right 15,["step:15"]),Just 42)
+(Right 58,True,True)
+(True,True,True,True,True)
+(True,True,True,True,True)
+(True,True)
+(True,True)

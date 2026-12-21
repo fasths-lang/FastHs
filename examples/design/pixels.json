@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "cases": [
+    {"name": "remove isolated bright noise", "stdin": "75 210 75\n", "stdout": "75\n"},
+    {"name": "preserve an edge", "stdin": "55 145 12\n", "stdout": "145\n"},
+    {"name": "keep a flat field", "stdin": "34 34 34\n", "stdout": "34\n"},
+    {"name": "remove isolated dark noise", "stdin": "210 17 210\n", "stdout": "210\n"}
+  ]
+}

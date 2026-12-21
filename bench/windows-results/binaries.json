@@ -1,0 +1,26 @@
+{
+  "core": 12,
+  "rounds": 9,
+  "binaries": {
+    "finalbins\\Bench.exe": "62f59bd14c29b6696941120f7a3afff04535b5a9137d5868f67447959cff96f3",
+    "orig\\Bench.exe": "b7ac19a2ba3b539d533164d9990cc6855e98668e90e24dcfbbb8b4aa921ef996",
+    "open.exe": "d9230f99acb9ddc6c5f70a86e2994b8b40fdcb258038a00a96bb47121d075058",
+    "cargo\\release\\rust-numerics.exe": "5afa1e74751606fd43b92608fabbdd861a91325ccca4b992cd25ea053a3dcc77",
+    "mkl.exe": "5f7d7b564b4b6e4a7e3167a8427f3bc685c197de2bf3e6c7bba671777e8d04f4",
+    "finalbins\\Linear.exe": "0ce7cd75b3482630d28a9c96f2e01d61c7e2e0520af6bfad47c00d0ee61b3745",
+    "orig\\Linear.exe": "eb77560a0c9da87f7f2563dd64ebd9603ca1cd8c12fdba5d9827072ad7bea166",
+    "eigen.exe": "1555f2707cbc21c8ae592ba1c85ff88fb5281fc8e4ebc60252f21d725a6ca761",
+    "cargo\\release\\rust-studio.exe": "45b65c29b1a8cf3e545c58b115e2d164fbdee264483a0c94b9b94d65857f1a4c",
+    "peer.exe": "02e85aaa8f96650bffa1b861164627423cdc132274fe516c21d99d5440b96ab9",
+    "finalbins\\Studio.exe": "bf0b0364273090c6ff8ae3f880e569884493aa01c4c4571bac89338d4f9c44ed",
+    "orig\\Studio.exe": "d4c6323fd6f4ccad61b3001f39d96ac1a785cb2c74a2766c2ebafaf447c0f138",
+    "stream\\Studio.exe": "17d1472a0991b6850331edb2f5c570841731c61c99095cfd267bd7a9dab6458b",
+    "stream\\peer.exe": "ffe2eaac1e5afc4627fb04edbd0c0ae3f6903eb29842711b3983cc350c0d53b2",
+    "stream\\cargo\\release\\rust-studio.exe": "8cb331607b396b28c262c532a7b351997eedac9a188295323b8253238ba3886e",
+    "finalbins\\Buffer.exe": "f5d891914fc215b6a0be540eb760c816c15bd6fe404dbca1ae108e4ce85bc958",
+    "orig\\Buffer.exe": "a9cc83f29ac6b5abc15115cbde49ada72ea4aa0b7225157211c844570caaee4e",
+    "finalbins\\Reverse.exe": "1fbda71154bdb9d9901540b58a8a3c13300481519c0f75c5fbfb30fce757f46c",
+    "orig\\Reverse.exe": "d301edb9bc1cc1dd9fb6f329a7937d07c9d4849ee312cd1d841b801ae9986e2c",
+    "reverse-peer.exe": "9c575f65e78e2d723af93fa3a4d9ac83ab847d15906a7019a6cf7ce3814a9de7"
+  }
+}

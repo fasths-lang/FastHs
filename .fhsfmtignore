@@ -1,0 +1,4 @@
+# Directories and files excluded from automatic `fhsfmt` formatting.
+# Negative compiler tests intentionally contain malformed syntax/layout.
+tests/err
+tests/core/type_err.hs

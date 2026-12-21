@@ -1,0 +1,42 @@
+diff --git a/smt/expr.cpp b/smt/expr.cpp
+index 70353e8..a7efef9 100644
+--- a/smt/expr.cpp
++++ b/smt/expr.cpp
+@@ -2105,4 +2105,35 @@ expr expr::mkForAll(const set<expr> &vars, expr &&val) {
+   }
+-  return Z3_mk_forall_const(ctx(), 0, vars.size(), vars_ast.get(), 0, nullptr,
+-                            val());
++  expr quantified = Z3_mk_forall_const(ctx(), 0, vars.size(), vars_ast.get(),
++                                         0, nullptr, val());
++
++  // Universal elimination. Keep the original quantified constraint and add
++  // ground instances as hints to the solver. Every substituted term is a free
++  // variable of the same sort, never a de Bruijn index or a quantified input.
++  if (vars.size() > 4)
++    return quantified;
++  for (const auto &v : vars)
++    if (!v.isBV() || v.bits() != vars.begin()->bits())
++      return quantified;
++
++  vector<expr> terms;
++  for (const auto &t : val.vars())
++    if (t.isVar() && t.isBV() && t.bits() == vars.begin()->bits() &&
++        !vars.count(t))
++      terms.push_back(t);
++  if (terms.empty() || terms.size() > 3)
++    return quantified;
++
++  unsigned count = 1;
++  for (unsigned i = 0; i < vars.size(); ++i)
++    count *= terms.size();
++  for (unsigned i = 0; i < count; ++i) {
++    vector<pair<expr, expr>> replacements;
++    unsigned index = i;
++    for (const auto &v : vars) {
++      replacements.emplace_back(v, terms[index % terms.size()]);
++      index /= terms.size();
++    }
++    quantified &= val.subst(replacements).simplify();
++  }
++  return quantified;
+ }

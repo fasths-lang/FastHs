@@ -1,0 +1,731 @@
+{
+  "cases": {
+    "first": [
+      {
+        "task": "RGBA",
+        "size": 65536,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 66866,
+        "peer": "Clang-wide",
+        "peer_ns": 8804,
+        "speedup": 0.13166631771004697,
+        "median_ns": {
+          "FastHs-packed": 66866,
+          "Rust-auto": 64943,
+          "Clang-auto": 25627,
+          "Clang-avx2": 10060,
+          "Clang-wide": 8804,
+          "GCC-auto": 65412,
+          "GCC-avx2": 10851,
+          "GCC-wide": 9827
+        },
+        "mad_ns": {
+          "FastHs-packed": 4114,
+          "Rust-auto": 4266,
+          "Clang-auto": 6322,
+          "Clang-avx2": 898,
+          "Clang-wide": 1431,
+          "GCC-auto": 1884,
+          "GCC-avx2": 1626,
+          "GCC-wide": 251
+        },
+        "wins": 0
+      },
+      {
+        "task": "RGBA",
+        "size": 2073600,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 2293251,
+        "peer": "GCC-wide",
+        "peer_ns": 726964,
+        "speedup": 0.3170014970014185,
+        "median_ns": {
+          "FastHs-packed": 2293251,
+          "Rust-auto": 2512434,
+          "Clang-auto": 921343,
+          "Clang-avx2": 737315,
+          "Clang-wide": 746479,
+          "GCC-auto": 1853223,
+          "GCC-avx2": 727584,
+          "GCC-wide": 726964
+        },
+        "mad_ns": {
+          "FastHs-packed": 61984,
+          "Rust-auto": 69168,
+          "Clang-auto": 38983,
+          "Clang-avx2": 79752,
+          "Clang-wide": 61941,
+          "GCC-auto": 94671,
+          "GCC-avx2": 57410,
+          "GCC-wide": 53450
+        },
+        "wins": 0
+      },
+      {
+        "task": "over",
+        "size": 65536,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 61408,
+        "peer": "Clang-wide",
+        "peer_ns": 7719,
+        "speedup": 0.1257002344971339,
+        "median_ns": {
+          "FastHs-packed": 61408,
+          "Rust-auto": 70442,
+          "Clang-auto": 36911,
+          "Clang-avx2": 8831,
+          "Clang-wide": 7719,
+          "GCC-auto": 19190,
+          "GCC-avx2": 10474,
+          "GCC-wide": 8629
+        },
+        "mad_ns": {
+          "FastHs-packed": 4642,
+          "Rust-auto": 2030,
+          "Clang-auto": 135,
+          "Clang-avx2": 144,
+          "Clang-wide": 173,
+          "GCC-auto": 605,
+          "GCC-avx2": 1722,
+          "GCC-wide": 121
+        },
+        "wins": 0
+      },
+      {
+        "task": "over",
+        "size": 2073600,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 2939530,
+        "peer": "Clang-avx2",
+        "peer_ns": 848822,
+        "speedup": 0.28876112847972296,
+        "median_ns": {
+          "FastHs-packed": 2939530,
+          "Rust-auto": 2801519,
+          "Clang-auto": 1443190,
+          "Clang-avx2": 848822,
+          "Clang-wide": 855077,
+          "GCC-auto": 995897,
+          "GCC-avx2": 909879,
+          "GCC-wide": 931456
+        },
+        "mad_ns": {
+          "FastHs-packed": 124767,
+          "Rust-auto": 71108,
+          "Clang-auto": 89292,
+          "Clang-avx2": 57537,
+          "Clang-wide": 49944,
+          "GCC-auto": 39518,
+          "GCC-avx2": 83382,
+          "GCC-wide": 93816
+        },
+        "wins": 0
+      },
+      {
+        "task": "PCM16",
+        "size": 96000,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 42455,
+        "peer": "GCC-avx2",
+        "peer_ns": 5034,
+        "speedup": 0.1185726062890119,
+        "median_ns": {
+          "FastHs-packed": 42455,
+          "Rust-auto": 39998,
+          "Clang-auto": 5221,
+          "Clang-avx2": 5448,
+          "GCC-auto": 9896,
+          "GCC-avx2": 5034
+        },
+        "mad_ns": {
+          "FastHs-packed": 1215,
+          "Rust-auto": 2810,
+          "Clang-auto": 508,
+          "Clang-avx2": 298,
+          "GCC-auto": 349,
+          "GCC-avx2": 190
+        },
+        "wins": 0
+      },
+      {
+        "task": "PCM16",
+        "size": 1920000,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 1076660,
+        "peer": "GCC-avx2",
+        "peer_ns": 214420,
+        "speedup": 0.19915293593149183,
+        "median_ns": {
+          "FastHs-packed": 1076660,
+          "Rust-auto": 947406,
+          "Clang-auto": 230464,
+          "Clang-avx2": 245327,
+          "GCC-auto": 295317,
+          "GCC-avx2": 214420
+        },
+        "mad_ns": {
+          "FastHs-packed": 37431,
+          "Rust-auto": 68492,
+          "Clang-auto": 20354,
+          "Clang-avx2": 35552,
+          "GCC-auto": 24651,
+          "GCC-avx2": 21277
+        },
+        "wins": 0
+      },
+      {
+        "task": "XYZ",
+        "size": 16384,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 104563,
+        "peer": "GCC-auto",
+        "peer_ns": 19880,
+        "speedup": 0.19012461386915067,
+        "median_ns": {
+          "FastHs-packed": 104563,
+          "Rust-auto": 88327,
+          "Clang-auto": 29982,
+          "Clang-avx2": 24305,
+          "Clang-eigen": 114200,
+          "GCC-auto": 19880,
+          "GCC-avx2": 20742,
+          "GCC-eigen": 124825
+        },
+        "mad_ns": {
+          "FastHs-packed": 12577,
+          "Rust-auto": 8802,
+          "Clang-auto": 8197,
+          "Clang-avx2": 8221,
+          "Clang-eigen": 13261,
+          "GCC-auto": 1242,
+          "GCC-avx2": 5356,
+          "GCC-eigen": 15482
+        },
+        "wins": 0
+      },
+      {
+        "task": "XYZ",
+        "size": 262144,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 1618795,
+        "peer": "Clang-auto",
+        "peer_ns": 378641,
+        "speedup": 0.23390299574683637,
+        "median_ns": {
+          "FastHs-packed": 1618795,
+          "Rust-auto": 1562003,
+          "Clang-auto": 378641,
+          "Clang-avx2": 415427,
+          "Clang-eigen": 2403538,
+          "GCC-auto": 512080,
+          "GCC-avx2": 399850,
+          "GCC-eigen": 2435271
+        },
+        "mad_ns": {
+          "FastHs-packed": 131666,
+          "Rust-auto": 42751,
+          "Clang-auto": 68879,
+          "Clang-avx2": 68230,
+          "Clang-eigen": 86867,
+          "GCC-auto": 98235,
+          "GCC-avx2": 12294,
+          "GCC-eigen": 159860
+        },
+        "wins": 0
+      }
+    ],
+    "steady": [
+      {
+        "task": "RGBA",
+        "size": 65536,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 6603,
+        "peer": "Clang-wide",
+        "peer_ns": 6529,
+        "speedup": 0.9887929728911101,
+        "median_ns": {
+          "FastHs-packed": 6603,
+          "Rust-auto": 17521,
+          "Clang-auto": 18855,
+          "Clang-avx2": 7616,
+          "Clang-wide": 6529,
+          "GCC-auto": 50555,
+          "GCC-avx2": 7489,
+          "GCC-wide": 6565
+        },
+        "mad_ns": {
+          "FastHs-packed": 117,
+          "Rust-auto": 15,
+          "Clang-auto": 45,
+          "Clang-avx2": 5,
+          "Clang-wide": 26,
+          "GCC-auto": 28,
+          "GCC-avx2": 3,
+          "GCC-wide": 16
+        },
+        "wins": 6
+      },
+      {
+        "task": "RGBA",
+        "size": 2073600,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 377340,
+        "peer": "Clang-avx2",
+        "peer_ns": 384365,
+        "speedup": 1.01861716224095,
+        "median_ns": {
+          "FastHs-packed": 377340,
+          "Rust-auto": 682992,
+          "Clang-auto": 695967,
+          "Clang-avx2": 384365,
+          "Clang-wide": 402603,
+          "GCC-auto": 1631726,
+          "GCC-avx2": 415541,
+          "GCC-wide": 406032
+        },
+        "mad_ns": {
+          "FastHs-packed": 30263,
+          "Rust-auto": 47880,
+          "Clang-auto": 36838,
+          "Clang-avx2": 42678,
+          "Clang-wide": 22786,
+          "GCC-auto": 30662,
+          "GCC-avx2": 17986,
+          "GCC-wide": 20676
+        },
+        "wins": 8
+      },
+      {
+        "task": "over",
+        "size": 65536,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 7422,
+        "peer": "Clang-wide",
+        "peer_ns": 7240,
+        "speedup": 0.9754783077337645,
+        "median_ns": {
+          "FastHs-packed": 7422,
+          "Rust-auto": 24052,
+          "Clang-auto": 36356,
+          "Clang-avx2": 8313,
+          "Clang-wide": 7240,
+          "GCC-auto": 18778,
+          "GCC-avx2": 8358,
+          "GCC-wide": 7808
+        },
+        "mad_ns": {
+          "FastHs-packed": 146,
+          "Rust-auto": 39,
+          "Clang-auto": 35,
+          "Clang-avx2": 10,
+          "Clang-wide": 7,
+          "GCC-auto": 110,
+          "GCC-avx2": 19,
+          "GCC-wide": 18
+        },
+        "wins": 4
+      },
+      {
+        "task": "over",
+        "size": 2073600,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 691146,
+        "peer": "Clang-avx2",
+        "peer_ns": 659001,
+        "speedup": 0.9534902900400205,
+        "median_ns": {
+          "FastHs-packed": 691146,
+          "Rust-auto": 1000728,
+          "Clang-auto": 1293344,
+          "Clang-avx2": 659001,
+          "Clang-wide": 688925,
+          "GCC-auto": 950021,
+          "GCC-avx2": 769024,
+          "GCC-wide": 770315
+        },
+        "mad_ns": {
+          "FastHs-packed": 43296,
+          "Rust-auto": 46617,
+          "Clang-auto": 30520,
+          "Clang-avx2": 22345,
+          "Clang-wide": 57468,
+          "GCC-auto": 62994,
+          "GCC-avx2": 29069,
+          "GCC-wide": 62394
+        },
+        "wins": 8
+      },
+      {
+        "task": "PCM16",
+        "size": 96000,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 4389,
+        "peer": "Clang-auto",
+        "peer_ns": 3711,
+        "speedup": 0.8455228981544771,
+        "median_ns": {
+          "FastHs-packed": 4389,
+          "Rust-auto": 3727,
+          "Clang-auto": 3711,
+          "Clang-avx2": 3770,
+          "GCC-auto": 9464,
+          "GCC-avx2": 3755
+        },
+        "mad_ns": {
+          "FastHs-packed": 16,
+          "Rust-auto": 11,
+          "Clang-auto": 6,
+          "Clang-avx2": 13,
+          "GCC-auto": 7,
+          "GCC-avx2": 11
+        },
+        "wins": 0
+      },
+      {
+        "task": "PCM16",
+        "size": 1920000,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 165216,
+        "peer": "Clang-auto",
+        "peer_ns": 165822,
+        "speedup": 1.0036679256246368,
+        "median_ns": {
+          "FastHs-packed": 165216,
+          "Rust-auto": 216142,
+          "Clang-auto": 165822,
+          "Clang-avx2": 172145,
+          "GCC-auto": 234748,
+          "GCC-avx2": 199712
+        },
+        "mad_ns": {
+          "FastHs-packed": 5932,
+          "Rust-auto": 3027,
+          "Clang-auto": 5401,
+          "Clang-avx2": 9768,
+          "GCC-auto": 10277,
+          "GCC-avx2": 25628
+        },
+        "wins": 10
+      },
+      {
+        "task": "XYZ",
+        "size": 16384,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 16758,
+        "peer": "Rust-auto",
+        "peer_ns": 17316,
+        "speedup": 1.033297529538131,
+        "median_ns": {
+          "FastHs-packed": 16758,
+          "Rust-auto": 17316,
+          "Clang-auto": 28261,
+          "Clang-avx2": 17680,
+          "Clang-eigen": 18671,
+          "GCC-auto": 18693,
+          "GCC-avx2": 19070,
+          "GCC-eigen": 19793
+        },
+        "mad_ns": {
+          "FastHs-packed": 199,
+          "Rust-auto": 147,
+          "Clang-auto": 1452,
+          "Clang-avx2": 115,
+          "Clang-eigen": 1130,
+          "GCC-auto": 112,
+          "GCC-avx2": 505,
+          "GCC-eigen": 818
+        },
+        "wins": 9
+      },
+      {
+        "task": "XYZ",
+        "size": 262144,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 341572,
+        "peer": "Rust-auto",
+        "peer_ns": 331275,
+        "speedup": 0.9698540864005246,
+        "median_ns": {
+          "FastHs-packed": 341572,
+          "Rust-auto": 331275,
+          "Clang-auto": 351377,
+          "Clang-avx2": 369288,
+          "Clang-eigen": 653324,
+          "GCC-auto": 382861,
+          "GCC-avx2": 349550,
+          "GCC-eigen": 728051
+        },
+        "mad_ns": {
+          "FastHs-packed": 47961,
+          "Rust-auto": 18329,
+          "Clang-auto": 51681,
+          "Clang-avx2": 48019,
+          "Clang-eigen": 35646,
+          "GCC-auto": 48813,
+          "GCC-avx2": 16650,
+          "GCC-eigen": 57623
+        },
+        "wins": 7
+      }
+    ],
+    "total": [
+      {
+        "task": "RGBA",
+        "size": 65536,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 151060,
+        "peer": "Clang-wide",
+        "peer_ns": 92420,
+        "speedup": 0.6118098768701178,
+        "median_ns": {
+          "FastHs-packed": 151060,
+          "Rust-auto": 285986,
+          "Clang-auto": 257695,
+          "Clang-avx2": 103569,
+          "Clang-wide": 92420,
+          "GCC-auto": 690838,
+          "GCC-avx2": 105179,
+          "GCC-wide": 93631
+        },
+        "mad_ns": {
+          "FastHs-packed": 8589,
+          "Rust-auto": 10950,
+          "Clang-auto": 6089,
+          "Clang-avx2": 4307,
+          "Clang-wide": 7366,
+          "GCC-auto": 22966,
+          "GCC-avx2": 5059,
+          "GCC-wide": 4764
+        },
+        "wins": 0
+      },
+      {
+        "task": "RGBA",
+        "size": 2073600,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 7563851,
+        "peer": "Clang-avx2",
+        "peer_ns": 5711314,
+        "speedup": 0.7550801833616236,
+        "median_ns": {
+          "FastHs-packed": 7563851,
+          "Rust-auto": 11083579,
+          "Clang-auto": 9640760,
+          "Clang-avx2": 5711314,
+          "Clang-wide": 5842691,
+          "GCC-auto": 21913891,
+          "GCC-avx2": 6081626,
+          "GCC-wide": 5889079
+        },
+        "mad_ns": {
+          "FastHs-packed": 253202,
+          "Rust-auto": 318805,
+          "Clang-auto": 382325,
+          "Clang-avx2": 459056,
+          "Clang-wide": 235583,
+          "GCC-auto": 346047,
+          "GCC-avx2": 237285,
+          "GCC-wide": 364629
+        },
+        "wins": 0
+      },
+      {
+        "task": "over",
+        "size": 65536,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 153211,
+        "peer": "Clang-wide",
+        "peer_ns": 95430,
+        "speedup": 0.6228665043632637,
+        "median_ns": {
+          "FastHs-packed": 153211,
+          "Rust-auto": 363265,
+          "Clang-auto": 487392,
+          "Clang-avx2": 114738,
+          "Clang-wide": 95430,
+          "GCC-auto": 250349,
+          "GCC-avx2": 121719,
+          "GCC-wide": 104182
+        },
+        "mad_ns": {
+          "FastHs-packed": 5983,
+          "Rust-auto": 4818,
+          "Clang-auto": 14567,
+          "Clang-avx2": 6313,
+          "Clang-wide": 966,
+          "GCC-auto": 7257,
+          "GCC-avx2": 12611,
+          "GCC-wide": 1141
+        },
+        "wins": 0
+      },
+      {
+        "task": "over",
+        "size": 2073600,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 11754358,
+        "peer": "Clang-avx2",
+        "peer_ns": 9471373,
+        "speedup": 0.8057754409045564,
+        "median_ns": {
+          "FastHs-packed": 11754358,
+          "Rust-auto": 15796508,
+          "Clang-auto": 18031638,
+          "Clang-avx2": 9471373,
+          "Clang-wide": 9658485,
+          "GCC-auto": 12766116,
+          "GCC-avx2": 10833115,
+          "GCC-wide": 10933243
+        },
+        "mad_ns": {
+          "FastHs-packed": 552564,
+          "Rust-auto": 725382,
+          "Clang-auto": 655491,
+          "Clang-avx2": 233379,
+          "Clang-wide": 725349,
+          "GCC-auto": 774547,
+          "GCC-avx2": 484325,
+          "GCC-wide": 661829
+        },
+        "wins": 0
+      },
+      {
+        "task": "PCM16",
+        "size": 96000,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 95856,
+        "peer": "GCC-avx2",
+        "peer_ns": 51471,
+        "speedup": 0.5369616925388082,
+        "median_ns": {
+          "FastHs-packed": 95856,
+          "Rust-auto": 87338,
+          "Clang-auto": 52862,
+          "Clang-avx2": 52530,
+          "GCC-auto": 131016,
+          "GCC-avx2": 51471
+        },
+        "mad_ns": {
+          "FastHs-packed": 4516,
+          "Rust-auto": 5057,
+          "Clang-auto": 2660,
+          "Clang-avx2": 2390,
+          "GCC-auto": 6292,
+          "GCC-avx2": 931
+        },
+        "wins": 0
+      },
+      {
+        "task": "PCM16",
+        "size": 1920000,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 3337992,
+        "peer": "Clang-auto",
+        "peer_ns": 2449557,
+        "speedup": 0.7338414831431591,
+        "median_ns": {
+          "FastHs-packed": 3337992,
+          "Rust-auto": 3503422,
+          "Clang-auto": 2449557,
+          "Clang-avx2": 2539750,
+          "GCC-auto": 3329041,
+          "GCC-avx2": 2708446
+        },
+        "mad_ns": {
+          "FastHs-packed": 75569,
+          "Rust-auto": 285509,
+          "Clang-auto": 244540,
+          "Clang-avx2": 134776,
+          "GCC-auto": 200730,
+          "GCC-avx2": 211394
+        },
+        "wins": 2
+      },
+      {
+        "task": "XYZ",
+        "size": 16384,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 316538,
+        "peer": "Clang-avx2",
+        "peer_ns": 250171,
+        "speedup": 0.7903348097226873,
+        "median_ns": {
+          "FastHs-packed": 316538,
+          "Rust-auto": 307893,
+          "Clang-auto": 371804,
+          "Clang-avx2": 250171,
+          "Clang-eigen": 406232,
+          "GCC-auto": 287314,
+          "GCC-avx2": 324746,
+          "GCC-eigen": 425917
+        },
+        "mad_ns": {
+          "FastHs-packed": 32255,
+          "Rust-auto": 18780,
+          "Clang-auto": 31648,
+          "Clang-avx2": 22969,
+          "Clang-eigen": 24083,
+          "GCC-auto": 41966,
+          "GCC-avx2": 70867,
+          "GCC-eigen": 14986
+        },
+        "wins": 2
+      },
+      {
+        "task": "XYZ",
+        "size": 262144,
+        "fasths": "FastHs-packed",
+        "fasths_ns": 6152072,
+        "peer": "Clang-auto",
+        "peer_ns": 4689194,
+        "speedup": 0.7622137712302457,
+        "median_ns": {
+          "FastHs-packed": 6152072,
+          "Rust-auto": 5747073,
+          "Clang-auto": 4689194,
+          "Clang-avx2": 4990356,
+          "Clang-eigen": 11533270,
+          "GCC-auto": 5766286,
+          "GCC-avx2": 5254551,
+          "GCC-eigen": 12393729
+        },
+        "mad_ns": {
+          "FastHs-packed": 926412,
+          "Rust-auto": 332657,
+          "Clang-auto": 707135,
+          "Clang-avx2": 678676,
+          "Clang-eigen": 327839,
+          "GCC-auto": 591001,
+          "GCC-avx2": 643109,
+          "GCC-eigen": 394426
+        },
+        "wins": 2
+      }
+    ]
+  },
+  "count": 13,
+  "skip": 4,
+  "core": 2,
+  "rounds": 15,
+  "raw_sha256": "7f163e931e04f1a9c10c28e0ccef24fb8abe36c595b153ecb08129d7688e6919",
+  "binaries": {
+    "build/studio/stream/fhs": "fee6cbe34060c0a37f03c8ee76fdadc5c9e0f4d389350291cd5676af969dd4ff",
+    "build/studio/stream/clang++": "694f24077f06f58c5fa5d6e8969d41400c79eab545c8ad1a7c95126a56d70ca7",
+    "build/studio/stream/g++": "8a90df0cfcc6cb167a50ab57623b879a59aa0419c621dfb5c0cb5711646933ff",
+    "build/studio/stream/cargo/release/rust-studio": "fa7ec68425ea9303d6cf18cd692ae038306faa792580d7e3b965f54a14db25fc",
+    "bin/fhs": "b034fb13217a33ab72501cccb1ddadebd72b09068c22ad369480f91a4054f5bb"
+  },
+  "sources": {
+    "bench/studio/run.py": "3db8795d832fcf2abcab172f0ba8c431b9933939876885385da114a4a7a4982c",
+    "bench/studio/stream.py": "498ec1625a072207d9d669f33b39740584fcc4718853cc5271979ab5ee20c04b",
+    "bench/studio/Studio.hs": "f9b8a8d7455c1cad6e84fbf276e1827704f07aef7aaa7931d0d14b5130b35165",
+    "bench/studio/peer.cpp": "5a00e45d8b0b46e5969cb44f7f4c3e9c89fea326ccc1c0879708c59dcd9f1d72",
+    "bench/studio/rust/Cargo.toml": "449e3c5ce853219e8556db3e9bedddf05e3afc0f0a4e74f9b803c0ea8e738222",
+    "bench/studio/rust/Cargo.lock": "fc88dac7dac6f5b01fa55b642a1461aa8c56eab9b38280e52ead966a3149113e",
+    "bench/studio/rust/src/main.rs": "1195f796e55f8268d46575c1f9eb94ffa12b992544c91e96bb1a48ab4b2c715a",
+    "lib/Data/Media.hs": "3d029bf007e554570dd933a0c2b1e30d420633647d5c4b773edc2decc25a4a3b",
+    "lib/Graphics/ThreeD.hs": "fc4cade40f345692a6c1b92e3657615bd074132986342dc4f5fc13ff182fa748",
+    "rt/media.inc": "fd090597284d1b2b1162adee7c2f473e8d642a70f87cc5c8d67f91e04bff9d93",
+    "bootstrap/fhs.ll.gz": "1a1bf7be41bbec5d2b36616067a8ff4ec9ae7a8b6896596a85b8d236d6085b06"
+  }
+}

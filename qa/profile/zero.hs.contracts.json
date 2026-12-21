@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "contracts": [
+    {
+      "entry": "qa_step",
+      "inputs": ["state", "event"],
+      "ensures": "result == state * 33 + event"
+    },
+    {
+      "entry": "qa_update",
+      "inputs": ["state", "op", "amount"],
+      "requires": "0 <= state <= 1000000 and 0 <= op <= 3 and 0 <= amount <= 65535",
+      "ensures": "0 <= result <= 1000000 and result == (min(state + amount, 1000000) if op == 0 else max(0, state - amount) if op == 1 else amount if op == 2 else 0)"
+    }
+  ]
+}

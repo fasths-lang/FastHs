@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Train a character Transformer · FastHs</title>
+  <meta name="description" content="Build a 28-symbol language model, train it on a tiny string and check that a saved model reproduces a generated sample. The example uses local data and runs on the CPU.">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+</head>
+<body class="guide llm">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <nav class="wrap" aria-label="Main navigation">
+    <a class="brand" href="index.html"><img src="mark.svg" width="37" height="30" alt="">FastHs</a>
+    <div class="links" id="nav">
+      <a href="index.html">Overview</a>
+      <a href="index.html#features">Features</a>
+      <a href="llm.html">Train a Transformer</a>
+      <a href="qwen.html">Qwen LoRA</a>
+    </div>
+    <div class="utilities">
+      <button class="theme" type="button" aria-label="Switch theme"><svg aria-hidden="true"><use href="icons.svg#sun"/></svg></button>
+      <a class="github" href="https://github.com/fasths-lang/FastHs"><svg aria-hidden="true"><use href="icons.svg#github"/></svg>GitHub<svg aria-hidden="true"><use href="icons.svg#up-right"/></svg></a>
+      <button class="menu" type="button" aria-controls="nav" aria-expanded="false" aria-label="Navigation menu"><svg aria-hidden="true"><use href="icons.svg#menu"/></svg></button>
+    </div>
+  </nav>
+  <div class="progress"></div>
+</header>
+<main class="wrap reading" id="main">
+  <aside class="contents">
+    <a class="back" href="index.html#guides"><svg aria-hidden="true"><use href="icons.svg#arrow"/></svg>All tutorials</a>
+    <details open>
+      <summary>On this page</summary>
+      <nav aria-label="On this page"><a href="#step-1"><span>01</span>Run the example</a>
+<a href="#step-2"><span>02</span>Predict the next character</a>
+<a href="#step-3"><span>03</span>Follow the shapes</a>
+<a href="#step-4"><span>04</span>Mask future positions</a>
+<a href="#step-5"><span>05</span>Compute the loss</a>
+<a href="#step-6"><span>06</span>Read the backward pass</a>
+<a href="#step-7"><span>07</span>Save and reload</a>
+<a href="#step-8"><span>08</span>Change one parameter</a></nav>
+    </details>
+  </aside>
+  <div class="text">
+    <article>
+      <div class="eyebrow">FASTHS <i></i> Model tutorials <b>/ 01</b></div>
+      <h1>Train a character Transformer</h1>
+      <div class="prose"><p>Build a 28-symbol language model, train it on a tiny string and check that a saved model reproduces a generated sample. The example uses local data and runs on the CPU.</p>
+<h2 id="step-1"><span>01</span>Run the example</h2>
+<p>Follow the <a href="https://github.com/fasths-lang/FastHs/blob/main/README.md#quick-start">build guide</a> first. On Linux x86-64 with an NVPTX-capable Clang, run these commands in the repository root.</p>
+<div class="code-block"><div class="code-header"><span>Shell</span><button class="copy-btn" type="button" data-copy>Copy</button></div>
+<pre tabindex="0"><code class="language-sh">make build/tiny
+<span class="fn">FASTHS_KUDA</span><span class="op">=</span>cpu build/tiny</code></pre></div>
+<p>Expect the device name, periodic losses, a sample starting with <code>fasths </code> and <code>model reload OK</code>. Look at the <a href="https://github.com/fasths-lang/FastHs/blob/main/examples/llm/TinyGPT.hs">complete program</a> and <a href="https://github.com/fasths-lang/FastHs/blob/main/lib/AI/LLM.hs">tensor operations</a> together. The training step is small enough to follow by hand.</p>
+<h2 id="step-2"><span>02</span>Predict the next character</h2>
+<p>The alphabet contains 26 lowercase letters, a space and a period. Each window takes 33 characters and forms 32 input/target pairs. For <code>fast</code> the first three pairs are <code>f → a</code>, <code>a → s</code> and <code>s → t</code>. A target belongs one step ahead of its input. Using the same character for both makes the task trivial.</p>
+<h2 id="step-3"><span>03</span>Follow the shapes</h2>
+<p>The sequence length is 32 and the model width is 48. Multiply the token representation by the embedding matrix and add the positional embedding. Each row is one position. Keep the residual stream at width 48. The final projection should produce one score for each of the 28 symbols in each row.</p>
+<h2 id="step-4"><span>04</span>Mask future positions</h2>
+<p>Project the normalized input into queries, keys and values. Form a square score matrix with one row per query and one column per key. A causal mask hides columns after the current row before normalization. Inspect the first row. It should attend only to the first position. Multiply by the values, project and add the original residual.</p>
+<h2 id="step-5"><span>05</span>Compute the loss</h2>
+<p>The gated feed-forward block uses two projections and <code>siluMul</code>, followed by a projection back to the residual width. Add the second residual, normalize and compute logits. The loss compares each row with the shifted target. Use the same evaluation window before and after training.</p>
+<h2 id="step-6"><span>06</span>Read the backward pass</h2>
+<p>For the attention product <code>Y = P V</code>, the two gradients are <code>dV = Pᵀ dY</code> and <code>dP = dY Vᵀ</code>. The softmax backward operation turns <code>dP</code> into score gradients and applies the scale. Continue through queries and keys. Sum the gradients at each residual join. The example implements the backward pass explicitly and updates the parameters with Adam.</p>
+<h2 id="step-7"><span>07</span>Save and reload</h2>
+<p>The driver runs 600 steps, synchronizes before reading the training clock and writes <code>build/tiny.fhk</code>. A fresh model loads the checkpoint and generates from the same prefix. A changed sample fails the run. A lower window loss on a memorized corpus is a smoke test for training and serialization. It establishes no generalization score.</p>
+<h2 id="step-8"><span>08</span>Change one parameter</h2>
+<p>Copy the program, adjust the example or prefix within the vocabulary and keep the first run as a control.</p>
+<div class="code-block"><div class="code-header"><span>Shell</span><button class="copy-btn" type="button" data-copy>Copy</button></div>
+<pre tabindex="0"><code class="language-sh">cp examples/llm/TinyGPT.hs build/MyGPT.hs
+bin/fhs -O2 --recursion-limit<span class="op">=</span><span class="num">4096</span> build/MyGPT.hs -o build/my-gpt
+<span class="fn">FASTHS_KUDA</span><span class="op">=</span>cpu build/my-gpt</code></pre></div>
+<p>To compare devices use <code>FASTHS_KUDA=cuda</code> on compatible hardware. Compare loss and reload behavior first, then separate the training clock from end-to-end time. See <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/KUDA.md">KUDA measurements</a>.</p>
+</div>
+    </article>
+    <a class="next" href="qwen.html"><span><small>Next tutorial</small>Fine-tune a Qwen adapter</span><svg aria-hidden="true"><use href="icons.svg#arrow"/></svg></a>
+  </div>
+</main>
+<footer><div class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="28" height="24" alt="">FastHs</a><a href="https://github.com/fasths-lang/FastHs/blob/main/LICENSE">Apache 2.0</a><a href="#main">Back to top ↑</a></div></footer>
+</body>
+</html>

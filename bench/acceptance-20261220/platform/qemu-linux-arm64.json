@@ -1,0 +1,206 @@
+{
+  "scope": "Linux AArch64 user-mode emulation, no native stack certificate",
+  "status": "passed",
+  "target": "aarch64-linux-gnu",
+  "qemu": "qemu-aarch64 version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)",
+  "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "compiler_ir": "4f7084d76cab9766fa6ce01b6b6921a859ee0233815b74c709d8a73cc0b1f404",
+  "checks": [
+    {
+      "level": "-O0",
+      "recursive_type_rejected": true,
+      "wrong_host_rejected": true,
+      "artifacts": {
+        "probe": {
+          "ir": "0f23bdb54201c3935897da7fe46d692c3ef136f21fda8a2ab977476be077be9b",
+          "binary": "ef5a966d8b6a248ef37dd67b54d10e3b0c520bb2f5bc52ba33b6a854b31ae605"
+        },
+        "marshal": {
+          "ir": "2cbcbdb8d02d2ea79fe7e5dead2a4668626f477e3878dad47f1e22633faecee3",
+          "binary": "aba8587ac49de321ad7de40ede26b6c69d6ec7f2e580512a43069db6f72d5f78"
+        },
+        "visit": {
+          "ir": "5c0388a35535e156bce3649005067cec00a8c27efc170d7a1884cf459f611a89",
+          "binary": "884c742e7e7dd65c56fb04dddb363b811306a5d67e7ef07764d630e47d5daf74"
+        }
+      },
+      "marshal": [
+        "grow-shrink-alignment",
+        "negative-malloc",
+        "header-overflow",
+        "zero-alignment",
+        "odd-alignment",
+        "alignment-overflow",
+        "negative-count",
+        "count-overflow",
+        "terminator-overflow",
+        "negative-realloc",
+        "realloc-overflow",
+        "copy-overflow",
+        "offset-underflow",
+        "copy-control",
+        "header-one-short",
+        "header-exact",
+        "move-overflow",
+        "alloca-terminator-overflow",
+        "negative-alignment",
+        "negative-calloc",
+        "realloc-terminator-overflow"
+      ]
+    },
+    {
+      "level": "-O1",
+      "recursive_type_rejected": true,
+      "wrong_host_rejected": true,
+      "artifacts": {
+        "probe": {
+          "ir": "0f23bdb54201c3935897da7fe46d692c3ef136f21fda8a2ab977476be077be9b",
+          "binary": "ad1491a4d8ada6b2f35d027ae62d747728779ffc4debeb830d62f89ddee83cf7"
+        },
+        "marshal": {
+          "ir": "2cbcbdb8d02d2ea79fe7e5dead2a4668626f477e3878dad47f1e22633faecee3",
+          "binary": "3fa5f43bce1bce7c92bae58325f08f0f3e2d60a8164f770f060d861932ffdae4"
+        },
+        "visit": {
+          "ir": "5c0388a35535e156bce3649005067cec00a8c27efc170d7a1884cf459f611a89",
+          "binary": "531f112a998a5a8aa7914181667604b4d99e5742426aa117b0d9669f742c0d96"
+        }
+      },
+      "marshal": [
+        "grow-shrink-alignment",
+        "negative-malloc",
+        "header-overflow",
+        "zero-alignment",
+        "odd-alignment",
+        "alignment-overflow",
+        "negative-count",
+        "count-overflow",
+        "terminator-overflow",
+        "negative-realloc",
+        "realloc-overflow",
+        "copy-overflow",
+        "offset-underflow",
+        "copy-control",
+        "header-one-short",
+        "header-exact",
+        "move-overflow",
+        "alloca-terminator-overflow",
+        "negative-alignment",
+        "negative-calloc",
+        "realloc-terminator-overflow"
+      ]
+    },
+    {
+      "level": "-O2",
+      "recursive_type_rejected": true,
+      "wrong_host_rejected": true,
+      "artifacts": {
+        "probe": {
+          "ir": "a70d2842fb70a1c28f034353b40b5d67007ebfa7a698440e7190448727c08c32",
+          "binary": "aff3c68784170c888ce084a4edacfcc2fe5d34322525d6d1c741275086424f1f"
+        },
+        "marshal": {
+          "ir": "d16eb13e344076d77fb04b766ca803cfe9e75a6a743e6fdc0fd6270de8652365",
+          "binary": "2eba83ea4fd7d07345e3801cb139d7c9ef0452e93b10ad7f6704309636306e7c"
+        },
+        "visit": {
+          "ir": "4656c9cea86510688c8caff45726866f501057c405b9464c5f74f2cfec896f8e",
+          "binary": "2f383f5151cdbed87b5b8f62f27c043979d7854f776b6ff9f067109e07c7c3cf"
+        }
+      },
+      "marshal": [
+        "grow-shrink-alignment",
+        "negative-malloc",
+        "header-overflow",
+        "zero-alignment",
+        "odd-alignment",
+        "alignment-overflow",
+        "negative-count",
+        "count-overflow",
+        "terminator-overflow",
+        "negative-realloc",
+        "realloc-overflow",
+        "copy-overflow",
+        "offset-underflow",
+        "copy-control",
+        "header-one-short",
+        "header-exact",
+        "move-overflow",
+        "alloca-terminator-overflow",
+        "negative-alignment",
+        "negative-calloc",
+        "realloc-terminator-overflow"
+      ]
+    }
+  ],
+  "compiler": "3013f814ebe0df5a9d660cf7457432d5c2373f6218f94c45d1de4722826bded8",
+  "stage": "4f7084d76cab9766fa6ce01b6b6921a859ee0233815b74c709d8a73cc0b1f404",
+  "signatures": {
+    "abi_i8": [
+      "i64",
+      "i8"
+    ],
+    "abi_i16": [
+      "i64",
+      "i16"
+    ],
+    "abi_u8": [
+      "i64",
+      "i8"
+    ],
+    "abi_u16": [
+      "i64",
+      "i16"
+    ],
+    "abi_invert": [
+      "i8",
+      "i8"
+    ],
+    "abi_neg": [
+      "i16",
+      "i16"
+    ],
+    "abi_wrapped_neg": [
+      "i16",
+      "i16"
+    ],
+    "abi_wrapped_ptr": [
+      "i64",
+      "ptr"
+    ],
+    "abi_mixed": [
+      "ptr",
+      "i8",
+      "float",
+      "i16",
+      "double",
+      "i32",
+      "i32",
+      "i64",
+      "i64",
+      "i64",
+      "ptr"
+    ],
+    "abi_exports": [
+      "i64"
+    ],
+    "abi_sub16": [
+      "i16",
+      "i16",
+      "i16"
+    ],
+    "abi_byte8": [
+      "i8",
+      "i8"
+    ],
+    "abi_affine": [
+      "double",
+      "float",
+      "double"
+    ],
+    "abi_wrapped_plus": [
+      "i16",
+      "i16"
+    ]
+  }
+}

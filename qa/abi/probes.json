@@ -1,0 +1,27 @@
+{
+  "scope": "test_only",
+  "calling_convention": "c",
+  "threading": "single_owner",
+  "allocation": "none",
+  "blocking": false,
+  "ownership": "borrowed",
+  "lifetime": "call",
+  "imports": [
+    "abi_i8", "abi_i16", "abi_u8", "abi_u16", "abi_invert", "abi_neg",
+    "abi_mixed", "abi_exports", "abi_wrapped_neg", "abi_wrapped_ptr"
+  ],
+  "exports": ["abi_sub16", "abi_byte8", "abi_affine", "abi_wrapped_plus"],
+  "buffers": {
+    "abi_wrapped_ptr": {"argument": 0, "bytes": 0, "access": "compare_only", "nullable": true},
+    "abi_mixed": {
+      "argument": 9,
+      "bytes": 16,
+      "alignment": 8,
+      "access": "read_first_i64_write_second_i64",
+      "return": "nullable_alias_argument_9_plus_8",
+      "return_lifetime": "input_region"
+    }
+  },
+  "callbacks": {"abi_exports": ["abi_sub16", "abi_byte8", "abi_affine", "abi_wrapped_plus"]},
+  "indirect_calls": ["abi_i8"]
+}

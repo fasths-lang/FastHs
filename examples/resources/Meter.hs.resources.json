@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "entry": "meter_step",
+      "no_alloc": true,
+      "no_blocking": true,
+      "max_stack": 1024,
+      "max_region": 0,
+      "max_call_depth": 4
+    },
+    {
+      "entry": "fast_main",
+      "no_blocking": true,
+      "max_stack": 4096,
+      "max_region": 32,
+      "max_region_depth": 2
+    }
+  ]
+}

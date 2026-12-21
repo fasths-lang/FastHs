@@ -1,0 +1,2 @@
+websockets==15.0.1
+openapi-spec-validator==0.7.2

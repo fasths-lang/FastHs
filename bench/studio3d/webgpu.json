@@ -1,0 +1,94 @@
+{
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "adapter": "WebGPU nvidia blackwell · GPU Denoise",
+  "coldMs": {
+    "gpu": 355.5,
+    "cpu": 1080.0999999940395
+  },
+  "filterParity": {
+    "mae": 0.000669849537037037,
+    "rmse": 0.03917922375537925
+  },
+  "levels": [
+    {
+      "level": 1,
+      "raw": {
+        "mae": 0,
+        "rmse": 0
+      },
+      "difference": {
+        "mae": 2.1181278935185186,
+        "rmse": 4.6933663908439645
+      }
+    },
+    {
+      "level": 3,
+      "raw": {
+        "mae": 0,
+        "rmse": 0
+      },
+      "difference": {
+        "mae": 2.931980613425926,
+        "rmse": 6.698978445304041
+      }
+    }
+  ],
+  "glassParity": {
+    "mae": 0.09894820601851852,
+    "rmse": 1.3022299917406637
+  },
+  "glassEffect": {
+    "mae": 1.6399377893518519,
+    "rmse": 10.532069151568741
+  },
+  "viewport": [
+    640,
+    360
+  ],
+  "spp": 8,
+  "primitives": 482,
+  "depth": 5,
+  "warmups": 1,
+  "milliseconds": {
+    "cpu": [
+      1082.699999988079,
+      1077,
+      1078.5,
+      1080.800000011921
+    ],
+    "gpu": [
+      50.19999998807907,
+      33.69999998807907,
+      35.30000001192093,
+      39.70000001788139
+    ]
+  },
+  "medianMs": {
+    "cpu": 1079.6500000059605,
+    "gpu": 37.50000001490116
+  },
+  "deviceDifference": {
+    "mae": 0.000630787037037037,
+    "rmse": 0.0762055881590495
+  },
+  "referenceSpp": 128,
+  "referenceMs": 462.30000001192093,
+  "rawVsReference": {
+    "mae": 2.5254412615740742,
+    "rmse": 5.208905385251301
+  },
+  "filteredVsReference": {
+    "mae": 1.2366276041666666,
+    "rmse": 4.183733276864629
+  },
+  "filterLevels": 2,
+  "withFilterMs": 33.599999994039536,
+  "compareToggle": {
+    "mae": 0,
+    "rmse": 0
+  },
+  "browser": "159.0.4402.55",
+  "os": "win32 10.0.26300",
+  "cpu": "Intel(R) Core(TM) Ultra 9 285K",
+  "htmlSHA256": "c394e1a8c5aebf298035b71c3788699301f5ee6869987724f66434446c1d79dc"
+}

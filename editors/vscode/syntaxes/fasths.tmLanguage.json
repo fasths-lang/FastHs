@@ -1,0 +1,87 @@
+{
+  "scopeName": "source.fasths",
+  "name": "FastHs",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#cpp" },
+    { "include": "#strings" },
+    { "include": "#chars" },
+    { "include": "#numbers" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "meta.preprocessor.pragma.fasths",
+          "begin": "\\{-#",
+          "end": "#-\\}"
+        },
+        {
+          "name": "comment.block.fasths",
+          "begin": "\\{-",
+          "end": "-\\}"
+        },
+        {
+          "name": "comment.line.double-dash.fasths",
+          "match": "--(?![!#$%&*+./<=>?@\\\\^|~:-]).*$"
+        }
+      ]
+    },
+    "cpp": {
+      "patterns": [
+        {
+          "name": "meta.preprocessor.fasths",
+          "match": "^#\\s*(if|ifdef|ifndef|else|elif|endif|define|undef|include|pragma|error|warning|line)\\b.*$"
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.fasths",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        { "name": "constant.character.escape.fasths", "match": "\\\\." }
+      ]
+    },
+    "chars": {
+      "name": "string.quoted.single.fasths",
+      "match": "'([^'\\\\]|\\\\(\\\\|'|.|[0-9]+|x[0-9a-fA-F]+|o[0-7]+))'"
+    },
+    "numbers": {
+      "patterns": [
+        { "name": "constant.numeric.hex.fasths", "match": "\\b0[xX][0-9a-fA-F_]+\\b" },
+        { "name": "constant.numeric.octal.fasths", "match": "\\b0[oO][0-7_]+\\b" },
+        { "name": "constant.numeric.binary.fasths", "match": "\\b0[bB][01_]+\\b" },
+        { "name": "constant.numeric.float.fasths", "match": "\\b[0-9][0-9_]*(\\.[0-9][0-9_]*)?([eE][+-]?[0-9][0-9_]*)\\b|\\b[0-9][0-9_]*\\.[0-9][0-9_]*\\b" },
+        { "name": "constant.numeric.integer.fasths", "match": "\\b[0-9][0-9_]*\\b" }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.fasths",
+          "match": "\\b(case|class|data|default|deriving|do|else|foreign|if|import|in|infix|infixl|infixr|instance|let|module|newtype|of|qualified|as|hiding|then|type|where|forall|_primitive|withRegion)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "entity.name.type.fasths",
+          "match": "\\b[A-Z][a-zA-Z0-9_']*\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.fasths",
+          "match": "(::|->|=>|<-|\\.\\.|[=!#$%&*+./<>?@\\\\^|~:-]+|`[a-zA-Z0-9_.']+`)"
+        }
+      ]
+    }
+  }
+}

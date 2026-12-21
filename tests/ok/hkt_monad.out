@@ -1,0 +1,23 @@
+Compose (Just [11,12,13])
+Just 7
+(Just 2,Just 1)
+(Just 25,Nothing)
+(Just 14,Nothing)
+[11,21,12,22,13,23]
+[10,30]
+(Right 16,Left "non-positive",Left "too large")
+("tag",42)
+41
+(27,16)
+33
+42
+(Just 9,Nothing)
+[[1,2],[1],[2],[]]
+Just 22
+([10,11,12],13)
+Just 1
+42
+[1,0,1]
+1
+some:7
+none

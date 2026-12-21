@@ -1,0 +1,70 @@
+name: Native bootstrap and tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  documentation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate the English guides, examples and recorded playground builds
+        run: |
+          python3 -m venv "$RUNNER_TEMP/preview"
+          . "$RUNNER_TEMP/preview/bin/activate"
+          python -m pip install markdown-it-py==3.0.0 Pygments==2.17.2
+          python tools/render_guides.py --check
+          python tests/test_preview_docs.py
+          python tests/test_playground.py Snapshot
+          python bench/rattle/score.py bench/rattle/race-20261220/a.json --pair bench/rattle/race-20261220/b.json
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, macos-15-intel, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install compiler verification dependencies
+        run: |
+          python -m pip install --only-binary=:all: --target build/verify-python -r tools/verify/requirements.txt
+      - name: Select LLVM tools for both macOS architectures
+        if: runner.os == 'macOS'
+        run: |
+          brew list llvm >/dev/null 2>&1 || brew install llvm
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+      - name: Install native resource verification tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm binutils
+      - name: Build, verify the seed and test
+        if: runner.os != 'Windows'
+        run: make bootstrap-check test
+      - name: Build, verify the seed and test on Windows x64
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:CLANG = "$env:ProgramFiles\LLVM\bin\clang.exe"
+          .\bootstrap\build.ps1 -Check -Test
+      - name: Check worker queues and generated SIMD under sanitizers
+        if: runner.os == 'Linux'
+        run: |
+          sh tests/sanitize_parallel.sh
+          python3 tests/check_series.py
+      - name: Test KUDA CPU fallback and language model training
+        if: runner.os == 'Linux'
+        run: |
+          ulimit -S -s 8192
+          make test-kuda
+      - name: Measure standard native workloads against C
+        shell: bash
+        env:
+          RUNS: 3
+          GHC: ''
+          BENCH_OUT: bench/native-results.md
+        run: |
+          python bench/run.py
+          cat "$BENCH_OUT" >> "$GITHUB_STEP_SUMMARY"

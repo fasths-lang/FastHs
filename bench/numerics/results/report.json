@@ -1,0 +1,524 @@
+{
+  "linux": "6.18.58.1-microsoft-standard-WSL2",
+  "numpy": "1.26.4",
+  "cpu": "13th Gen Intel(R) Core(TM) i7-13700",
+  "threads": {
+    "OPENBLAS_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "MKL_THREADING_LAYER": "SEQUENTIAL",
+    "MKL_DYNAMIC": "FALSE"
+  },
+  "versions": {
+    "g++": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "clang++": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)"
+  },
+  "binaries": {
+    "fhs": "8375991563bc87336ec36414f198c4ecbef36e079b5dfacad481d396a198fbbb",
+    "rust-numerics": "46725bac8777bdd625ce6f5d9ed25eb86ea9850cd09e31994dbc7bb42f848ebb",
+    "g++-blas": "3add701709ef001e1db7245ffa1cd5950161d2cebbd44569e413daa543423806",
+    "g++-mkl": "3a143a65beca240e56bd33653503e1b0ac80fde77d9369a780fb3ff7f9221647",
+    "clang++-blas": "42aa9ed4014e376d7b274651f80d81fb08befabd63ce8b6a54cc76892f7391d0",
+    "clang++-mkl": "f79c5f58554b395be4d921881c04b64240e3fc4cb840afa7d3f6ebd1ede47717"
+  },
+  "sources": {
+    "bench/numerics/Bench.hs": "a6695a57dccea5a9051b0b6b7ee11854e1327e1464164278b85d6d46b59b6e61",
+    "bench/numerics/peers.cpp": "86ab16c29e0b6a7be9db21dc1d3159140b2ac3183ac62898ca0c8928d4a04b29",
+    "bench/numerics/linalg.cpp": "59d5f76420f6f79a4067498bdfea452b37a6476c6c08607de9e799677813f367",
+    "bench/numerics/sha256.txt": "2dd98df77ea1cd124aefeffffbfc044b6770d09cbac172f00fb90ac54bf5e902",
+    "bench/numerics/build.sh": "9f224d00646df6f1f6ddd4cbc8386755c98abc8088475f3a6e32fd80162b40ff",
+    "bench/numerics/run.py": "99bfc91bd5d441d7558b04adff173effec7346671796099ef0167de2e2ce2a36",
+    "bench/numerics/rust/Cargo.toml": "49e087b2331bd006da78099effd14b65a46c04db246666f3900523a80d5deb91",
+    "bench/numerics/rust/Cargo.lock": "807713f37d9a61d3a3bca0ec7be0f22a780ddfb0f52fbb8b0ba6a8f43818c322",
+    "bench/numerics/rust/src/main.rs": "365cd54ff4105056ba5ccfb31822fe499e295a6d36e0217d05f125d382a68b61",
+    "rt/simd.inc": "6f83a806721ed63394e4336b901aa4f902b718aaa66d5a2bacf61ff2a437b50d",
+    "lib/Data/Matrix.hs": "01c3eb5f15883940ba62b0394a79eaa7e5e14243cde22ff88d12356ef4831914",
+    "lib/FastPrelude.hs": "3d4476dc0728b830467345c063a3d124d68d410fce37c32e53558e7467530013",
+    "lib/Finance/Exotic.hs": "667191d150a2f4f93a048565934b3b12b279a9adab4462879c5258a9be585b0f",
+    "lib/Numeric/Analysis.hs": "1129422d00cfb60ac7aea4b9100308528435b2a9f7c6906b4599c21e59fae5cd",
+    "lib/Numeric/AutoDiff.hs": "525f56ca1608a20c16239af8ba87fcaef7c32db5b91c806cfca14d474c356e88",
+    "lib/Numeric/Distribution.hs": "0bd037abf024673bd15fae96cd86a3409a5550c0f0dc74b0ac1f5670ee8e4cb1",
+    "lib/Numeric/LinearAlgebra.hs": "f4a4b9a7a4cc0de82a30f034851453a951ac1bb9352c530c60806c66c8c8e1ff",
+    "lib/Numeric/Optimization.hs": "40500ccc285403881455d014b73d64f5395227a6defa8a8e8be57d76d683c753",
+    "lib/Numeric/Precision.hs": "2e343ee25102f00bef0dc8b835fe76e4a7aa0d9c7cbc8d7a7ffef59c5f15b6c8",
+    "lib/Numeric/Quadrature.hs": "1bfee73db9185fff624b30bd0827cf57ef3833d4a7397dc0deea5e3d30f95552",
+    "lib/Numeric/SVD.hs": "6c1bda0ed1281b5261c4fd6321e4f48274744310da174dfec4ae3a3b12ccb3ac",
+    "lib/Numeric/Signal.hs": "a8b085f28b11dfff3f3c78a57e47ecf8a3e94b8585d151e5c55751cb37d2d5d0",
+    "lib/Numeric/Sparse.hs": "3845d5b5436c35f2cf16e7ca35b49ff244a03599cd900c01e90551af9800362e",
+    "lib/Numeric/Stable.hs": "c0b70bd0f458c55d3c9b93cadc75e25527d1b06ecb2def862e8cee5778d856b8",
+    "lib/Numeric/Statistics.hs": "232f0d7ae1c447a4d5a1af9cd172ac639a0256871d85c2088848d0bc38944cb2"
+  },
+  "started": "2026-12-17T14:17:00.061980+00:00",
+  "cpu_id": 2,
+  "rounds": 11,
+  "seed": 419,
+  "raw_sha256": "58dc36bc2a2c149565f7e90c4727cbb454e7a312240a2d7b567fabd1dad17783",
+  "results": [
+    {
+      "task": 0,
+      "size": 4000000,
+      "local": "fhs",
+      "peer": "rust-autodiff-pair",
+      "ratio": 0.5810468843364895,
+      "paired_wins": 0,
+      "median_ns": {
+        "fhs": 3290182,
+        "rust-autodiff": 1934057,
+        "rust-autodiff-pair": 1911750,
+        "g++-boost": 43415095,
+        "clang++-boost": 6372111,
+        "g++-boost-pair": 3191201,
+        "clang++-boost-pair": 4519091,
+        "g++-gsl": 155286856,
+        "clang++-gsl": 244169467
+      },
+      "mad_ns": {
+        "fhs": 22655,
+        "rust-autodiff": 45838,
+        "rust-autodiff-pair": 28024,
+        "g++-boost": 237981,
+        "clang++-boost": 141880,
+        "g++-boost-pair": 50396,
+        "clang++-boost-pair": 25203,
+        "g++-gsl": 455505,
+        "clang++-gsl": 876306
+      },
+      "reference": 1958985.22027063
+    },
+    {
+      "task": 1,
+      "size": 1200000,
+      "local": "fhs",
+      "peer": "clang++-gsl",
+      "ratio": 2.903187129065749,
+      "paired_wins": 11,
+      "median_ns": {
+        "fhs": 4646376,
+        "g++-boost": 19201253,
+        "clang++-boost": 30649311,
+        "g++-gsl": 13696157,
+        "clang++-gsl": 13489299
+      },
+      "mad_ns": {
+        "fhs": 81139,
+        "g++-boost": 361138,
+        "clang++-boost": 266287,
+        "g++-gsl": 306588,
+        "clang++-gsl": 97664
+      },
+      "reference": 548265.0453554236
+    },
+    {
+      "task": 2,
+      "size": 100000,
+      "local": "fhs",
+      "peer": "g++-boost",
+      "ratio": 1.2488774702146235,
+      "paired_wins": 11,
+      "median_ns": {
+        "fhs": 2464968,
+        "g++-boost": 3078443,
+        "clang++-boost": 5906330,
+        "g++-gsl": 4956300,
+        "clang++-gsl": 5578635
+      },
+      "mad_ns": {
+        "fhs": 56680,
+        "g++-boost": 33628,
+        "clang++-boost": 60834,
+        "g++-gsl": 21838,
+        "clang++-gsl": 47720
+      },
+      "reference": 45645.350352274356
+    },
+    {
+      "task": 3,
+      "size": 128,
+      "local": "fhs",
+      "peer": "clang++-mkl",
+      "ratio": 1.3024861425432124,
+      "paired_wins": 10,
+      "median_ns": {
+        "fhs": 60978,
+        "rust-matrixmultiply": 116241,
+        "g++-eigen": 84753,
+        "clang++-eigen": 82902,
+        "g++-blas": 86858,
+        "clang++-blas": 84352,
+        "g++-mkl": 82568,
+        "clang++-mkl": 79423
+      },
+      "mad_ns": {
+        "fhs": 644,
+        "rust-matrixmultiply": 1422,
+        "g++-eigen": 990,
+        "clang++-eigen": 229,
+        "g++-blas": 2783,
+        "clang++-blas": 426,
+        "g++-mkl": 2926,
+        "clang++-mkl": 1383
+      },
+      "reference": 234861.5944417119
+    },
+    {
+      "task": 3,
+      "size": 256,
+      "local": "fhs",
+      "peer": "clang++-mkl",
+      "ratio": 1.194325885011298,
+      "paired_wins": 11,
+      "median_ns": {
+        "fhs": 466011,
+        "rust-matrixmultiply": 718395,
+        "g++-eigen": 684327,
+        "clang++-eigen": 691802,
+        "g++-blas": 564881,
+        "clang++-blas": 588387,
+        "g++-mkl": 561009,
+        "clang++-mkl": 556569
+      },
+      "mad_ns": {
+        "fhs": 2848,
+        "rust-matrixmultiply": 4101,
+        "g++-eigen": 11578,
+        "clang++-eigen": 14708,
+        "g++-blas": 5012,
+        "clang++-blas": 22640,
+        "g++-mkl": 10302,
+        "clang++-mkl": 2979
+      },
+      "reference": 1840877.5267935172
+    },
+    {
+      "task": 3,
+      "size": 384,
+      "local": "fhs",
+      "peer": "g++-mkl",
+      "ratio": 1.1152355080384195,
+      "paired_wins": 10,
+      "median_ns": {
+        "fhs": 1532453,
+        "rust-matrixmultiply": 2120437,
+        "g++-eigen": 1974698,
+        "clang++-eigen": 1978062,
+        "g++-blas": 1787786,
+        "clang++-blas": 1768902,
+        "g++-mkl": 1709046,
+        "clang++-mkl": 1712560
+      },
+      "mad_ns": {
+        "fhs": 18173,
+        "rust-matrixmultiply": 38200,
+        "g++-eigen": 27674,
+        "clang++-eigen": 24585,
+        "g++-blas": 41141,
+        "clang++-blas": 23174,
+        "g++-mkl": 10788,
+        "clang++-mkl": 25587
+      },
+      "reference": 6347199.631699111
+    },
+    {
+      "task": 3,
+      "size": 512,
+      "local": "fhs",
+      "peer": "g++-mkl",
+      "ratio": 1.0687465437837937,
+      "paired_wins": 11,
+      "median_ns": {
+        "fhs": 3692622,
+        "rust-matrixmultiply": 4740945,
+        "g++-eigen": 4258464,
+        "clang++-eigen": 4284166,
+        "g++-blas": 4050061,
+        "clang++-blas": 4042138,
+        "g++-mkl": 3946477,
+        "clang++-mkl": 3956918
+      },
+      "mad_ns": {
+        "fhs": 29796,
+        "rust-matrixmultiply": 86518,
+        "g++-eigen": 16273,
+        "clang++-eigen": 25783,
+        "g++-blas": 51357,
+        "clang++-blas": 74508,
+        "g++-mkl": 36460,
+        "clang++-mkl": 57930
+      },
+      "reference": 14416220.88030602
+    },
+    {
+      "task": 3,
+      "size": 768,
+      "local": "fhs",
+      "peer": "clang++-mkl",
+      "ratio": 1.0198549084393436,
+      "paired_wins": 6,
+      "median_ns": {
+        "fhs": 12878075,
+        "rust-matrixmultiply": 15685056,
+        "g++-eigen": 13856857,
+        "clang++-eigen": 13889157,
+        "g++-blas": 13534791,
+        "clang++-blas": 13350526,
+        "g++-mkl": 13288462,
+        "clang++-mkl": 13133768
+      },
+      "mad_ns": {
+        "fhs": 276315,
+        "rust-matrixmultiply": 147021,
+        "g++-eigen": 297089,
+        "clang++-eigen": 67216,
+        "g++-blas": 390846,
+        "clang++-blas": 211382,
+        "g++-mkl": 314120,
+        "clang++-mkl": 266602
+      },
+      "reference": 38016158.83206463
+    },
+    {
+      "task": 3,
+      "size": 1024,
+      "local": "fhs-fast",
+      "peer": "g++-mkl",
+      "ratio": 1.0308832144997133,
+      "paired_wins": 11,
+      "median_ns": {
+        "fhs": 32185409,
+        "fhs-fast": 29990110,
+        "rust-matrixmultiply": 36811142,
+        "g++-eigen": 33577510,
+        "clang++-eigen": 33818155,
+        "g++-blas": 31959437,
+        "clang++-blas": 31367426,
+        "g++-mkl": 30916301,
+        "clang++-mkl": 31239716
+      },
+      "mad_ns": {
+        "fhs": 605990,
+        "fhs-fast": 366482,
+        "rust-matrixmultiply": 102234,
+        "g++-eigen": 788744,
+        "clang++-eigen": 720853,
+        "g++-blas": 301519,
+        "clang++-blas": 247101,
+        "g++-mkl": 161913,
+        "clang++-mkl": 675973
+      },
+      "reference": 85848319.59959981
+    },
+    {
+      "task": 3,
+      "size": 1500,
+      "local": "fhs-fast",
+      "peer": "clang++-mkl",
+      "ratio": 1.0247726991362576,
+      "paired_wins": 10,
+      "median_ns": {
+        "fhs": 100305704,
+        "fhs-fast": 94797704,
+        "rust-matrixmultiply": 118493228,
+        "g++-eigen": 104601711,
+        "clang++-eigen": 104984091,
+        "g++-blas": 97408558,
+        "clang++-blas": 99070618,
+        "g++-mkl": 97379928,
+        "clang++-mkl": 97146099
+      },
+      "mad_ns": {
+        "fhs": 1484404,
+        "fhs-fast": 361898,
+        "rust-matrixmultiply": 1356430,
+        "g++-eigen": 1760350,
+        "clang++-eigen": 2551077,
+        "g++-blas": 965875,
+        "clang++-blas": 620677,
+        "g++-mkl": 524372,
+        "clang++-mkl": 1503439
+      },
+      "reference": 304458479.254091
+    },
+    {
+      "task": 3,
+      "size": 1536,
+      "local": "fhs-fast",
+      "peer": "g++-mkl",
+      "ratio": 1.038974801528569,
+      "paired_wins": 11,
+      "median_ns": {
+        "fhs": 109350230,
+        "fhs-fast": 99772798,
+        "rust-matrixmultiply": 123909625,
+        "g++-eigen": 109259930,
+        "clang++-eigen": 111630259,
+        "g++-blas": 104061260,
+        "clang++-blas": 105098030,
+        "g++-mkl": 103661423,
+        "clang++-mkl": 103736497
+      },
+      "mad_ns": {
+        "fhs": 1119909,
+        "fhs-fast": 1022580,
+        "rust-matrixmultiply": 1066796,
+        "g++-eigen": 993928,
+        "clang++-eigen": 2153362,
+        "g++-blas": 454214,
+        "clang++-blas": 1726746,
+        "g++-mkl": 560050,
+        "clang++-mkl": 811518
+      },
+      "reference": 332602134.23679984
+    },
+    {
+      "task": 3,
+      "size": 2000,
+      "local": "fhs-fast",
+      "peer": "g++-blas",
+      "ratio": 1.0399995737345114,
+      "paired_wins": 10,
+      "median_ns": {
+        "fhs": 245977639,
+        "fhs-fast": 219206111,
+        "rust-matrixmultiply": 284243080,
+        "g++-eigen": 244703443,
+        "clang++-eigen": 246132720,
+        "g++-blas": 227974262,
+        "clang++-blas": 228078553,
+        "g++-mkl": 229150765,
+        "clang++-mkl": 228347932
+      },
+      "mad_ns": {
+        "fhs": 1933665,
+        "fhs-fast": 2499337,
+        "rust-matrixmultiply": 4251787,
+        "g++-eigen": 4789661,
+        "clang++-eigen": 3882498,
+        "g++-blas": 1733631,
+        "clang++-blas": 1196488,
+        "g++-mkl": 2082714,
+        "clang++-mkl": 1233166
+      },
+      "reference": 790212326.3293557
+    },
+    {
+      "task": 5,
+      "size": 100000,
+      "local": "fhs",
+      "peer": "clang++-quantlib",
+      "ratio": 1.1661263846164458,
+      "paired_wins": 10,
+      "median_ns": {
+        "fhs": 2029804,
+        "g++-quantlib": 2385752,
+        "clang++-quantlib": 2367008
+      },
+      "mad_ns": {
+        "fhs": 10319,
+        "g++-quantlib": 20939,
+        "clang++-quantlib": 18329
+      },
+      "reference": 655818.9997943182
+    },
+    {
+      "task": 6,
+      "size": 200000,
+      "local": "fhs",
+      "peer": "g++-eigen",
+      "ratio": 1.038354456205892,
+      "paired_wins": 9,
+      "median_ns": {
+        "fhs": 789113,
+        "g++-eigen": 819379,
+        "clang++-eigen": 893901
+      },
+      "mad_ns": {
+        "fhs": 44092,
+        "g++-eigen": 24068,
+        "clang++-eigen": 132335
+      },
+      "reference": 66232.64822971821
+    },
+    {
+      "task": 7,
+      "size": 32,
+      "local": "fhs",
+      "peer": "clang++-mkl",
+      "ratio": 1.7037517495647425,
+      "paired_wins": 11,
+      "median_ns": {
+        "fhs": 58586,
+        "g++-eigen": 259081,
+        "clang++-eigen": 257756,
+        "g++-blas": 106924,
+        "clang++-blas": 106353,
+        "g++-mkl": 99919,
+        "clang++-mkl": 99816
+      },
+      "mad_ns": {
+        "fhs": 127,
+        "g++-eigen": 2521,
+        "clang++-eigen": 4997,
+        "g++-blas": 1553,
+        "clang++-blas": 1154,
+        "g++-mkl": 650,
+        "clang++-mkl": 688
+      },
+      "reference": 201.37701976345855
+    },
+    {
+      "task": 7,
+      "size": 64,
+      "local": "fhs",
+      "peer": "clang++-mkl",
+      "ratio": 1.4686921191462932,
+      "paired_wins": 10,
+      "median_ns": {
+        "fhs": 270491,
+        "g++-eigen": 1582777,
+        "clang++-eigen": 1520157,
+        "g++-blas": 425049,
+        "clang++-blas": 422940,
+        "g++-mkl": 402808,
+        "clang++-mkl": 397268
+      },
+      "mad_ns": {
+        "fhs": 4942,
+        "g++-eigen": 19435,
+        "clang++-eigen": 19759,
+        "g++-blas": 3301,
+        "clang++-blas": 2604,
+        "g++-mkl": 6902,
+        "clang++-mkl": 7251
+      },
+      "reference": 530.6104980259438
+    },
+    {
+      "task": 7,
+      "size": 128,
+      "local": "fhs",
+      "peer": "clang++-mkl",
+      "ratio": 1.0040689159166416,
+      "paired_wins": 8,
+      "median_ns": {
+        "fhs": 1717165,
+        "g++-eigen": 24778714,
+        "clang++-eigen": 24321633,
+        "g++-blas": 2254351,
+        "clang++-blas": 2269678,
+        "g++-mkl": 1731348,
+        "clang++-mkl": 1724152
+      },
+      "mad_ns": {
+        "fhs": 34115,
+        "g++-eigen": 212078,
+        "clang++-eigen": 216432,
+        "g++-blas": 27541,
+        "clang++-blas": 76572,
+        "g++-mkl": 18200,
+        "clang++-mkl": 9489
+      },
+      "reference": 1395.9476038619728
+    }
+  ]
+}

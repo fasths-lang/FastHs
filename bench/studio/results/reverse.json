@@ -1,0 +1,185 @@
+{
+  "rounds": 15,
+  "core": 2,
+  "raw_sha256": "891fbca7f1d4c302e37e20e0266812afc7bef0feb1e82e2fdf6bdc1b9e47660f",
+  "sources": {
+    "bench/studio/reverse.py": "cb16ad4ba3af3d777e7cde8144b03537b23a05afb3045861cddfd8456e7d0e74",
+    "bench/studio/Reverse.hs": "07b92eb4313c0b8c20e1974c10df9da4bd01ebe13d052eb11ac516c227b27e3b",
+    "bench/studio/reverse.cpp": "496a4504497d5ca49b5d8e858a637678e5cbaee6645da9051a9ff8def192ab05",
+    "bench/studio/ad.sha256": "fd5cd2eb3f5a1e3fabde04b9914ce3a153e9bec7ab9bd4967d6185561948719b",
+    "bench/studio/build_reverse.sh": "c956fbf73eb4d3e56c2431fa2cb40e69e65e12c86e7cda0ba55c978f9dc50cca",
+    "lib/Numeric/Reverse.hs": "6ce7a314941a530cb5837050673a6934b7e16c64ec9505ad325b0f41e83f742a",
+    "lib/Numeric/AutoDiff.hs": "f1b474e4bf7cdbf413c48c3fdb9ae01d032f6e970ab369096355bd6a55c7c035"
+  },
+  "binaries": {
+    "build/studio/reverse": "83f9a7ea580c10d75e8e71754755167fa1d8afe6d5d90f3738d9ee826ce4630f",
+    "build/studio/clang++-cppad": "9d929bc1f3ea3fe59a2eac28908e5429bdc478c1b2163530cce6fa29a7f7988e",
+    "build/studio/g++-cppad": "f7dd1dc0745fbb39001ce5c26cc16451181d59160074a1a0e8c588d1c8ec0183",
+    "build/studio/clang++-adolc": "f19f34cf516594ac912161e631ad21b6583fe9d1f6661b1a7510ec6e8e936019",
+    "build/studio/g++-adolc": "e837f39d543149c1e2e220166ff4a26714a9e5f210cd88a7c600df2986e050d4"
+  },
+  "cases": [
+    {
+      "task": "gradient",
+      "size": 256,
+      "fasths_ns": 9328,
+      "peer": "CppAD/Clang",
+      "peer_ns": 9607,
+      "speedup": 1.029909948542024,
+      "median_ns": {
+        "FastHs": 9328,
+        "FastHs/Expr": 9294,
+        "CppAD/Clang": 9607,
+        "CppAD/GCC": 10868,
+        "ADOL-C/Clang": 23583,
+        "ADOL-C/GCC": 23675
+      },
+      "traced_speedup": 1.0336776414891329,
+      "traced_wins": 13,
+      "wins": 11,
+      "mad_ns": {
+        "FastHs": 276,
+        "FastHs/Expr": 138,
+        "CppAD/Clang": 63,
+        "CppAD/GCC": 161,
+        "ADOL-C/Clang": 1276,
+        "ADOL-C/GCC": 2067
+      }
+    },
+    {
+      "task": "gradient",
+      "size": 2048,
+      "fasths_ns": 72691,
+      "peer": "CppAD/Clang",
+      "peer_ns": 72098,
+      "speedup": 0.9918421812879173,
+      "median_ns": {
+        "FastHs": 72691,
+        "FastHs/Expr": 73427,
+        "CppAD/Clang": 72098,
+        "CppAD/GCC": 79745,
+        "ADOL-C/Clang": 110158,
+        "ADOL-C/GCC": 112907
+      },
+      "traced_speedup": 0.981900390864396,
+      "traced_wins": 4,
+      "wins": 5,
+      "mad_ns": {
+        "FastHs": 1229,
+        "FastHs/Expr": 1397,
+        "CppAD/Clang": 351,
+        "CppAD/GCC": 1566,
+        "ADOL-C/Clang": 2645,
+        "ADOL-C/GCC": 4964
+      }
+    },
+    {
+      "task": "gradient",
+      "size": 8192,
+      "fasths_ns": 308661,
+      "peer": "CppAD/Clang",
+      "peer_ns": 305330,
+      "speedup": 0.9892082252049984,
+      "median_ns": {
+        "FastHs": 308661,
+        "FastHs/Expr": 299103,
+        "CppAD/Clang": 305330,
+        "CppAD/GCC": 316248,
+        "ADOL-C/Clang": 452088,
+        "ADOL-C/GCC": 454008
+      },
+      "traced_speedup": 1.020818915223184,
+      "traced_wins": 10,
+      "wins": 8,
+      "mad_ns": {
+        "FastHs": 12823,
+        "FastHs/Expr": 4333,
+        "CppAD/Clang": 16701,
+        "CppAD/GCC": 4179,
+        "ADOL-C/Clang": 11530,
+        "ADOL-C/GCC": 20066
+      }
+    },
+    {
+      "task": "H*v",
+      "size": 256,
+      "fasths_ns": 13869,
+      "peer": "CppAD/Clang",
+      "peer_ns": 18452,
+      "speedup": 1.330449203259067,
+      "median_ns": {
+        "FastHs": 13869,
+        "FastHs/Expr": 14146,
+        "CppAD/Clang": 18452,
+        "CppAD/GCC": 21814,
+        "ADOL-C/Clang": 39416,
+        "ADOL-C/GCC": 41813
+      },
+      "traced_speedup": 1.3043970026862717,
+      "traced_wins": 14,
+      "wins": 14,
+      "mad_ns": {
+        "FastHs": 141,
+        "FastHs/Expr": 444,
+        "CppAD/Clang": 285,
+        "CppAD/GCC": 852,
+        "ADOL-C/Clang": 962,
+        "ADOL-C/GCC": 1537
+      }
+    },
+    {
+      "task": "H*v",
+      "size": 2048,
+      "fasths_ns": 111935,
+      "peer": "CppAD/Clang",
+      "peer_ns": 142892,
+      "speedup": 1.276562290615089,
+      "median_ns": {
+        "FastHs": 111935,
+        "FastHs/Expr": 114118,
+        "CppAD/Clang": 142892,
+        "CppAD/GCC": 158093,
+        "ADOL-C/Clang": 263396,
+        "ADOL-C/GCC": 271149
+      },
+      "traced_speedup": 1.252142519146848,
+      "traced_wins": 13,
+      "wins": 14,
+      "mad_ns": {
+        "FastHs": 3479,
+        "FastHs/Expr": 4605,
+        "CppAD/Clang": 2060,
+        "CppAD/GCC": 2897,
+        "ADOL-C/Clang": 13965,
+        "ADOL-C/GCC": 14139
+      }
+    },
+    {
+      "task": "H*v",
+      "size": 8192,
+      "fasths_ns": 466266,
+      "peer": "CppAD/Clang",
+      "peer_ns": 585191,
+      "speedup": 1.255058271458781,
+      "median_ns": {
+        "FastHs": 466266,
+        "FastHs/Expr": 492243,
+        "CppAD/Clang": 585191,
+        "CppAD/GCC": 635210,
+        "ADOL-C/Clang": 1098945,
+        "ADOL-C/GCC": 1112992
+      },
+      "traced_speedup": 1.1888254378426915,
+      "traced_wins": 12,
+      "wins": 15,
+      "mad_ns": {
+        "FastHs": 16518,
+        "FastHs/Expr": 34171,
+        "CppAD/Clang": 12963,
+        "CppAD/GCC": 14762,
+        "ADOL-C/Clang": 37267,
+        "ADOL-C/GCC": 30842
+      }
+    }
+  ]
+}

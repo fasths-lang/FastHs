@@ -1,0 +1,10 @@
+FastHs
+Copyright 2026 Yang, Longlong
+
+This project was originally bootstrapped using MicroHs (stage0),
+Copyright 2023-2026 Lennart Augustsson, licensed under the Apache License, Version 2.0:
+https://github.com/augustss/MicroHs
+
+The optional KUDA library includes code from Misa.Z's EwokOS projects,
+licensed under Apache-2.0. See rt/kuda/README.md and rt/kuda/upstream/LICENSE.
+https://github.com/MisaZhu/ewokos.projects/tree/4f31cad6ba5899ce7db02a850832fb79d36b7293/kuda/libs/kuda

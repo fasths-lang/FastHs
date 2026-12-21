@@ -1,0 +1,40 @@
+=== MIR Layouts ===
+
+=== MIR Entry: fh0_Main_main ===
+
+fn fh2_Main_spin(arg_4:i64@param_val, arg_5:i64@param_val) -> i64  [frame=56 bytes] {
+  lp_arg_4:i64@reg = arg_4
+  lp_arg_5:i64@reg = arg_5
+  loop {
+    tmp_6:bool@reg = prim[<=](lp_arg_4, 0)
+    if tmp_6 {
+      return lp_arg_5
+    } else {
+      tmp_7:i64@reg = prim[-](lp_arg_4, 1)
+      tmp_8:i64@reg = prim[+](lp_arg_5, lp_arg_4)
+      tco_0:i64@reg = tmp_7
+      tco_1:i64@reg = tmp_8
+      lp_arg_4:i64@reg = tco_0
+      lp_arg_5:i64@reg = tco_1
+      continue
+    }
+  }
+}
+
+fn fh3_FastPrelude_printInt(arg_10:i64@param_val, arg_11:unit@param_val) -> unit  [frame=8 bytes] {
+  ret_0:unit@reg = prim[fast.printInt](arg_10, arg_11)
+  return ret_0
+}
+
+fn fh1_FastPrelude_____inst_FastPrelude_IO(arg_1:unit@param_val) -> unit  [frame=24 bytes] {
+  tmp_2:i64@reg = prim[fast.readInt](arg_1)
+  tmp_9:i64@reg = call fh2_Main_spin(tmp_2, 0)
+  ret_0:unit@reg = call fh3_FastPrelude_printInt(tmp_9, arg_1)
+  return ret_0
+}
+
+fn fh0_Main_main(arg_0:unit@param_val) -> unit  [frame=8 bytes] {
+  ret_0:unit@reg = call fh1_FastPrelude_____inst_FastPrelude_IO(arg_0)
+  return ret_0
+}
+

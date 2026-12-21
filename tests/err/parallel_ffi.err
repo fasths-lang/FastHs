@@ -1,0 +1,1 @@
+unsafe parallel worker: ffi.call:opaque_call

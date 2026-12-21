@@ -1,0 +1,59 @@
+{
+  "windows": {
+    "core": 12,
+    "rounds": 21,
+    "binaries": {
+      "finalbins\\Bench.exe": "6e73a465497d878bdf41612fa08b7b4ff85b6410a5e3e2c21ef8ef185914cbc9",
+      "..\\finalbins\\Bench.exe": "62f59bd14c29b6696941120f7a3afff04535b5a9137d5868f67447959cff96f3",
+      "open.exe": "d9230f99acb9ddc6c5f70a86e2994b8b40fdcb258038a00a96bb47121d075058",
+      "cargo\\release\\rust-numerics.exe": "5afa1e74751606fd43b92608fabbdd861a91325ccca4b992cd25ea053a3dcc77",
+      "cargo\\release\\rust-studio.exe": "45b65c29b1a8cf3e545c58b115e2d164fbdee264483a0c94b9b94d65857f1a4c",
+      "peer.exe": "02e85aaa8f96650bffa1b861164627423cdc132274fe516c21d99d5440b96ab9",
+      "finalbins\\Studio.exe": "6ce0f380ae26fbd5d7908af6b7cf14daf167a1eac06858548e3ce145186b4c6b",
+      "..\\finalbins\\Studio.exe": "bf0b0364273090c6ff8ae3f880e569884493aa01c4c4571bac89338d4f9c44ed",
+      "stream\\Studio.exe": "17eabb7f363a42303bf5fa330a7e64e7a0f5fb3d7a54ed6b2d546620caa7cf26",
+      "stream\\peer.exe": "ffe2eaac1e5afc4627fb04edbd0c0ae3f6903eb29842711b3983cc350c0d53b2",
+      "stream\\cargo\\release\\rust-studio.exe": "8cb331607b396b28c262c532a7b351997eedac9a188295323b8253238ba3886e",
+      "finalbins\\Buffer.exe": "aeb3f23bc9863e14b49a286f09d1bbcf79d6f791fffe02e18297ff150c77666d",
+      "..\\finalbins\\Buffer.exe": "f5d891914fc215b6a0be540eb760c816c15bd6fe404dbca1ae108e4ce85bc958"
+    }
+  },
+  "gpu": {
+    "runs": 15,
+    "rounds": 12,
+    "binaries": {
+      "KUDA/kuda-bench": "108c228eea615501f3baa4b8281d7ec91591ac62fadd8141a7841d76c864bbb3",
+      "KUDA/kuda-launch": "89bf1efea90db9829794b31f12871b2c3d651f54121c6f6eeb055b00a17817b7",
+      "KUDA/tiny": "88ce89f16158b0c9dc2a7b08183c850dafe03b0a1d73b71d6d17a6bb3ebbe58f",
+      "previous/large": "1dd45cb649a3be79338b5ea3d6283c3481bc7e7c005c5527cd00c46a36eb8d96",
+      "previous/launch": "c703eb4ce57a1cac4a2ce04e066070b4463bd2d826360ceef6c4bda905ea8d0b",
+      "previous/tiny": "6b1cde2cacf752a3fb3249f53905467f7e1859ab671f942a022c55b541e6aa06",
+      "cuBLAS": "e1787e62f72eac582e738288da5467ec58b8a57599a051ee564bf118ebc6f630"
+    },
+    "events": {
+      "events": "92b7a7ef0b1527643069436ee69b1a14bf95281045e6449374d786089e983205",
+      "blas-events": "f9b897ed67ca7deafd047f0de3b6ed40136b6d7231c95499b7673e644139b0b5"
+    }
+  },
+  "sources": {
+    "rt/kuda/mm.h": "07f0701c300ee1f1b3f14609c91960c4cbe641a5f47882442af7e492e2adfb5e",
+    "rt/kuda/kernels.cu": "a19135da9198ba71a7c1df9d73ccffa0e35db3e624ca2f9269348f318e8c548f",
+    "rt/kuda/cuda.c": "b863363aa05d9b6591f61c77fa3cb13d32e6df49e398cacff1068bec63de97ba",
+    "rt/kuda/tensor.c": "18ec138a1189ae44d7f43cbb4b59549819438baf759d23c59aa27bccb9721d21",
+    "lib/Control/KUDA.hs": "6a2c0d6b8a53a4fe16321672bab1726f1ccd3dd12382fb71a3efb271d98c1c0d",
+    "rt/media.inc": "b923b6eb7abaec62f7d686c784b45099341a2c8222580223b2e3ab9c70dd82a8",
+    "lib/Numeric/AutoDiff.hs": "dad2c16cd6d5dc7f5eebf75c2a009a62d226abb1d6dd4d3655c433d9901ef16e",
+    "bench/kuda_scale.py": "25376d0d7c029b5740ada37bc9fd6b4e70d13ef120d162f46a728df502e50140",
+    "bench/kuda_blas.cpp": "264b57d9b1fca0061e0660a9b6c174586c842e2e73a523dee8e5fc31bdc20657",
+    "bench/kuda_events.cpp": "d659eb780f4ac3ff327dff92000698c8cb6ee97e699979afdc8d5b5c391ef849",
+    "bench/fasths/kuda.hs": "511f3ab804c6550a21b6ced96083437b4aaec1615a571f8875b3a0e215580a2e",
+    "bench/fasths/kuda_launch.hs": "4713da0055e825dc811d1a42f398a311305c868f0c0c4514bbe507dcb982d180",
+    "bench/windows.py": "8ac7ecd468e1641e9d49fd09ba7548543175673f5c130c7434eadc7e97003b61",
+    "bench/studio/Studio.hs": "63cfa8e4e339c649053fdadab416fbc648b000be6db5b9b8ef085eff2e5a7202",
+    "bench/flow/Buffer.hs": "943c0a32c5d64e56eb88d8b1e0909e9fdd63844e6093ab6b78f6c9e3573ee68a",
+    "bench/studio/peer.cpp": "f95ae018fe2b5f0a626008089c0a87879bf77c452fabe68c40f897b15f481061",
+    "bench/numerics/Bench.hs": "406e885d38aad92eab52646910226c92e4152bcce49459723bbe6be9fa6306ba",
+    "bench/studio/rust/src/main.rs": "1195f796e55f8268d46575c1f9eb94ffa12b992544c91e96bb1a48ab4b2c715a",
+    "bench/numerics/rust/src/main.rs": "365cd54ff4105056ba5ccfb31822fe499e295a6d36e0217d05f125d382a68b61"
+  }
+}

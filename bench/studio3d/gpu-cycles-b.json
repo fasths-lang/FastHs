@@ -1,0 +1,526 @@
+{
+  "blender": "5.3.1",
+  "build": "6dba84d904e6",
+  "inputs": {
+    "bench/studio3d/gpu_frame.cjs": "417e55dd6ff9eb380108090f9530ac835c832f9bf11918bf3304172ad266196f",
+    "bench/studio3d/gpu_cycles.py": "1caf80201e131db0b4db9a4095f1b31a2b34cd1b437c7c51d7879311f27292b3",
+    "bench/studio3d/cycles.py": "8609042634eeceeaefe189a41973e27ce31919a892d32e7a637981440679058b",
+    "build/studio3d/FastHs-Studio.html": "c394e1a8c5aebf298035b71c3788699301f5ee6869987724f66434446c1d79dc",
+    "native/studio_dxr.cpp": "76f9aadd5738f0cf80f7db698b38d47efbe5e47605675884258c87eb10f7adef",
+    "native/studio_dxr.hlsl": "615bdbe948407a751cec6706265cf060572c9750edbb5381ad002075f49ddf6a",
+    "native/pathtrace.c": "0a80d51750472528cd67cd07732355dee18514732bb96b33a88ddad64702ac83",
+    "tools/studio3d_dxr.py": "f80cfaf317ed793a047d3115fc627827e30269818d0eeb90341d1f97f79541c3",
+    "tools/studio3d_dxr.ps1": "54fc48edec97bc27751599665aac35d1e4c9a4f5dc1f352aa7303c66f82c6c7f",
+    "build/studio3d/studio_dxr.dll": "c91559f79fde54c5aa89a6a3169ed7135e3b896c892c0d549793ded2d2247a1b"
+  },
+  "cases": [
+    {
+      "case": "boxes",
+      "width": 384,
+      "height": 216,
+      "spp": 16,
+      "triangles": 28,
+      "devices": {
+        "OPTIX": "NVIDIA GeForce RTX 5070 Ti",
+        "CUDA": "NVIDIA GeForce RTX 5070 Ti",
+        "DXR": "NVIDIA GeForce RTX 5070 Ti",
+        "WebGPU": "WebGPU nvidia blackwell",
+        "browser": "159.0.4402.55"
+      },
+      "first_ms": {
+        "dxr_setup_ms": 263.539,
+        "OPTIX": {
+          "DXR": 1.1553,
+          "OPTIX": 242.9942,
+          "WebGPU": 348.5
+        },
+        "CUDA": {
+          "DXR": 0.7876,
+          "CUDA": 213.9253,
+          "WebGPU": 371.89999997615814
+        }
+      },
+      "timings": {
+        "OPTIX": {
+          "milliseconds": {
+            "OPTIX": [
+              10.365,
+              11.7355,
+              10.6208,
+              10.4125,
+              10.4681,
+              9.6046
+            ],
+            "WebGPU": [
+              5.5,
+              5.199999988079071,
+              5.300000011920929,
+              4,
+              5.199999988079071,
+              4.5999999940395355
+            ],
+            "DXR": [
+              0.7946,
+              0.7863,
+              0.7985,
+              0.7812,
+              0.7473,
+              0.7205
+            ]
+          },
+          "median_ms": {
+            "OPTIX": 10.4403,
+            "WebGPU": 5.199999988079071,
+            "DXR": 0.78375
+          }
+        },
+        "CUDA": {
+          "milliseconds": {
+            "CUDA": [
+              10.465,
+              10.5512,
+              10.3383,
+              10.5641,
+              10.1083,
+              9.614
+            ],
+            "WebGPU": [
+              5.5,
+              4.9000000059604645,
+              6.9000000059604645,
+              7.299999982118607,
+              5.800000011920929,
+              4.200000017881393
+            ],
+            "DXR": [
+              0.741,
+              0.6958,
+              0.6959,
+              0.8436,
+              0.7264,
+              0.6731
+            ]
+          },
+          "median_ms": {
+            "CUDA": 10.40165,
+            "WebGPU": 5.6500000059604645,
+            "DXR": 0.71115
+          }
+        }
+      },
+      "errors": {
+        "OPTIX": {
+          "cycles_mean": 0.11425551027059555,
+          "studio_mean": 0.11441639810800552,
+          "relative_l1": 0.11836729198694229,
+          "relative_l1_12px_blocks": 0.010051906108856201
+        },
+        "DXR_OPTIX": {
+          "cycles_mean": 0.11425551027059555,
+          "studio_mean": 0.11441639810800552,
+          "relative_l1": 0.11836729198694229,
+          "relative_l1_12px_blocks": 0.010051907040178776
+        },
+        "CUDA": {
+          "cycles_mean": 0.11425551027059555,
+          "studio_mean": 0.11441639810800552,
+          "relative_l1": 0.11836729198694229,
+          "relative_l1_12px_blocks": 0.010051904246211052
+        },
+        "DXR_CUDA": {
+          "cycles_mean": 0.11425551027059555,
+          "studio_mean": 0.11441639810800552,
+          "relative_l1": 0.11836729198694229,
+          "relative_l1_12px_blocks": 0.010051904246211052
+        }
+      },
+      "scene_sha256": "4522a2f5d6ae4c6e66e2c75188a555af66f927bb1126a684de90cfb9c6906cca"
+    },
+    {
+      "case": "boxes",
+      "width": 960,
+      "height": 540,
+      "spp": 32,
+      "triangles": 28,
+      "devices": {
+        "OPTIX": "NVIDIA GeForce RTX 5070 Ti",
+        "CUDA": "NVIDIA GeForce RTX 5070 Ti",
+        "DXR": "NVIDIA GeForce RTX 5070 Ti",
+        "WebGPU": "WebGPU nvidia blackwell",
+        "browser": "159.0.4402.55"
+      },
+      "first_ms": {
+        "dxr_setup_ms": 210.7668,
+        "OPTIX": {
+          "DXR": 4.8332,
+          "OPTIX": 290.9295,
+          "WebGPU": 367.90000000596046
+        },
+        "CUDA": {
+          "DXR": 4.6369,
+          "CUDA": 283.8347,
+          "WebGPU": 363.19999998807907
+        }
+      },
+      "timings": {
+        "OPTIX": {
+          "milliseconds": {
+            "OPTIX": [
+              84.2543,
+              81.2473,
+              82.2137,
+              83.8503,
+              82.9701,
+              82.0206
+            ],
+            "WebGPU": [
+              35.099999994039536,
+              31.100000023841858,
+              30.19999998807907,
+              30.19999998807907,
+              32,
+              31.400000005960464
+            ],
+            "DXR": [
+              4.4941,
+              4.5278,
+              4.4876,
+              4.4896,
+              4.5082,
+              4.487
+            ]
+          },
+          "median_ms": {
+            "OPTIX": 82.59190000000001,
+            "WebGPU": 31.25000001490116,
+            "DXR": 4.49185
+          }
+        },
+        "CUDA": {
+          "milliseconds": {
+            "CUDA": [
+              85.9119,
+              85.6015,
+              86.344,
+              86.3364,
+              86.7593,
+              85.356
+            ],
+            "WebGPU": [
+              35.79999998211861,
+              29.599999994039536,
+              30.700000017881393,
+              31.899999976158142,
+              30.100000023841858,
+              31
+            ],
+            "DXR": [
+              4.5683,
+              4.501,
+              4.5211,
+              4.4643,
+              5.0337,
+              4.4963
+            ]
+          },
+          "median_ms": {
+            "CUDA": 86.12415,
+            "WebGPU": 30.850000008940697,
+            "DXR": 4.51105
+          }
+        }
+      },
+      "errors": {
+        "OPTIX": {
+          "cycles_mean": 0.11425092071294785,
+          "studio_mean": 0.11424071341753006,
+          "relative_l1": 0.08260740339756012,
+          "relative_l1_12px_blocks": 0.0066372728906571865
+        },
+        "DXR_OPTIX": {
+          "cycles_mean": 0.11425092071294785,
+          "studio_mean": 0.11424068361520767,
+          "relative_l1": 0.08260725438594818,
+          "relative_l1_12px_blocks": 0.006637491285800934
+        },
+        "CUDA": {
+          "cycles_mean": 0.11425081640481949,
+          "studio_mean": 0.11424071341753006,
+          "relative_l1": 0.08260741829872131,
+          "relative_l1_12px_blocks": 0.0066370489075779915
+        },
+        "DXR_CUDA": {
+          "cycles_mean": 0.11425081640481949,
+          "studio_mean": 0.11424068361520767,
+          "relative_l1": 0.08260728418827057,
+          "relative_l1_12px_blocks": 0.006637265905737877
+        }
+      },
+      "scene_sha256": "bcc5096cb46238368066bc52e883ab1ab6bb476400c6c4c022f243f3d1462c37"
+    },
+    {
+      "case": "knots",
+      "width": 960,
+      "height": 540,
+      "spp": 32,
+      "triangles": 10244,
+      "devices": {
+        "OPTIX": "NVIDIA GeForce RTX 5070 Ti",
+        "CUDA": "NVIDIA GeForce RTX 5070 Ti",
+        "DXR": "NVIDIA GeForce RTX 5070 Ti",
+        "WebGPU": "WebGPU nvidia blackwell",
+        "browser": "159.0.4402.55"
+      },
+      "first_ms": {
+        "dxr_setup_ms": 221.3698,
+        "OPTIX": {
+          "DXR": 4.9654,
+          "OPTIX": 294.4578,
+          "WebGPU": 425.10000002384186
+        },
+        "CUDA": {
+          "DXR": 4.7937,
+          "CUDA": 341.8089,
+          "WebGPU": 428.2999999821186
+        }
+      },
+      "timings": {
+        "OPTIX": {
+          "milliseconds": {
+            "OPTIX": [
+              85.9266,
+              87.1987,
+              85.6429,
+              86.7208,
+              86.6136,
+              86.5156
+            ],
+            "WebGPU": [
+              255.09999999403954,
+              238.09999999403954,
+              226.40000000596046,
+              233.30000001192093,
+              230.10000002384186,
+              224.5
+            ],
+            "DXR": [
+              4.7366,
+              4.7311,
+              4.7161,
+              4.7479,
+              4.7673,
+              4.7049
+            ]
+          },
+          "median_ms": {
+            "OPTIX": 86.56460000000001,
+            "WebGPU": 231.7000000178814,
+            "DXR": 4.73385
+          }
+        },
+        "CUDA": {
+          "milliseconds": {
+            "CUDA": [
+              141.7582,
+              142.6535,
+              141.0526,
+              141.8079,
+              142.2207,
+              141.4005
+            ],
+            "WebGPU": [
+              242.5,
+              228.40000000596046,
+              237.30000001192093,
+              225.7000000178814,
+              234.7000000178814,
+              229.7000000178814
+            ],
+            "DXR": [
+              4.7065,
+              5.115,
+              4.7302,
+              4.8037,
+              4.6703,
+              4.852
+            ]
+          },
+          "median_ms": {
+            "CUDA": 141.78305,
+            "WebGPU": 232.2000000178814,
+            "DXR": 4.76695
+          }
+        }
+      },
+      "errors": {
+        "OPTIX": {
+          "cycles_mean": 0.1266995221376419,
+          "studio_mean": 0.1267017275094986,
+          "relative_l1": 0.09810814261436462,
+          "relative_l1_12px_blocks": 0.00812698993831873
+        },
+        "DXR_OPTIX": {
+          "cycles_mean": 0.1266995221376419,
+          "studio_mean": 0.12670175731182098,
+          "relative_l1": 0.09810841828584671,
+          "relative_l1_12px_blocks": 0.00812674779444933
+        },
+        "CUDA": {
+          "cycles_mean": 0.12669947743415833,
+          "studio_mean": 0.1267017275094986,
+          "relative_l1": 0.09810811281204224,
+          "relative_l1_12px_blocks": 0.008127198554575443
+        },
+        "DXR_CUDA": {
+          "cycles_mean": 0.12669947743415833,
+          "studio_mean": 0.12670175731182098,
+          "relative_l1": 0.09810838848352432,
+          "relative_l1_12px_blocks": 0.008126956410706043
+        }
+      },
+      "scene_sha256": "87669b940c4de186e8e45fd810e828fb3c34dffe74c8e9c577a53d06ce5ee81b"
+    },
+    {
+      "case": "knots",
+      "width": 1920,
+      "height": 1080,
+      "spp": 64,
+      "triangles": 10244,
+      "devices": {
+        "OPTIX": "NVIDIA GeForce RTX 5070 Ti",
+        "CUDA": "NVIDIA GeForce RTX 5070 Ti",
+        "DXR": "NVIDIA GeForce RTX 5070 Ti",
+        "WebGPU": "WebGPU nvidia blackwell",
+        "browser": "159.0.4402.55"
+      },
+      "first_ms": {
+        "dxr_setup_ms": 232.7241,
+        "OPTIX": {
+          "DXR": 35.4161,
+          "OPTIX": 904.8612,
+          "WebGPU": 1868.7000000178814
+        },
+        "CUDA": {
+          "DXR": 35.5066,
+          "CUDA": 1285.1021,
+          "WebGPU": 1854
+        }
+      },
+      "timings": {
+        "OPTIX": {
+          "milliseconds": {
+            "OPTIX": [
+              654.7005,
+              648.9993,
+              644.9675,
+              643.7098,
+              647.6619,
+              646.9779
+            ],
+            "WebGPU": [
+              1661.2999999821186,
+              1652.199999988079,
+              1646.199999988079,
+              1657.9000000059605,
+              1656.800000011921,
+              1649.2000000178814
+            ],
+            "DXR": [
+              34.7938,
+              35.7141,
+              34.8904,
+              35.2021,
+              34.995,
+              34.8374
+            ]
+          },
+          "median_ms": {
+            "OPTIX": 647.3199,
+            "WebGPU": 1654.5,
+            "DXR": 34.9427
+          }
+        },
+        "CUDA": {
+          "milliseconds": {
+            "CUDA": [
+              1048.6185,
+              1046.3724,
+              1044.416,
+              1044.8531,
+              1047.4552,
+              1044.159
+            ],
+            "WebGPU": [
+              1661.2000000178814,
+              1644.9000000059605,
+              1643.5,
+              1658,
+              1648.5999999940395,
+              1650.1000000238419
+            ],
+            "DXR": [
+              35.5055,
+              35.173,
+              34.7671,
+              37.2936,
+              35.6938,
+              35.905
+            ]
+          },
+          "median_ms": {
+            "CUDA": 1045.61275,
+            "WebGPU": 1649.3500000089407,
+            "DXR": 35.59965
+          }
+        }
+      },
+      "errors": {
+        "OPTIX": {
+          "cycles_mean": 0.12669861316680908,
+          "studio_mean": 0.1266973912715912,
+          "relative_l1": 0.06903968751430511,
+          "relative_l1_12px_blocks": 0.0056728883646428585
+        },
+        "DXR_OPTIX": {
+          "cycles_mean": 0.12669861316680908,
+          "studio_mean": 0.12669755518436432,
+          "relative_l1": 0.0690397396683693,
+          "relative_l1_12px_blocks": 0.00567275658249855
+        },
+        "CUDA": {
+          "cycles_mean": 0.1266985982656479,
+          "studio_mean": 0.1266973912715912,
+          "relative_l1": 0.06903970241546631,
+          "relative_l1_12px_blocks": 0.005673002917319536
+        },
+        "DXR_CUDA": {
+          "cycles_mean": 0.1266985982656479,
+          "studio_mean": 0.12669755518436432,
+          "relative_l1": 0.06903975456953049,
+          "relative_l1_12px_blocks": 0.005672871135175228
+        }
+      },
+      "scene_sha256": "ce235671821efc18f774afc96b9ced67f18f9b71ca86f878bbc27e39bade7f93"
+    }
+  ],
+  "warmups": 1,
+  "seeds": [
+    320,
+    321,
+    322,
+    323,
+    324,
+    325
+  ],
+  "camera_x": [
+    -0.3,
+    -0.18,
+    -0.06,
+    0.06,
+    0.18,
+    0.3
+  ],
+  "comparison_seed": 325,
+  "indirect_bounces": 2,
+  "timing": "Rotated order. Cycles persistent data, reused WebGPU worker, optional static DXR. WebGPU includes BVH rebuild and upload. DXR reuses its built scene. Both include linear readback. EXR and disk I/O excluded."
+}

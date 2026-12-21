@@ -1,0 +1,12 @@
+# Example `.serena/project.yml` for indexing a FastHs repository with Serena + fhsls
+project_name: FastHs
+languages:
+  - haskell
+encoding: utf-8
+ignore_all_files_in_gitignore: true
+ignored_paths:
+  - bin
+  - build
+  - bootstrap
+  - tests/err
+read_only: false
