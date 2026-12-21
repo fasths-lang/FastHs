@@ -2,6 +2,7 @@
 from hashlib import sha224, sha256
 import os
 from pathlib import Path
+import platform
 import random
 import subprocess
 import sys
@@ -9,6 +10,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "tools/verify"), str(ROOT / "build/verify-python")]
+import native_image
 EXT = ".exe" if os.name == "nt" else ""
 FHS = Path(os.environ.get("FHS", ROOT / "bin" / ("fhs" + EXT))).resolve()
 ENV = dict(os.environ, FASTHS_DIR=str(ROOT))
@@ -131,7 +134,34 @@ def hash_vectors():
     return payload, expected
 
 
+def scalar_command(ir, output):
+    kind = native_image.host(platform.system(), platform.machine())
+    return [ENV.get("CLANG", "clang"), "-O2", "-Wno-override-module",
+            "-fno-stack-protector", "-fno-builtin", "-ffunction-sections",
+            "-fdata-sections", *native_image.LINK[kind], "-DFASTHS_SHA2_SCALAR",
+            ir, ROOT / "rt/fastrt.c", "-o", output]
+
+
 class BinaryOps(unittest.TestCase):
+    def test_scalar_command_matches_native_gate(self):
+        from unittest.mock import patch
+        import resources
+        from proof import Refused
+
+        for system, machine in (("Linux", "x86_64"), ("Darwin", "arm64"), ("Darwin", "x86_64")):
+            with self.subTest(system=system, machine=machine), \
+                    patch.object(platform, "system", return_value=system), \
+                    patch.object(platform, "machine", return_value=machine):
+                command = scalar_command("app.ll", "scalar")
+                parsed = resources.settings(command, "app.ll", closed=False)
+                self.assertEqual(parsed[6], ["-DFASTHS_SHA2_SCALAR"])
+                if system == "Darwin":
+                    self.assertIn("-Wl,-stack_size,0x10000000", command)
+                    broken = command.copy()
+                    broken[broken.index("-Wl,-dead_strip")] = "-Wl,--gc-sections"
+                    with self.assertRaises(Refused):
+                        resources.settings(broken, "app.ll", closed=False)
+
     def build(self, source, *flags):
         tmp = tempfile.TemporaryDirectory(prefix="FastHs binary ops ")
         self.addCleanup(tmp.cleanup)
@@ -193,11 +223,8 @@ main = withRegion (4 * 1024 * 1024) $ do
             ir = exe.with_suffix(".ll")
             scalar = exe.with_name("scalar")
             subprocess.run([sys.executable, "-I", "-B", ROOT / "tools/verify/driver.py",
-                            "--source", src, "--ir", ir, "--", ENV.get("CLANG", "clang"),
-                            "-O2", "-Wno-override-module", "-fno-stack-protector", "-fno-builtin",
-                            "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
-                            "-DFASTHS_SHA2_SCALAR",
-                            ir, ROOT / "rt/fastrt.c", "-o", scalar], check=True, timeout=60)
+                            "--source", src, "--ir", ir, "--", *scalar_command(ir, scalar)],
+                           check=True, timeout=60)
             compare(scalar)
 
     def test_region_and_list_type_checks(self):
