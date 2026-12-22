@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#04111d">
-  <title>FastHs · Strict Haskell with checked native stacks</title>
-  <meta name="description" content="Run FastHs examples, inspect a native stack bound and review a typed design in 3D. Explore the self-hosted Haskell dialect built on LLVM.">
-  <meta property="og:title" content="FastHs · Strict Haskell with checked native stacks">
-  <meta property="og:description" content="Try the playground and explore compiler-checked design graphs, parallel code and GPU computing.">
+  <title>FastHs · Strict Haskell with explicit effects and checked stacks</title>
+  <meta name="description" content="Run FastHs examples, explore effect rows, inspect a native stack bound and review a typed design in 3D. Built on LLVM.">
+  <meta property="og:title" content="FastHs · Strict Haskell with explicit effects and checked stacks">
+  <meta property="og:description" content="Try the effect system in the playground and explore compiler-checked design graphs, parallel code and GPU computing.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://fasths-lang.github.io/FastHs/assets/nightfall.webp">
   <link rel="canonical" href="https://fasths-lang.github.io/FastHs/">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="preload" href="assets/kaushan-script.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/nightfall.webp" as="image">
-  <link rel="stylesheet" href="home.css?v=3">
+  <link rel="stylesheet" href="home.css?v=4">
   <script src="site.js" defer></script>
   <script src="home.js?v=3" defer></script>
 </head>
@@ -34,6 +34,7 @@
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
   <symbol id="book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14q6-2 10 1 4-3 10-1V5q-6-1.5-10 1v14"/></symbol>
   <symbol id="lambda" viewBox="0 0 24 24"><path d="M4.5 3H7q2 0 3 2.5l6 13Q17 21 19 21h1M4 21l7.65-12"/></symbol>
+  <symbol id="row" viewBox="0 0 24 24"><path d="M7 4H4v16h3M17 4h3v16h-3M8 12l3 3 5-6"/></symbol>
   <symbol id="layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7Zm10 10-10 5-10-5m20 5-10 5-10-5"/></symbol>
   <symbol id="chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/></symbol>
   <symbol id="network" viewBox="0 0 24 24"><circle cx="12" cy="4" r="2.5"/><circle cx="12" cy="20" r="2.5"/><circle cx="4" cy="12" r="2.5"/><circle cx="20" cy="12" r="2.5"/><path d="m5.8 10.2 4.4-4.4m3.6 0 4.4 4.4m0 3.6-4.4 4.4m-3.6 0-4.4-4.4M12 7v10"/></symbol>
@@ -125,7 +126,7 @@
       <p class="release"><svg aria-hidden="true" viewBox="-20 -20 40 40"><use href="#spark"/></svg> Public preview <span></span> v0.5.0-rc.1</p>
       <h1 id="title"><span>FastHs</span><i aria-hidden="true">λ</i></h1>
       <p class="headline">Strict Haskell. <em>Checked stacks.</em></p>
-      <p class="lead">Compile to native code with LLVM. FastHs checks how much stack the linked program can use before you run it.</p>
+      <p class="lead">FastHs checks your effect signatures, compiles with LLVM and verifies stack bounds after linking.</p>
       <div class="actions">
         <a class="primary" href="playground.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M5 4a1.15 1.15 0 0 1 1.8-1L21 11a1.15 1.15 0 0 1 0 2L6.8 21A1.15 1.15 0 0 1 5 20Z"/></svg>Open playground</a>
         <a class="secondary" href="#start">Get started <svg aria-hidden="true"><use href="#arrow"/></svg></a>
@@ -133,10 +134,11 @@
     </div>
     <nav class="constellation frame" aria-label="Jump to a code example">
       <svg class="route" aria-hidden="true" viewBox="0 0 1200 100" preserveAspectRatio="none">
-        <path d="M-190 90Q-75 44 18 44C158 44 214 9 334 18S497 71 643 54S853 28 959 32Q1102 39 1370 0"/>
-        <g><circle cx="166" cy="31" r="2"/><circle cx="486" cy="45" r="2"/><circle cx="802" cy="37" r="2"/><circle cx="1095" cy="32" r="2"/></g>
+        <path d="M-190 90Q-75 44 18 44C141 44 157 18 258 18S421 40 498 44S632 68 756 52S879 24 996 28Q1150 39 1370 0"/>
+        <g><circle cx="135" cy="31" r="2"/><circle cx="388" cy="29" r="2"/><circle cx="640" cy="57" r="2"/><circle cx="879" cy="34" r="2"/><circle cx="1120" cy="32" r="2"/></g>
       </svg>
       <a href="#features" data-show="hello"><svg aria-hidden="true" viewBox="-20 -20 40 40"><use href="#spark"/></svg><span>Stack bounds <svg aria-hidden="true"><use href="#up-right"/></svg></span></a>
+      <a href="#features" data-show="effects"><svg aria-hidden="true" viewBox="-20 -20 40 40"><use href="#spark"/></svg><span>Effect system <svg aria-hidden="true"><use href="#up-right"/></svg></span></a>
       <a href="#features" data-show="design"><svg aria-hidden="true" viewBox="-20 -20 40 40"><use href="#spark"/></svg><span>Interface design <svg aria-hidden="true"><use href="#up-right"/></svg></span></a>
       <a href="#features" data-show="cpu"><svg aria-hidden="true" viewBox="-20 -20 40 40"><use href="#spark"/></svg><span>Parallel CPU <svg aria-hidden="true"><use href="#up-right"/></svg></span></a>
       <a href="#features" data-show="gpu"><svg aria-hidden="true" viewBox="-20 -20 40 40"><use href="#spark"/></svg><span>GPU compute <svg aria-hidden="true"><use href="#up-right"/></svg></span></a>
@@ -152,6 +154,7 @@
       <div class="chooser">
         <div class="examples" role="group" aria-label="Example">
           <button type="button" aria-controls="hello" aria-pressed="true"><svg aria-hidden="true"><use href="#lambda"/></svg> Stack bounds<svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <button type="button" aria-controls="effects" aria-pressed="false"><svg aria-hidden="true"><use href="#row"/></svg> Effect system<svg aria-hidden="true"><use href="#arrow"/></svg></button>
           <button type="button" aria-controls="design" aria-pressed="false"><svg aria-hidden="true"><use href="#network"/></svg> Interface design<svg aria-hidden="true"><use href="#arrow"/></svg></button>
           <button type="button" aria-controls="cpu" aria-pressed="false"><svg aria-hidden="true"><use href="#chip"/></svg> Parallel CPU<svg aria-hidden="true"><use href="#arrow"/></svg></button>
           <button type="button" aria-controls="gpu" aria-pressed="false"><svg aria-hidden="true"><use href="#layers"/></svg> GPU compute<svg aria-hidden="true"><use href="#arrow"/></svg></button>
@@ -161,6 +164,11 @@
             <p>FastHs turns this recurrence into a loop at <code>-O2</code>. Switch to <code>-O0</code> in the playground to see why the native stack check refuses the recursive build.</p>
             <a href="playground.html">Run in playground <svg aria-hidden="true"><use href="#arrow"/></svg></a>
             <a href="https://github.com/fasths-lang/FastHs/blob/main/bench/fasths/fib.hs">View source <svg aria-hidden="true"><use href="#up-right"/></svg></a>
+          </div>
+          <div data-about="effects" hidden>
+            <p><code>square</code> needs no effects. <code>report</code> keeps its input’s effects and adds <code>Console</code> to print the result. Open the playground to see why the compiler rejects an empty row on <code>main</code>.</p>
+            <a href="playground.html#example=effects">Run in playground <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+            <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/EFFECTS.md">Effect guide <svg aria-hidden="true"><use href="#up-right"/></svg></a>
           </div>
           <div data-about="design" hidden>
             <p>Declare types and signatures first. Then compare two checked designs in 3D. Follow the input to <code>toneMap</code> to see which version skips denoising.</p>
@@ -189,10 +197,25 @@
 <span class="fn">fib</span> <span class="num">1</span> <span class="op">=</span> <span class="num">1</span>
 <span class="fn">fib</span> n <span class="op">=</span> fib (n - <span class="num">1</span>) <span class="op">+</span> fib (n - <span class="num">2</span>)
 
-<span class="fn">main</span> <span class="op">::</span> <span class="type">IO</span> ()
+<span class="fn">main</span> <span class="op">::</span> <span class="type">Effect</span> [<span class="type">Console</span>] ()
 <span class="fn">main</span> <span class="op">=</span> <span class="kw">do</span>
   n <span class="op">&lt;-</span> <span class="fn">readInt</span>
   <span class="fn">printInt</span> (fib n)</code></pre>
+          <pre id="effects" data-file="Rows.hs" data-result="144" data-label="Input 12" tabindex="0" hidden><code><span class="kw">module</span> <span class="type">Rows</span> <span class="kw">where</span>
+
+<span class="fn">square</span> <span class="op">::</span> <span class="type">Int</span> <span class="op">-&gt;</span> <span class="type">Effect</span> [] <span class="type">Int</span>
+<span class="fn">square</span> n <span class="op">=</span> pure (n <span class="op">*</span> n)
+
+<span class="fn">report</span> <span class="op">::</span> <span class="type">Effect</span> e <span class="type">Int</span>
+  <span class="op">-&gt;</span> <span class="type">Effect</span> [<span class="type">Console</span>, e] ()
+<span class="fn">report</span> task <span class="op">=</span> <span class="kw">do</span>
+  result <span class="op">&lt;-</span> task
+  <span class="fn">printInt</span> result
+
+<span class="fn">main</span> <span class="op">::</span> <span class="type">Effect</span> [<span class="type">Console</span>] ()
+<span class="fn">main</span> <span class="op">=</span> <span class="kw">do</span>
+  n <span class="op">&lt;-</span> <span class="fn">readInt</span>
+  report (square n)</code></pre>
           <pre id="design" data-file="Render.fhi" data-result="clean → raw" data-label="One changed input" tabindex="0" hidden><code><span class="kw">module</span> <span class="type">Render</span> <span class="kw">where</span>
 
 <span class="kw">data</span> <span class="type">Scene</span>
@@ -212,7 +235,7 @@
 
 <span class="kw">import</span> <span class="type">Control</span>.<span class="type">Concurrent</span>
 
-<span class="fn">main</span> <span class="op">::</span> <span class="type">IO</span> ()
+<span class="fn">main</span> <span class="op">::</span> <span class="type">Effect</span> [<span class="type">Console</span>] ()
 <span class="fn">main</span> <span class="op">=</span> <span class="fn">withRegion</span> (<span class="num">1024</span> <span class="op">*</span> <span class="num">1024</span>) <span class="op">$</span> <span class="kw">do</span>
   <span class="kw">let</span> squares <span class="op">=</span> <span class="fn">parMap</span> <span class="num">4</span> (<span class="op">\</span>x <span class="op">-&gt;</span> x <span class="op">*</span> x) [<span class="num">1</span>..<span class="num">1000</span>]
   <span class="fn">printInt</span> (sum squares)</code></pre>
@@ -235,6 +258,8 @@
             <div class="code-header"><span>Shell</span><button type="button" data-copy class="copy-btn">Copy</button></div>
             <pre data-shell="hello" tabindex="0"><code>bin/fhs -O2 fib.hs -o build/fib
 echo 20 | build/fib</code></pre>
+            <pre data-shell="effects" tabindex="0" hidden><code>bin/fhs -O2 Rows.hs -o build/rows
+echo 12 | build/rows</code></pre>
             <pre data-shell="design" tabindex="0" hidden><code>bin/fhs design check Render.fhi
 make design-demo</code></pre>
             <pre data-shell="cpu" tabindex="0" hidden><code>bin/fhs -O2 squares.hs -o build/squares

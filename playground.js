@@ -31,6 +31,8 @@
         'The stack check passed. With a limit of four calls, input 4 completes and input 5 trips the guard. The program stops before making the next call.',
         'optimized', 'Return to the optimized build']
     },
+    effects: ['How does a function add an effect?',
+      'square has an empty effect row. report accepts any row e and adds Console to print the result. The compiler checks the combined row before it generates code.'],
     loop: ['Tail calls and arithmetic',
       'Each step adds i × (i rem 7) to the accumulator. Compare the two builds to see how FastHs treats a loop whose weights repeat every seven steps.'],
     adt: ['A state machine with two fields',
@@ -198,6 +200,7 @@
       const value = runModule(build.wasm, n);
       const descriptions = {
         fib: 'Fibonacci number at index ' + n,
+        effects: fmt(n) + ' × ' + fmt(n) + ' printed by report',
         loop: 'Weighted sum from 1 to ' + fmt(n),
         adt: 'Most Collatz steps for any starting value up to ' + fmt(n)
       };
@@ -320,6 +323,10 @@
     example.value = key;
     byId('share').disabled = local();
     const item = current();
+    // A recorded diagnostic only applies to its bundled source, never to a local edit.
+    byId('effect-check').hidden = !item.missingConsole;
+    byId('effect-check').querySelector('details').open = false;
+    byId('diagnostic').textContent = item.missingConsole || '';
     profile.replaceChildren();
     for (const name of Object.keys(item.builds)) profile.add(new Option(names[name][1], name));
     input.max = item.maximum;

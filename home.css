@@ -158,12 +158,13 @@ h1 i {
 .route g { fill: var(--gold); filter: drop-shadow(0 0 6px #ffbb67) }
 .constellation a { position: absolute; display: flex; align-items: center; gap: 7px; color: var(--gold); min-height: 46px }
 .constellation a:nth-of-type(1) { top: 21px; left: 0 }
-.constellation a:nth-of-type(2) { top: -5px; left: 26.33% }
-.constellation a:nth-of-type(3) { top: 31px; left: 52.08% }
-.constellation a:nth-of-type(4) { top: 9px; left: 78.4% }
+.constellation a:nth-of-type(2) { top: -5px; left: 20% }
+.constellation a:nth-of-type(3) { top: 21px; left: 40% }
+.constellation a:nth-of-type(4) { top: 29px; left: 61.5% }
+.constellation a:nth-of-type(5) { top: 5px; left: 81.5% }
 .constellation a > svg { height: 38px; width: 38px; transform: rotate(16deg); transition: transform .35s }
 .constellation a::before { position: absolute; left: 5px; content: ""; height: 27px; width: 27px; border-radius: 50%; border: 1px solid #ffcc914f; background: radial-gradient(#ff983b57,transparent 65%) }
-.constellation span { color: #fff2dc; font: 500 clamp(17px,1.47vw,24px)/1.1 var(--serif); display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 4px; background: radial-gradient(ellipse at center,#041727f2 32%,#04172766 64%, transparent 85%); text-shadow: 0 1px 7px #010911 }
+.constellation span { color: #fff2dc; font: 500 clamp(17px,1.42vw,22px)/1.1 var(--serif); display: inline-flex; align-items: center; gap: 6px; padding: 6px 4px; background: radial-gradient(ellipse at center,#041727f2 32%,#04172766 64%, transparent 85%); text-shadow: 0 1px 7px #010911 }
 .constellation span svg { width: 14px; height: 14px; color: var(--gold) }
 .constellation a:hover > svg { transform: scale(1.24) rotate(110deg) }
 .constellation a:hover span { color: var(--gold) }
@@ -257,6 +258,12 @@ footer .brand img { width: 29px }
 .theme { gap: 7px }
 .theme svg { width: 17px }
 
+@media(min-width:721px) {
+  .constellation a { white-space: nowrap }
+}
+@media(min-width:721px) and (max-width:1300px) {
+  .constellation.frame { width: 92% }
+}
 @media(max-width:1100px) {
   .frame { width: 89% }
   .orbit { mask-image: linear-gradient(90deg, transparent 51%,black 60%) }
@@ -266,11 +273,12 @@ footer .brand img { width: 29px }
   .install pre { font-size: 13px }
   .choose { align-items: start; flex-direction: column; gap: 7px }
 }
-@media(min-width:721px) and (max-width:980px) {
+@media(min-width:721px) and (max-width:1100px) {
   .constellation span svg { display: none }
   .constellation a { gap: 1px }
-  .constellation span { font-size: clamp(15px,2.04vw,17px); padding-left: 0 }
-  .constellation a:last-child { left: 77.5% }
+  .constellation span { font-size: clamp(14px,1.8vw,17px); padding-left: 0 }
+  .constellation a > svg { width: 31px }
+  .constellation a::before { left: 1px }
 }
 @media(max-width:860px) {
   .top nav { height: 74px }
@@ -286,6 +294,7 @@ footer .brand img { width: 29px }
   .actions a { padding-inline: 16px; height: 48px; font-size: 14px }
   .showcase,.installation,.measurements { grid-template-columns: minmax(0,1fr); gap: 30px }
   .examples { display: grid; grid-template-columns: repeat(2,1fr); column-gap: 18px }
+  .examples button:last-child { grid-column: 1 / -1 }
   .details { margin-top: 20px }
   .details p,article > p:first-of-type { min-height: auto }
   .choose { flex-direction: row; align-items: center; gap: 12px }
@@ -320,6 +329,7 @@ footer .brand img { width: 29px }
   .actions a { padding-inline: 16px; font-size: 14px; gap: 8px }
   .constellation { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; position: relative; height: auto; bottom: auto; margin: 38px auto 0; width: min(94%,410px) }
   .constellation a:nth-of-type(n) { position: relative; top: auto; left: auto; gap: 4px }
+  .constellation a:last-child { grid-column: 1 / -1; justify-self: center }
   .constellation .route { display: none }
   .constellation span { font-size: clamp(14px,4.18vw,17px); padding: 0; background: none }
   .constellation span svg { display: none }
