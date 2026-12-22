@@ -48,9 +48,12 @@ class Pages(unittest.TestCase):
             body = re.search(fr'<pre {tag}[^>]*><code>(.*?)</code>', home, re.S)[1]
             return unescape(re.sub(r"<[^>]+>", "", body))
 
-        for key, path in [("hello", "bench/fasths/fib.hs"), ("design", "examples/design/Render.fhi")]:
+        for key, path in [("hello", "bench/fasths/fib.hs"), ("effects", "examples/effects/Rows.hs"),
+                          ("design", "examples/design/Render.fhi")]:
             self.assertEqual(code(f'id="{key}"'), (ROOT / path).read_text(encoding="utf-8").strip())
-        for key in ("hello", "design", "cpu", "gpu"):
+        for key in ("hello", "effects", "cpu"):
+            self.assertIn("main :: Effect [Console] ()", code(f'id="{key}"'))
+        for key in ("hello", "effects", "design", "cpu", "gpu"):
             name = re.search(fr'<pre id="{key}" data-file="([^"]+)"', home)[1]
             self.assertIn(name, code(f'data-shell="{key}"'))
             self.assertIn(f'data-show="{key}"', home)

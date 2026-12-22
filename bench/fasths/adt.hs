@@ -27,7 +27,7 @@ maxCollatz n best =
       best' = if c > best then c else best
   in maxCollatz (n - 1) best'
 
-main :: IO ()
+main :: Effect [Console] ()
 main = do
   m <- readInt
   printInt (maxCollatz m 0)

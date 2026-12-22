@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FastHs Playground</title>
-  <meta name="description" content="Run FastHs examples in WebAssembly and inspect the LLVM IR, Linux assembly and native stack checks side by side.">
+  <meta name="description" content="Run FastHs examples in WebAssembly. Explore effect rows, compiler diagnostics, LLVM IR, Linux assembly and native stack bounds.">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="playground.css">
+  <link rel="stylesheet" href="playground.css?v=2">
 </head>
 <body>
 <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -15,6 +15,7 @@
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
   <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m8 0h8"/></symbol>
   <symbol id="stack" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+  <symbol id="row" viewBox="0 0 24 24"><path d="M7 4H4v16h3M17 4h3v16h-3M8 12l3 3 5-6"/></symbol>
   <symbol id="reset" viewBox="0 0 24 24"><path d="M4 3v6h6M4 9a8.5 8.5 0 1 1 0 7"/></symbol>
   <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
 </svg>
@@ -75,6 +76,21 @@
           <p id="meaning"></p>
         </div>
       </section>
+      <section class="panel" id="effect-check" aria-label="Compile-time effects">
+        <div class="row head">
+          <h2><svg><use href="#row"/></svg>Effects</h2>
+          <code>Effect [Console] ()</code>
+        </div>
+        <div class="effect-body">
+          <p><code>Console</code> lets <code>main</code> use <code>readInt</code> and <code>printInt</code>. A file read would also require <code>FileSystem</code>.</p>
+          <details>
+            <summary>What if we remove Console?</summary>
+            <p>We compiled the same source with <code>main :: Effect [] ()</code>. The empty row rules out both console operations.</p>
+            <samp id="diagnostic"></samp>
+            <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/EFFECTS.md">Read the effect guide ↗</a>
+          </details>
+        </div>
+      </section>
       <section class="panel verification" aria-label="Recorded native stack verification">
         <div class="row head">
           <h2><svg><use href="#stack"/></svg>Native stack</h2>
@@ -123,7 +139,7 @@
   </form>
 </dialog>
 <div id="notice" role="status"></div>
-<script src="playground-data.js"></script>
-<script src="playground.js"></script>
+<script src="playground-data.js?v=2"></script>
+<script src="playground.js?v=2"></script>
 </body>
 </html>

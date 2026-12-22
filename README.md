@@ -1,6 +1,6 @@
 # FastHs
 
-**A strict Haskell dialect that checks the stack usage of linked native programs.**
+**A strict Haskell dialect with explicit effects and checked native stack bounds.**
 
 [Website](https://fasths-lang.github.io/FastHs/) · [Playground](https://fasths-lang.github.io/FastHs/playground.html) · [3D design review](https://fasths-lang.github.io/FastHs/design.html) · [Quick start](#quick-start) · [Language](docs/LANGUAGE.md) · [Benchmarks](#performance) · [Documentation](docs/README.md)
 
@@ -22,11 +22,15 @@ fib 0 = 0
 fib 1 = 1
 fib n = fib (n - 1) + fib (n - 2)
 
-main :: IO ()
+main :: Effect [Console] ()
 main = do
   n <- readInt
   printInt (fib n)
 ~~~
+
+The signature limits `main` to console operations. The compiler checks both
+`readInt` and `printInt` against that declaration. [Try effect rows in the playground](https://fasths-lang.github.io/FastHs/playground.html#example=effects)
+to see how one function can add console access to another action.
 
 | Compiler flags | What happens with input 20 |
 |---|---|

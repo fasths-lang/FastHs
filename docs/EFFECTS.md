@@ -1,5 +1,10 @@
 # Explicit effects
 
+Try [Effect rows in the playground](https://fasths-lang.github.io/FastHs/playground.html#example=effects).
+In [Rows.hs](../examples/effects/Rows.hs), `square` returns an action with an empty row.
+The `report` function adds `Console` so it can print the result. Expand **What if we
+remove Console?** to see the compiler reject the same program with an empty row on `main`.
+
 An effect signature records which operations an action may use. In [PrintFile](../examples/effects/PrintFile.hs), reading the file and writing to the console require distinct capabilities. Try removing the file permission while keeping the read. Check the compiler's diagnostic before running a modified program.
 
 ~~~sh

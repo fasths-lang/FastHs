@@ -117,6 +117,15 @@ textarea { padding: 14px; color: var(--fg); background: var(--code); width: 100%
 #answer { display: block; font: 540 38px/1.35 var(--mono); color: var(--mint); letter-spacing: -.03em; overflow-wrap: anywhere }
 #answer.warn { color: var(--amber); font-size: 19px; letter-spacing: 0; margin: 8px 0 }
 .result p { margin-top: 3px }
+#effect-check code { font: 13px var(--mono); color: var(--blue) }
+.effect-body { padding: 12px 20px 15px; color: var(--muted); font-size: 13px }
+.effect-body summary, .effect-body a { cursor: pointer; color: var(--blue); font-weight: 560 }
+.effect-body summary { margin-top: 8px }
+.effect-body summary:hover, .effect-body a:hover { text-decoration: underline }
+.effect-body details p { margin-top: 10px }
+#diagnostic { display: block; margin: 10px 0; padding: 10px 12px; color: var(--amber);
+              background: var(--code); border-left: 2px solid; font: 12px/1.6 var(--mono);
+              white-space: pre-wrap; overflow-wrap: anywhere }
 .verification { flex: 1 }
 .proof { padding: 15px 20px 18px }
 .scope { font: 12px/1.6 var(--mono) }
@@ -165,7 +174,7 @@ footer { display: flex; align-items: baseline; gap: 24px; padding: 19px 2px 30px
   .result { padding: 10px 14px 13px }
   #answer { font-size: 30px }
   footer { flex-direction: column-reverse; gap: 12px }
-  .explainer, .reproduce { padding: 13px }
+  .explainer, .reproduce, .effect-body { padding: 13px }
   .reproduce { margin-top: 12px }
   #share, select, input { padding-left: 8px }
   select { font-size: 13px; background-position: right 7px center; padding-right: 23px }

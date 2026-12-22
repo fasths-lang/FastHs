@@ -13,6 +13,8 @@ import playground as pg
 
 
 def expected(name, n, profile):
+    if name == "effects":
+        return str(n * n)
     if name == "fib":
         if profile == "guard" and n > 4:
             return "recursion limit exceeded"
@@ -39,10 +41,24 @@ def snapshot():
 
 
 class Snapshot(unittest.TestCase):
+    def test_console_contracts_and_rejections(self):
+        cases = snapshot()["cases"]
+        self.assertIn("effects", list(cases))
+        for name, case in cases.items():
+            with self.subTest(case=name):
+                self.assertNotRegex(case["source"], r"\bIO\b")
+                self.assertEqual(case["source"].count("main :: Effect [Console] ()"), 1)
+                self.assertTrue(case["missingConsole"].startswith(Path(case["path"]).name + ":"))
+                self.assertIn("effect mismatch: Effect [Console] is not a subset of Effect []",
+                              case["missingConsole"])
+        self.assertIn("Effect [] Int", cases["effects"]["source"])
+        self.assertIn("Effect e Int -> Effect [Console, e] ()", " ".join(cases["effects"]["source"].split()))
+
     def test_sources_ir_and_decisions(self):
         data = snapshot()
         self.assertEqual(set(data["cases"]), set(pg.EXAMPLES))
         for name, case in data["cases"].items():
+            self.assertEqual(case["path"], pg.EXAMPLES[name][4])
             source = (ROOT / case["path"]).read_bytes()
             self.assertEqual(case["source"].encode(), source)
             self.assertEqual(list(case["builds"]), pg.EXAMPLES[name][3])
@@ -116,6 +132,36 @@ class Browser(unittest.TestCase):
         self.assertFalse(page.locator("#nav").is_visible())
         page.locator(".actions .primary").click()
         self.assertTrue(page.url.endswith("/playground.html"))
+
+    def test_effects_from_home_to_playground(self):
+        page = self.page
+        page.goto((pg.SITE / "index.html").as_uri())
+        page.click('[data-show="effects"]')
+        self.assertTrue(page.is_visible("#effects"))
+        self.assertTrue(page.is_visible('[data-about="effects"]'))
+        self.assertEqual(page.inner_text("#result"), "144")
+        page.click('[data-about="effects"] a[href^="playground.html"]')
+        page.wait_for_selector('#example option[value="effects"]', state="attached")
+        self.assertEqual(page.input_value("#example"), "effects")
+        self.assertEqual(page.inner_text("#answer"), "144")
+        for width in (320, 375, 768, 1280):
+            page.set_viewport_size({"width": width, "height": 820})
+            self.assertTrue(page.locator("#listing").evaluate("el => el.scrollWidth <= el.clientWidth"), width)
+        page.fill("#input", "0")
+        page.click("#run")
+        self.assertEqual(page.inner_text("#answer"), "0")
+        for key, case in snapshot()["cases"].items():
+            page.select_option("#example", key)
+            self.assertIn("main :: Effect [Console] ()", page.inner_text("#code"))
+            self.assertTrue(page.is_visible("#effect-check"))
+            self.assertFalse(page.is_visible("#diagnostic"))
+            page.click("#effect-check summary")
+            self.assertEqual(page.inner_text("#diagnostic"), case["missingConsole"])
+            self.assertIn("main :: Effect [] ()", page.inner_text("#effect-check"))
+            with page.expect_download() as download:
+                page.click("#download-code")
+            self.assertEqual(download.value.path().read_bytes().decode(), case["source"])
+            self.assertEqual(page.inner_text("#answer"), expected(key, case["initial"], "optimized"))
 
     def test_logo_moves_throughout_the_cycle_without_hover(self):
         page = self.page
@@ -202,12 +248,18 @@ class Browser(unittest.TestCase):
         self.assertEqual(page.locator(".emblem svg").evaluate(
             "el => getComputedStyle(el).animationName"), "none")
         page.evaluate("document.fonts.ready")
-        for width in (320, 375, 393, 721, 880, 920, 1280):
+        for width in (320, 375, 393, 721, 880, 920, 1101, 1280, 1301, 1440):
             page.set_viewport_size({"width": width, "height": 840})
             self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
             for label in page.locator(".constellation span").all():
                 self.assertTrue(label.evaluate(
                     "el => el.clientHeight < 2 * parseFloat(getComputedStyle(el).lineHeight)"), width)
+            if width > 720:
+                self.assertTrue(page.locator(".constellation a").evaluate_all("""links => {
+                    const boxes = links.map(link => link.getBoundingClientRect());
+                    return boxes.every((box, i) => box.right <= innerWidth &&
+                        (!i || boxes[i-1].right <= box.left));
+                }"""), width)
         for key in ("cpu", "hello", "gpu", "design"):
             page.click(f'[data-show="{key}"]')
             self.assertTrue(page.is_visible("#" + key))
@@ -303,7 +355,9 @@ class Browser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             html = Path(tmp) / "FastHs.html"
             pg.standalone(html)
-            self.assertNotIn('href="index.html"', html.read_text(encoding="utf-8"))
+            offline = html.read_text(encoding="utf-8")
+            self.assertNotIn('href="index.html"', offline)
+            self.assertNotRegex(offline, r'(?:src|href)="playground(?:-data)?\.(?:js|css)')
             page = self.page
             url = html.as_uri()
             page.goto(url + "#example=loop&build=plain&n=8")
@@ -328,11 +382,16 @@ class Browser(unittest.TestCase):
         page.fill("#draft", "module Main where\nimport Test\n")
         page.click("#build")
         page.wait_for_function("document.getElementById('problem').textContent.includes('imports')")
-        program = "module Main where\nmain :: IO ()\nmain = do\n  x <- readInt\n  printInt (x * 2 + 1)\n"
+        program = "module Main where\nmain :: Effect [Console] ()\nmain = do\n  x <- readInt\n  printInt (x * 2 + 1)\n"
+        page.fill("#draft", program.replace("[Console]", "[]"))
+        page.click("#build")
+        page.wait_for_function("document.getElementById('problem').textContent.includes('effect mismatch')")
+        self.assertTrue(page.is_visible("#studio"))
         page.fill("#draft", program)
         page.click("#build")
         page.wait_for_function("document.getElementById('answer').value === '41'")
         self.assertEqual(page.input_value("#example"), "local")
+        self.assertTrue(page.is_hidden("#effect-check"))
         self.assertTrue(page.is_disabled("#share"))
         self.assertIn("Example.hs", page.inner_text("#command"))
         page.fill("#input", "7")
@@ -342,6 +401,7 @@ class Browser(unittest.TestCase):
         self.assertEqual(page.input_value("#draft"), program)
         page.click("#discard")
         page.select_option("#example", "fib")
+        self.assertTrue(page.is_visible("#effect-check"))
         self.assertEqual(page.inner_text("#answer"), "6765")
         self.assertFalse(page.is_disabled("#share"))
 
@@ -352,7 +412,7 @@ class Browser(unittest.TestCase):
         page.fill("#draft", """module Main where
 spin :: Int -> Int -> Int
 spin n x = if n == 0 then x else spin (n-1) (x + x `rem` 7)
-main :: IO ()
+main :: Effect [Console] ()
 main = do
   x <- readInt
   printInt (spin 100000000000 x)

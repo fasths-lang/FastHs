@@ -25,9 +25,10 @@ PROFILES = {
 # Only these scalar examples use the tiny browser ABI. Bound even the
 # exponential case so no slider position needs an unbounded computation.
 EXAMPLES = {
-    "fib": ("Fibonacci", 20, 30, ["optimized", "plain", "bounded", "guard"]),
-    "loop": ("Weighted sum", 100, 100000, ["optimized", "plain"]),
-    "adt": ("Collatz maximum", 1000, 10000, ["optimized", "plain"]),
+    "fib": ("Fibonacci", 20, 30, ["optimized", "plain", "bounded", "guard"], "bench/fasths/fib.hs"),
+    "effects": ("Effect rows", 12, 100000, ["optimized", "plain"], "examples/effects/Rows.hs"),
+    "loop": ("Weighted sum", 100, 100000, ["optimized", "plain"], "bench/fasths/loop.hs"),
+    "adt": ("Collatz maximum", 1000, 10000, ["optimized", "plain"], "bench/fasths/adt.hs"),
 }
 IMPORTS = ("fast_rt_init", "fast_rt_read_int", "fast_rt_print_int",
            "fast_rt_flush", "fast_rt_panic")
@@ -108,10 +109,28 @@ def checked_build(source, profile, directory):
     return record
 
 
+def missing_console(source):
+    """Record a type error for the same program with an empty effect row."""
+    text = source.read_text(encoding="utf-8")
+    signature = "main :: Effect [Console] ()"
+    if text.count(signature) != 1:
+        raise ValueError(f"expected one console entry point in {source.name}")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / source.name
+        path.write_text(text.replace(signature, "main :: Effect [] ()"), encoding="utf-8")
+        result = command([FHS, "-O2", "-S", path.name, "-o", "rejected.ll"], path.parent)
+        error = result.stderr.strip()
+        if (result.returncode != 1 or (path.parent / "rejected.ll").exists()
+                or not error.startswith(path.name + ":")
+                or "effect mismatch: Effect [Console] is not a subset of Effect []" not in error):
+            raise ValueError(f"expected a missing Console diagnostic for {source.name}: {error}")
+        return error
+
+
 def build():
     cases = {}
-    for name, (title, initial, maximum, profiles) in EXAMPLES.items():
-        source = ROOT / "bench" / "fasths" / (name + ".hs")
+    for name, (title, initial, maximum, profiles, path) in EXAMPLES.items():
+        source = ROOT / path
         builds = {}
         for profile in profiles:
             with tempfile.TemporaryDirectory() as tmp:
@@ -120,7 +139,8 @@ def build():
                 if ("wasm" not in builds[profile]) != expected_refusal:
                     raise ValueError(f"unexpected verifier decision for {name} {profile}")
         cases[name] = dict(title=title, initial=initial, maximum=maximum, builds=builds,
-                           path=source.relative_to(ROOT).as_posix(), source=source.read_text())
+                           path=path, source=source.read_text(encoding="utf-8"),
+                           missingConsole=missing_console(source))
     return dict(compiler=output([FHS, "--version"], ROOT),
                 linker=output([WASM_LD, "--version"], ROOT).splitlines()[0], cases=cases)
 
@@ -133,6 +153,7 @@ def javascript(bundle):
 
 def standalone(destination):
     page = (SITE / "playground.html").read_text(encoding="utf-8")
+    page = re.sub(r'((?:href|src)="playground(?:-data)?\.(?:css|js))\?v=\d+"', r'\1"', page)
     # A single-file export has no adjacent homepage.
     page = page.replace('href="index.html"', 'href="https://fasths-lang.github.io/FastHs/"')
     css = (SITE / "playground.css").read_text(encoding="utf-8")

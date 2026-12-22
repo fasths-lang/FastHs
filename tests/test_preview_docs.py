@@ -4,7 +4,7 @@ from collections import Counter
 from pathlib import Path
 import json
 import re
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,7 +76,11 @@ class PreviewDocs(unittest.TestCase):
                 elif not path.scheme and not path.netloc:
                     target = page.parent / unquote(path.path) if path.path else page
                     self.assertTrue(target.is_file(), (page.name, link))
-                    if path.fragment and target.suffix in (".html", ".svg"):
+                    if target.name == "playground.html" and path.fragment.startswith("example="):
+                        data = (target.parent / "playground-data.js").read_text(encoding="utf-8")
+                        cases = json.loads(data.split("const PLAYGROUND = ", 1)[1].strip().removesuffix(";"))["cases"]
+                        self.assertIn(parse_qs(path.fragment)["example"][0], list(cases))
+                    elif path.fragment and target.suffix in (".html", ".svg"):
                         self.assertIn(f'id="{path.fragment}"', target.read_text(encoding="utf-8"), link)
 
     def test_english_tutorial_data(self):

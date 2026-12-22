@@ -16,6 +16,22 @@ connection is needed for the examples.
 4. Compare the two builds of **Weighted sum** or **Collatz maximum**.
    Click a stack bar to switch builds. Use Ctrl+Enter or Cmd+Enter to run.
 
+## Explore the effect system
+
+Open [Effect rows](https://fasths-lang.github.io/FastHs/playground.html#example=effects).
+Input 12 prints 144. Follow the three signatures in [Rows.hs](../examples/effects/Rows.hs).
+
+- `square` has an empty effect row. Its action needs no console access.
+- `report` accepts a task with any row `e`. It keeps that row and adds
+  `Console` for `printInt`.
+- `main :: Effect [Console] ()` covers both `readInt` and the call to `report`.
+
+All four examples declare the same row on `main`. Expand **What if we remove
+Console?** to see the compiler diagnostic recorded for that example with
+`main :: Effect [] ()`. The source, executable and stack report still refer
+to the accepted signature. The [effect guide](EFFECTS.md) explains how rows
+compose and where the checks apply.
+
 ## What runs where
 
 The static page runs a prebuilt WebAssembly module with a new instance on
@@ -34,7 +50,7 @@ The native certificate does **not** cover the browser module, the compiler
 itself, the browser stack, termination or arbitrary runtime behavior.
 
 The builder checks the native publication decision and hashes before
-retargeting that same IR with Clang and wasm-ld. The three included
+retargeting that same IR with Clang and wasm-ld. The four included
 integer programs use a minimal set of imports for startup,
 integer I/O, flush and panic. This small adapter does not port the 64-bit
 FastHs runtime to wasm32. The example sources and the LLVM IR are shared
@@ -71,6 +87,8 @@ build/playground-env/bin/python tools/playground.py --edit
 
 Select **Edit source**. In Fibonacci, replace `printInt (fib n)` with
 `printInt (2 * n + 1)`, then **Compile and run**. Input 20 gives 41.
+Change `[Console]` to `[]` and compile again to reproduce the type error.
+Restore `[Console]` to run your program again.
 Inspect the new IR, assembly and report. Reuse the module with different
 inputs, or choose **Save file** in the source view to keep the edit.
 The local draft is held in memory. Closing or reloading the page discards it.
