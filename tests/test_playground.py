@@ -130,6 +130,13 @@ class Browser(unittest.TestCase):
         page.wait_for_selector(".motion:disabled")
         self.assertEqual(page.locator(".emblem svg").evaluate(
             "el => getComputedStyle(el).animationName"), "none")
+        page.evaluate("document.fonts.ready")
+        for width in (320, 375, 393, 721, 880, 920, 1280):
+            page.set_viewport_size({"width": width, "height": 840})
+            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+            for label in page.locator(".constellation span").all():
+                self.assertTrue(label.evaluate(
+                    "el => el.clientHeight < 2 * parseFloat(getComputedStyle(el).lineHeight)"), width)
         for key in ("cpu", "hello", "gpu", "design"):
             page.click(f'[data-show="{key}"]')
             self.assertTrue(page.is_visible("#" + key))
