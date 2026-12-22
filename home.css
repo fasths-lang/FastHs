@@ -250,11 +250,18 @@ footer .brand img { width: 29px }
 
 @media(max-width:1100px) {
   .frame { width: 89% }
+  .orbit { mask-image: linear-gradient(90deg, transparent 51%,black 60%) }
   .links { margin: 0 }
   .constellation span { font-size: 17px; gap: 3px; padding-right: 0 }
   .showcase,.installation { gap: 4% }
   .install pre { font-size: 13px }
   .choose { align-items: start; flex-direction: column; gap: 7px }
+}
+@media(min-width:721px) and (max-width:980px) {
+  .constellation span svg { display: none }
+  .constellation a { gap: 1px }
+  .constellation span { font-size: clamp(15px,2.04vw,17px); padding-left: 0 }
+  .constellation a:last-child { left: 77.5% }
 }
 @media(max-width:860px) {
   .top nav { height: 74px }
@@ -265,13 +272,9 @@ footer .brand img { width: 29px }
   }
   .links.open { display: block }
   .intro { padding-left: 0 }
-  .orbit { mask-image: linear-gradient(90deg, transparent 50%,black 60%) }
   .lead { max-width: 47vw }
   .actions { gap: 11px }
   .actions a { padding-inline: 16px; height: 48px; font-size: 14px }
-  .constellation span svg { display: none }
-  .constellation a { gap: 1px }
-  .constellation span { font-size: 16px; padding-left: 0 }
   .showcase,.installation,.measurements { grid-template-columns: minmax(0,1fr); gap: 30px }
   .examples { display: grid; grid-template-columns: repeat(2,1fr); column-gap: 18px }
   .details { margin-top: 20px }
@@ -292,7 +295,7 @@ footer .brand img { width: 29px }
   .utilities { gap: 9px }
   .github { font-size: 13px; padding-left: 13px; gap: 7px }
   .github svg:last-child { display: none }
-  .hero { height: auto; min-height: auto; container-type: normal; padding-top: clamp(300px,82vw,410px); padding-bottom: 49px }
+  .hero { height: auto; min-height: auto; container-type: normal; padding-top: clamp(306px,84vw,436px); padding-bottom: 49px }
   .landscape { width: clamp(750px,210vw,1170px); left: 50%; top: clamp(185px,51vw,248px) }
   .orbit { mask-image: none }
   .hero::after { background: linear-gradient(transparent 24%,#03111e4d 37%, #03111e 64%, var(--bg)) }
@@ -307,9 +310,10 @@ footer .brand img { width: 29px }
   .actions { margin-top: 24px }
   .actions a { padding-inline: 16px; font-size: 14px; gap: 8px }
   .constellation { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; position: relative; height: auto; bottom: auto; margin: 38px auto 0; width: min(94%,410px) }
-  .constellation a:nth-of-type(n) { position: relative; top: auto; left: auto; padding-left: 4%; gap: 5px }
+  .constellation a:nth-of-type(n) { position: relative; top: auto; left: auto; gap: 4px }
   .constellation .route { display: none }
-  .constellation span { font-size: 17px; background: none }
+  .constellation span { font-size: clamp(14px,4.18vw,17px); padding: 0; background: none }
+  .constellation span svg { display: none }
   .examples button { font-size: 17px; padding-block: 14px; gap: 8px }
   .examples button svg:last-child { display: none }
   .examples button svg:first-child { width: 17px }
@@ -331,8 +335,6 @@ footer .brand img { width: 29px }
   .actions { gap: 8px }
   .actions a { padding-inline: 11px; font-size: 13px; gap: 6px }
   .actions svg { width: 15px }
-  .constellation span { font-size: 15px }
-  .constellation a:nth-of-type(n) { padding-left: 0 }
   .examples { column-gap: 9px }
   .examples button { font-size: 16px; padding-inline: 0 }
   .copy-btn svg,.theme span { display: none }
