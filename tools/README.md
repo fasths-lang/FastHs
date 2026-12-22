@@ -16,4 +16,6 @@ python3 tests/test_preview_docs.py
 python3 -m http.server 8713 --bind 127.0.0.1 --directory site
 ~~~
 
+Run `make design-demo` followed by `python3 -B tools/site_design.py` to refresh the [interactive review](../site/design.html). Check the one changed input in 3D Layers before publishing.
+
 For the separate WebAssembly artifact follow [Rebuild and test](../docs/PLAYGROUND.md#rebuild-and-test). Serve only the files in `site/`.

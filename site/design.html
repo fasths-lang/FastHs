@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Review a changed input · FastHs</title>
+<style>
+*{box-sizing:border-box}
+:root{--fg:#172c39;--muted:#566c79;--dim:#8296a3;--line:#dbe3e8;--wash:#f4f7f9;--blue:#255cca;--tint:#edf3ff;--mint:#007769;--coral:#b04b1f;--mono:"Cascadia Code",Consolas,monospace}
+body{margin:0;color:var(--fg);background:white;font:14px/1.5 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+h1,h2,h3,p{margin:0}
+button,input,select{font:inherit;color:inherit}
+button,select{background:white;border:1px solid var(--line);border-radius:7px;cursor:pointer;padding:7px 12px}
+button:is(:hover,:focus-visible){border-color:var(--blue);color:var(--blue)}
+button:disabled{cursor:default;opacity:.55}
+button:focus-visible,a:focus-visible{outline:3px solid #71a8ff;outline-offset:3px}
+code,pre,.mono{font-family:var(--mono);overflow-wrap:anywhere;white-space:pre-wrap}
+[hidden]{display:none!important}
+header,.brand,.tools,nav,.tabs,.zoom,.summary,.line,.row{display:flex;align-items:center;gap:10px}
+header{justify-content:space-between;flex-wrap:wrap;padding:13px 22px;border-bottom:1px solid var(--line)}
+.brand{color:inherit;text-decoration:none;font-size:19px;font-weight:700;letter-spacing:-.6px}
+.brand svg{width:31px;stroke:var(--mint)}
+.brand span{font-size:12px;letter-spacing:1.8px;font-weight:600;color:var(--muted);border-left:1px solid var(--line);padding-left:12px;margin-left:3px}
+.tools{gap:16px;flex-wrap:wrap}
+.check,.good{color:var(--mint)}
+.alert{color:var(--coral)}
+.muted,small{color:var(--muted)}
+small,.small{font-size:12px}
+button.primary{background:#193a50;border-color:#193a50;color:white}
+button.primary:hover{background:var(--blue)}
+#app{display:grid;grid-template-columns:224px minmax(0,1fr) 294px;height:calc(100vh - 65px);min-height:635px}
+aside{overflow:auto;min-width:0}
+#modules{border-right:1px solid var(--line);padding:19px 12px}
+#modules h2{margin:0 7px 16px;font-size:15px}
+.summary{gap:6px 14px;flex-wrap:wrap;justify-content:space-between;padding:0 7px 19px;font-size:12px;color:var(--muted)}
+details{margin-bottom:14px}
+summary{padding:6px 8px;color:var(--muted);font:600 13px/1.5 var(--mono);cursor:pointer;overflow-wrap:anywhere}
+.item{border:0;background:transparent;text-align:left;display:flex;align-items:center;width:100%;gap:9px;padding:7px 10px 7px 18px;font:13px/1.55 var(--mono);overflow-wrap:anywhere}
+.item[aria-pressed=true]{background:var(--tint);color:var(--blue);font-weight:bold}
+.dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;border:1.5px solid var(--dim)}
+.dot.implemented{background:var(--mint);border-color:var(--mint)}
+.dot.foreign{border-radius:1px;border-color:var(--blue)}
+.dot.missing{border-style:dashed;border-color:var(--coral)}
+.row{gap:8px}
+#work{display:flex;flex-direction:column;min-width:0;min-height:0}
+nav{padding:16px 18px;justify-content:space-between;flex-wrap:wrap}
+nav h1{font:600 17px/1.35 var(--mono);overflow-wrap:anywhere}
+.tabs,.zoom{gap:2px;background:var(--wash);border-radius:8px;padding:3px;border:1px solid var(--line)}
+.tabs button,.zoom button{border:1px solid transparent;color:var(--muted);font-size:12px;background:transparent;padding:5px 9px;border-radius:6px}
+.tabs button[aria-pressed=true]{background:white;color:var(--fg);border-color:var(--line);box-shadow:0 1px 3px #193a5010;font-weight:600}
+.tabs button:hover,.zoom button:hover{color:var(--blue)}
+#canvas{position:relative;flex:1;min-height:345px;overflow:hidden;border-block:1px solid var(--line);background:radial-gradient(circle,#d3dfe9 .9px,transparent 1px) 0 0 / 17px 17px,#f6f9fb;touch-action:none;cursor:grab}
+#canvas.dragging{cursor:grabbing}
+#world,.deck{position:absolute;transform-origin:0 0;top:0;left:0}
+.deck>svg{position:absolute;inset:0;overflow:visible}
+.plane{border:1px solid #c7d4df;background:linear-gradient(135deg,#ffffff85,#d8e6ee80);border-radius:16px;box-shadow:0 24px 44px -38px #102c51}
+.plane h3{font-size:15px;position:absolute;left:18px;top:12px;color:#325575}
+.node{font-family:var(--mono);text-align:left;position:absolute;background:white;border:1.5px solid #bacbd8;border-radius:11px;box-shadow:0 4px 12px #25496309;padding:0;display:flex;flex-direction:column;justify-content:space-between}
+.node .name{font:600 15px/34px var(--mono);padding:0 12px;display:flex;align-items:center;gap:7px;background:#eef4f8;border-radius:10px 10px 0 0}
+.node .name b{font:italic 17px Georgia;color:var(--blue)}
+.node .arg,.node .out{padding:0 12px;display:flex;gap:6px;align-items:center;justify-content:space-between;position:relative;height:27px;line-height:27px;font-size:13px}
+.node .arg:before,.node .out:after{content:"";position:absolute;left:-5px;top:9px;width:6px;height:6px;background:white;border:2px solid var(--blue);border-radius:50%}
+.node .out{height:33px;border-top:1px solid var(--line);color:var(--mint);font-size:13px}
+.node .out:after{left:auto;right:-5px;top:11px;background:var(--blue)}
+.node .short{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node .short:first-child{flex-shrink:1}
+.node[data-kind=input] .name,.node[data-kind=result] .name{background:#eff8f5;color:var(--mint)}
+.node[data-kind=result] .out:after{display:none}
+.node[data-kind=unknown] .name{background:#fff2e5;color:var(--coral)}
+.node[aria-pressed=true]{border-color:var(--blue);box-shadow:0 0 0 3px #2760c122,0 5px 12px #1239520c}
+.node[aria-pressed=true] .name{color:var(--blue);background:var(--tint)}
+.wire{fill:none;stroke:#648baf;stroke-width:2.1}
+.wire.active{stroke:var(--blue);stroke-width:3}
+.wire.candidate{stroke:var(--blue);stroke-dasharray:6 6}
+.wire.changed{stroke:var(--coral);stroke-width:3.5}
+.wire.original{stroke:var(--mint);stroke-width:3.5}
+.hit{stroke:transparent;fill:none;stroke-width:16;pointer-events:stroke;cursor:pointer}
+.hit:hover+.wire{stroke:var(--blue);stroke-width:4}
+.wire{pointer-events:none}
+#legend{font-size:12px;position:absolute;bottom:14px;left:16px;background:#f6f9fbeb;border-radius:6px;color:var(--muted);padding:5px 8px;pointer-events:none}
+#legend i{display:inline-block;width:20px;vertical-align:middle;border-top:2px solid var(--blue);margin-right:7px}
+#legend i.dash{border-top-style:dashed}
+#legend i.delta{border-color:var(--coral);margin-left:14px}
+.zoom{position:absolute;bottom:12px;right:14px;background:white}
+.zoom button{padding:3px 8px;font-size:13px}
+#angle{position:absolute;top:12px;right:14px;background:white;padding:6px 11px;border-radius:8px;font-size:12px;display:flex;align-items:center;gap:8px;border:1px solid var(--line)}
+input[type=range]{accent-color:var(--blue);width:108px}
+footer{padding:13px 18px;max-height:185px;overflow:auto;min-height:85px}
+footer h3{font-size:13px;font-weight:600;margin-bottom:6px}
+footer p{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.line{flex-wrap:wrap;gap:7px;font-size:13px;overflow-wrap:anywhere}
+#inspect{padding:19px 17px;border-left:1px solid var(--line)}
+#inspect section+section{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
+#inspect h2{font:600 17px/1.4 var(--mono);overflow-wrap:anywhere}
+#inspect h3{font-size:12px;letter-spacing:.04em;color:var(--muted);font-weight:600;margin-bottom:9px}
+#inspect p{overflow-wrap:anywhere;margin-top:6px;font-size:13px}
+#inspect pre{font:13px/1.6 var(--mono);padding:10px 11px;margin:9px 0 5px;background:var(--wash);border-radius:8px;overflow-wrap:anywhere}
+#inspect .contact{text-align:left;font:12px/1.55 var(--mono);display:block;width:100%;margin:6px 0;padding:7px 9px;overflow-wrap:anywhere}
+#inspect .contact[aria-pressed=true]{color:var(--blue);background:var(--tint);border-color:var(--blue)}
+#inspect .primary{margin-top:14px;width:100%}
+@media (max-width:1080px){#app{grid-template-columns:170px minmax(0,1fr) 245px}#modules{padding-inline:6px}#inspect{padding:15px 12px}}
+@media (max-width:860px){#app{display:flex;height:auto;flex-direction:column}#work{order:0}#inspect{order:1;border:0;border-top:1px solid var(--line)}#modules{order:2;border:0;border-top:1px solid var(--line)}#canvas{height:475px;flex:auto}footer{max-height:none}#legend{bottom:auto;top:8px;left:7px;max-width:60%}header,nav{padding:12px}#angle{top:auto;right:auto;left:10px;bottom:12px}#angle input{width:70px}.tools{gap:8px}.tabs button{padding:6px}#modules details{display:inline-block;vertical-align:top;width:49%}}
+#draftButton{color:var(--blue)}
+#review p.good{color:var(--mint)}
+.vertical .node .arg:before,.vertical .node .out:after{display:none}
+.vertical .node:not([data-kind=result]):after{content:"";position:absolute;bottom:-5px;left:calc(50% - 4px);width:8px;height:8px;background:var(--blue);border-radius:50%}
+@media (max-width:580px){#canvas.tall{height:745px}}
+dialog{max-width:min(720px,96%);max-height:88vh;width:100%;color:var(--fg);padding:21px 22px;border:1px solid var(--line);border-radius:14px;box-shadow:0 25px 55px #07254922}
+dialog::backdrop{background:#0d243850;backdrop-filter:blur(2px)}
+dialog .line{justify-content:space-between;margin:8px 0}
+dialog label{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:13px}
+dialog select{max-width:100%;font:13px var(--mono)}
+dialog .step{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
+dialog .step b{min-width:150px;font:600 13px var(--mono)}
+dialog pre{margin:12px 0 0;background:var(--wash);border-radius:10px;padding:12px}
+</style>
+</head>
+<body>
+<header>
+<a class="brand" href="index.html#features"><svg viewBox="0 0 30 30" fill="none" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><path d="M2 9 15 2l13 7-13 7zM2 15l13 7 13-7M2 21l13 7 13-7"/></svg>FastHs<span>DESIGN</span></a>
+<div class="tools"><div class="check">✓ Design check passed</div><span id="status"></span><button id="draftButton" hidden>Compose</button><button id="download">Export JSON</button></div>
+</header>
+<div id="app">
+<aside id="modules"><h2>Modules and interfaces</h2><div class="summary" id="summary"></div><div id="tree"></div></aside>
+<main id="work">
+<nav><h1 id="title"></h1><div class="tabs" role="group" aria-label="View">
+<button data-mode="api">Signatures only</button><button data-mode="flow">Argument links</button><button data-mode="depth">3D Layers</button></div></nav>
+<div id="canvas"><div id="world"></div><div id="legend"></div>
+<label id="angle" hidden>Perspective<input id="yaw" type="range" min="-18" max="18" value="-8" aria-label="Rotate comparison"></label>
+<div class="zoom"><button id="less" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="more" aria-label="Zoom in">＋</button></div></div>
+<footer id="review"></footer>
+</main>
+<aside id="inspect" aria-live="polite"></aside>
+</div>
+<dialog id="draft">
+<div class="line"><h2>Draft composition</h2><button id="closeDraft">Close</button></div>
+<div class="line"><label>Interface function<select id="addFn"></select></label><button id="addStep">＋ Add call</button></div>
+<div id="steps"></div>
+<div class="line"><label>Return value<select id="returnValue"></select></label><button id="undo">Undo last step</button></div>
+<pre id="formula"></pre>
+<div class="line"><span class="muted">Draft not compiled.Export and run the command below to check the draft and generate source.</span><button class="primary" id="saveDraft">Export draft</button></div>
+<pre id="compile"></pre>
+</dialog>
+<script type="application/json" id="design">{"graph":{"schema":"fasths.design/1","module":"Delivery","entry":"Delivery.final","checked":true,"modules":[{"name":"Delivery","path":"Delivery.hs","imports":["FastPrelude","Render"],"sha256":"1ce3e3f84c038f5c85377e018b678e06d1ee5b7c4aaa12a2b7bb60e6eaf06407","interface":false,"exports":["Delivery.final"],"types":[],"constructors":[],"revision":"e0ade19a877bbc65ac2094bc84888bff1ac6e342fc412dd9beda62038123cdb2"},{"name":"Render","path":"Render.fhi","imports":["FastPrelude"],"sha256":"17b30305116d41237f028446fbda1e121c3f897bc8aff16e3b074ff1648ed0ec","interface":true,"exports":["Render.camera","Render.denoise","Render.frameValue","Render.guides","Render.scene","Render.toneMap","Render.trace"],"types":["Render.Camera","Render.Frame","Render.Guides","Render.Linear","Render.Scene"],"constructors":[],"revision":"e4fa39595d102f0aa9920e31d240231d55afd1ec9283f07f0b17062a2c74a9c7"}],"functions":[{"id":"Delivery.final","module":"Delivery","public":true,"signature":"Render.Scene -> Render.Camera -> Render.Frame","type":"Render.Scene -> Render.Camera -> Render.Frame","inputs":["Render.Scene","Render.Camera"],"output":"Render.Frame","simple":true,"declared":true,"state":"implemented","effects":[],"location":{"file":"Delivery.hs","line":5,"column":1},"definition":{"file":"Delivery.hs","line":6,"column":1}},{"id":"Render.camera","module":"Render","public":true,"signature":"Int -> Render.Camera","type":"Int -> Render.Camera","inputs":["Int"],"output":"Render.Camera","simple":true,"declared":true,"state":"missing","effects":[],"location":{"file":"Render.fhi","line":10,"column":1}},{"id":"Render.denoise","module":"Render","public":true,"signature":"Render.Linear -> Render.Guides -> Render.Linear","type":"Render.Linear -> Render.Guides -> Render.Linear","inputs":["Render.Linear","Render.Guides"],"output":"Render.Linear","simple":true,"declared":true,"state":"missing","effects":[],"location":{"file":"Render.fhi","line":13,"column":1}},{"id":"Render.frameValue","module":"Render","public":true,"signature":"Render.Frame -> Int","type":"Render.Frame -> Int","inputs":["Render.Frame"],"output":"Int","simple":true,"declared":true,"state":"missing","effects":[],"location":{"file":"Render.fhi","line":15,"column":1}},{"id":"Render.guides","module":"Render","public":true,"signature":"Render.Scene -> Render.Guides","type":"Render.Scene -> Render.Guides","inputs":["Render.Scene"],"output":"Render.Guides","simple":true,"declared":true,"state":"missing","effects":[],"location":{"file":"Render.fhi","line":12,"column":1}},{"id":"Render.scene","module":"Render","public":true,"signature":"Int -> Int -> Int -> Render.Scene","type":"Int -> Int -> Int -> Render.Scene","inputs":["Int","Int","Int"],"output":"Render.Scene","simple":true,"declared":true,"state":"missing","effects":[],"location":{"file":"Render.fhi","line":9,"column":1}},{"id":"Render.toneMap","module":"Render","public":true,"signature":"Render.Linear -> Render.Frame","type":"Render.Linear -> Render.Frame","inputs":["Render.Linear"],"output":"Render.Frame","simple":true,"declared":true,"state":"missing","effects":[],"location":{"file":"Render.fhi","line":14,"column":1}},{"id":"Render.trace","module":"Render","public":true,"signature":"Render.Scene -> Render.Camera -> Render.Linear","type":"Render.Scene -> Render.Camera -> Render.Linear","inputs":["Render.Scene","Render.Camera"],"output":"Render.Linear","simple":true,"declared":true,"state":"missing","effects":[],"location":{"file":"Render.fhi","line":11,"column":1}}],"nodes":[{"id":"Delivery.final/input:1","kind":"input","label":"scene","output":"Render.Scene","location":{"file":"Delivery.hs","line":6,"column":1},"position":1},{"id":"Delivery.final/input:2","kind":"input","label":"camera","output":"Render.Camera","location":{"file":"Delivery.hs","line":6,"column":1},"position":2},{"id":"Delivery.final/let:aux","kind":"call","label":"aux","output":"Render.Guides","location":{"file":"Delivery.hs","line":8,"column":13},"function":"Render.guides","inputs":["Render.Scene"]},{"id":"Delivery.final/let:clean","kind":"call","label":"clean","output":"Render.Linear","location":{"file":"Delivery.hs","line":9,"column":15},"function":"Render.denoise","inputs":["Render.Linear","Render.Guides"]},{"id":"Delivery.final/let:raw","kind":"call","label":"raw","output":"Render.Linear","location":{"file":"Delivery.hs","line":7,"column":13},"function":"Render.trace","inputs":["Render.Scene","Render.Camera"]},{"id":"Delivery.final/result","kind":"result","label":"result","output":"Render.Frame","location":{"file":"Delivery.hs","line":6,"column":1}},{"id":"Delivery.final/return","kind":"call","label":"toneMap","output":"Render.Frame","location":{"file":"Delivery.hs","line":10,"column":6},"function":"Render.toneMap","inputs":["Render.Linear"]}],"edges":[{"source":"Delivery.final/input:1","target":"Delivery.final/let:aux","port":1,"type":"Render.Scene","location":{"file":"Delivery.hs","line":8,"column":20}},{"source":"Delivery.final/let:raw","target":"Delivery.final/let:clean","port":1,"type":"Render.Linear","location":{"file":"Delivery.hs","line":9,"column":23}},{"source":"Delivery.final/let:aux","target":"Delivery.final/let:clean","port":2,"type":"Render.Guides","location":{"file":"Delivery.hs","line":9,"column":27}},{"source":"Delivery.final/input:1","target":"Delivery.final/let:raw","port":1,"type":"Render.Scene","location":{"file":"Delivery.hs","line":7,"column":19}},{"source":"Delivery.final/input:2","target":"Delivery.final/let:raw","port":2,"type":"Render.Camera","location":{"file":"Delivery.hs","line":7,"column":25}},{"source":"Delivery.final/return","target":"Delivery.final/result","port":1,"type":"Render.Frame","location":{"file":"Delivery.hs","line":7,"column":3}},{"source":"Delivery.final/let:raw","target":"Delivery.final/return","port":1,"type":"Render.Linear","location":{"file":"Delivery.hs","line":10,"column":14}}],"unknown":[],"outstanding":[],"missing":["Render.camera","Render.denoise","Render.frameValue","Render.guides","Render.scene","Render.toneMap","Render.trace"],"review":{"entry":"Delivery.final","changes":[{"item":"input Delivery.final/return#1","before":"Delivery.final/let:clean","after":"Delivery.final/let:raw"}],"unknown":[],"lost":[],"reviewRequired":true}},"approved":{"schema":"fasths.design/1","module":"Delivery","entry":"Delivery.final","checked":true,"modules":[{"name":"Delivery","path":"Delivery.hs","imports":["FastPrelude","Render"],"sha256":"781580457dcf7b1f137a559a03e29ad3955532c28ff90b5f9abc8fd7635c6764","interface":false,"exports":["Delivery.final"],"types":[],"constructors":[],"revision":"970e792004c469db182527222d69b76633f19e2f92d4a2c8077983e2d9a6f655"},{"name":"Render","path":"Render.fhi","imports":["FastPrelude"],"sha256":"17b30305116d41237f028446fbda1e121c3f897bc8aff16e3b074ff1648ed0ec","interface":true,"exports":["Render.camera","Render.denoise","Render.frameValue","Render.guides","Render.scene","Render.toneMap","Render.trace"],"types":["Render.Camera","Render.Frame","Render.Guides","Render.Linear","Render.Scene"],"constructors":[],"revision":"e4fa39595d102f0aa9920e31d240231d55afd1ec9283f07f0b17062a2c74a9c7"}],"functions":[{"id":"Delivery.final","module":"Delivery","public":true,"signature":"Render.Scene -> Render.Camera -> Render.Frame","type":"Render.Scene -> Render.Camera -> Render.Frame","inputs":["Render.Scene","Render.Camera"],"output":"Render.Frame","simple":true,"declared":true,"state":"implemented","effects":[],"location":{"file":"Delivery.hs","line":5,"column":1},"definition":{"file":"Delivery.hs","line":6,"column":1}},{"id":"Render.camera","module":"Render","public":true,"signature":"Int -> Render.Camera","type":"Int -> Render.Camera","inputs":["Int"],"output":"Render.Camera","simple":true,"declared":true,"state":"missing","effects":[],"location":{"file":"Render.fhi","line":10,"column":1}},{"id":"Render.denoise","module":"Render","public":true,"signature":"Render.Linear -> Render.Guides -> Render.Linear","type":"Render.Linear -> Render.Guides -> Render.Linear","inputs":["Render.Linear","Render.Guides"],"output":"Render.Linear","simple":true,"declared":true,"state":"missing","effects":[],"location":{"file":"Render.fhi","line":13,"column":1}},{"id":"Render.frameValue","module":"Render","public":true,"signature":"Render.Frame -> Int","type":"Render.Frame -> Int","inputs":["Render.Frame"],"output":"Int","simple":true,"declared":true,"state":"missing","effects":[],"location":{"file":"Render.fhi","line":15,"column":1}},{"id":"Render.guides","module":"Render","public":true,"signature":"Render.Scene -> Render.Guides","type":"Render.Scene -> Render.Guides","inputs":["Render.Scene"],"output":"Render.Guides","simple":true,"declared":true,"state":"missing","effects":[],"location":{"file":"Render.fhi","line":12,"column":1}},{"id":"Render.scene","module":"Render","public":true,"signature":"Int -> Int -> Int -> Render.Scene","type":"Int -> Int -> Int -> Render.Scene","inputs":["Int","Int","Int"],"output":"Render.Scene","simple":true,"declared":true,"state":"missing","effects":[],"location":{"file":"Render.fhi","line":9,"column":1}},{"id":"Render.toneMap","module":"Render","public":true,"signature":"Render.Linear -> Render.Frame","type":"Render.Linear -> Render.Frame","inputs":["Render.Linear"],"output":"Render.Frame","simple":true,"declared":true,"state":"missing","effects":[],"location":{"file":"Render.fhi","line":14,"column":1}},{"id":"Render.trace","module":"Render","public":true,"signature":"Render.Scene -> Render.Camera -> Render.Linear","type":"Render.Scene -> Render.Camera -> Render.Linear","inputs":["Render.Scene","Render.Camera"],"output":"Render.Linear","simple":true,"declared":true,"state":"missing","effects":[],"location":{"file":"Render.fhi","line":11,"column":1}}],"nodes":[{"id":"Delivery.final/input:1","kind":"input","label":"scene","output":"Render.Scene","location":{"file":"Delivery.hs","line":6,"column":1},"position":1},{"id":"Delivery.final/input:2","kind":"input","label":"camera","output":"Render.Camera","location":{"file":"Delivery.hs","line":6,"column":1},"position":2},{"id":"Delivery.final/let:aux","kind":"call","label":"aux","output":"Render.Guides","location":{"file":"Delivery.hs","line":8,"column":13},"function":"Render.guides","inputs":["Render.Scene"]},{"id":"Delivery.final/let:clean","kind":"call","label":"clean","output":"Render.Linear","location":{"file":"Delivery.hs","line":9,"column":15},"function":"Render.denoise","inputs":["Render.Linear","Render.Guides"]},{"id":"Delivery.final/let:raw","kind":"call","label":"raw","output":"Render.Linear","location":{"file":"Delivery.hs","line":7,"column":13},"function":"Render.trace","inputs":["Render.Scene","Render.Camera"]},{"id":"Delivery.final/result","kind":"result","label":"result","output":"Render.Frame","location":{"file":"Delivery.hs","line":6,"column":1}},{"id":"Delivery.final/return","kind":"call","label":"toneMap","output":"Render.Frame","location":{"file":"Delivery.hs","line":10,"column":6},"function":"Render.toneMap","inputs":["Render.Linear"]}],"edges":[{"source":"Delivery.final/input:1","target":"Delivery.final/let:aux","port":1,"type":"Render.Scene","location":{"file":"Delivery.hs","line":8,"column":20}},{"source":"Delivery.final/let:raw","target":"Delivery.final/let:clean","port":1,"type":"Render.Linear","location":{"file":"Delivery.hs","line":9,"column":23}},{"source":"Delivery.final/let:aux","target":"Delivery.final/let:clean","port":2,"type":"Render.Guides","location":{"file":"Delivery.hs","line":9,"column":27}},{"source":"Delivery.final/input:1","target":"Delivery.final/let:raw","port":1,"type":"Render.Scene","location":{"file":"Delivery.hs","line":7,"column":19}},{"source":"Delivery.final/input:2","target":"Delivery.final/let:raw","port":2,"type":"Render.Camera","location":{"file":"Delivery.hs","line":7,"column":25}},{"source":"Delivery.final/return","target":"Delivery.final/result","port":1,"type":"Render.Frame","location":{"file":"Delivery.hs","line":7,"column":3}},{"source":"Delivery.final/let:clean","target":"Delivery.final/return","port":1,"type":"Render.Linear","location":{"file":"Delivery.hs","line":10,"column":14}}],"unknown":[],"outstanding":[],"missing":["Render.camera","Render.denoise","Render.frameValue","Render.guides","Render.scene","Render.toneMap","Render.trace"]},"snippets":{"Delivery.hs":{"6":"final scene camera =","8":"      aux = guides scene","9":"      clean = denoise raw aux","7":"  let raw = trace scene camera","10":"  in toneMap raw","5":"final :: Scene -> Camera -> Frame"},"Render.fhi":{"10":"camera     :: Int -> Camera","13":"denoise    :: Linear -> Guides -> Linear","15":"frameValue :: Frame -> Int","12":"guides     :: Scene -> Guides","9":"scene      :: Int -> Int -> Int -> Scene","14":"toneMap    :: Linear -> Frame","11":"trace      :: Scene -> Camera -> Linear"}}}</script>
+<script>"use strict";
+(() => {
+  const $ = s => document.querySelector(s);
+  const {graph,approved,snippets} = JSON.parse($("#design").textContent);
+  const dict = (list, k="id") => new Map(list.map(x => [x[k],x]));
+  const fns = dict(graph.functions), nodes = dict(graph.nodes);
+  const text = (tag, s, cls) => {
+    const x = document.createElement(tag);
+    if (s !== undefined) x.textContent = s;
+    if (cls) x.className = cls;
+    return x;
+  };
+  const short = id => id.split(".").pop();
+  const compact = s => (s || "?").replace(/(?:[A-Z][\w']*\.)+([A-Z][\w']*)/g, "$1");
+  const states = {implemented:"Implemented", missing:"Pending", foreign:"External binding"};
+  const marks = {pending:"Awaiting acceptance", passed:"Tests passed", stale:"Evidence out of date", proven:"Contract proved", failed:"Acceptance failed"};
+  const stage = $("#canvas"), world = $("#world"), info = $("#inspect");
+  const edgeKey = e => e.target+"#"+e.port;
+  const changed = new Set((graph.review?.changes || []).filter(c => c.item.startsWith("input ")).map(c=>c.item.slice(6)));
+  const button = (name, fn, cls) => {
+    const b = text("button",name,cls); b.onclick = fn; return b;
+  };
+  let mode = nodes.size ? (approved ? "depth" : "flow") : "api";
+  let focus = graph.nodes.find(n=>n.id.endsWith("/return"))?.id || graph.nodes[0]?.id;
+  let selected = nodes.get(focus)?.function || graph.entry || graph.functions[0]?.id;
+  let port=1, edge=null, which=graph, scale=1, tx=0, ty=0, width=0, height=0;
+  document.title = (graph.entry || graph.module)+" · FastHs Design";
+  $("#title").textContent = graph.entry || graph.module;
+  $("#summary").append(text("span",fns.size+" functions"),text("span",graph.missing.length+" Pending"));
+  $("#status").textContent = graph.review?.reviewRequired?"Awaiting review":graph.unknown.length?"Unverified sources":
+    graph.outstanding.length?graph.outstanding.length+" awaiting acceptance":graph.missing.length?graph.missing.length+" Pending":
+    graph.review?"Matches approved design":"Implementation linked";
+  $("#status").className = graph.review?.reviewRequired || graph.outstanding.length || graph.unknown.length ? "alert" : "muted";
+  function download(file, obj) {
+    const a = text("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)], {type:"application/json"}));
+    a.download = file;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }
+  $("#download").onclick=()=>download("design.json",graph);
+  // A draft is transient. Only 'design compose' emits the checked .hs source.
+  const api = graph.modules.find(m=>m.name===graph.module && m.interface);
+  if(api && api.exports.length) {
+    const draft = {version:1,interface:api.name,module:"Composition",entry:"final",inputs:[],calls:[],result:""};
+    const choose=$("#addFn"), output=$("#returnValue"), steps=$("#steps");
+    $("#draftButton").hidden=false;
+    for(const id of api.exports) choose.add(new Option(short(id),id));
+    $("#draftButton").onclick=()=>{
+      if(api.exports.includes(selected)) choose.value=selected;
+      update(); $("#draft").showModal();
+    };
+    $("#closeDraft").onclick=()=>$("#draft").close();
+    $("#addStep").onclick=()=>{
+      const name="v"+(draft.calls.length+1);
+      draft.calls.push({name,function:choose.value,arguments:[]});
+      draft.result=name; update();
+    };
+    $("#undo").onclick=()=>{
+      draft.calls.pop();
+      draft.result=draft.calls.at(-1)?.name||""; update();
+    };
+    output.onchange=()=>{draft.result=output.value;update()};
+    $("#saveDraft").onclick=()=>download("wiring.json",draft);
+    $("#compile").textContent='fhs design compose "' + api.path + '" --draft wiring.json -o Composition.hs';
+    function update() {
+      output.replaceChildren();steps.replaceChildren();
+      const externals=new Map(), values=new Map();
+      for(const [i,step] of draft.calls.entries()) {
+        const fn=fns.get(step.function), row=text("div","","step");
+        row.append(text("b",step.name+" = "+short(fn.id)));
+        fn.inputs.forEach((ty,k)=>{
+          const external="p"+(i+1)+"_"+(k+1), sel=text("select");
+          sel.setAttribute("aria-label",step.name+" argument "+(k+1));
+          sel.add(new Option("New input "+external+" · "+compact(ty),external));
+          for (const [id,t] of [...externals,...values]) {
+            if (t===ty) sel.add(new Option(id+" · "+compact(ty),id));
+          }
+          if ([...sel.options].some(o=>o.value===step.arguments[k])) sel.value=step.arguments[k];
+          step.arguments[k]=sel.value;
+          if(sel.value===external) externals.set(external,ty);
+          sel.onchange=()=>{step.arguments[k]=sel.value;update()};
+          row.append(sel);
+        });
+        values.set(step.name,fn.output);
+        output.add(new Option(step.name+" · "+compact(fn.output),step.name));
+        steps.append(row);
+      }
+      draft.inputs=[...externals.keys()];output.value=draft.result;
+      $("#undo").disabled=$("#saveDraft").disabled=output.disabled=!draft.calls.length;
+      $("#formula").textContent=draft.calls.length?
+        "final "+draft.inputs.join(" ")+" =\n  let "+draft.calls.map(s=>s.name+" = "+[s.function,...s.arguments].join(" ")).join("\n      ")+"\n  in "+draft.result:
+        "After adding the first call, connect its return value to a matching argument of a later function.";
+    }
+  }
+  for (const m of graph.modules) {
+    const group = text("details"); group.open = true;
+    group.append(text("summary", m.name));
+    for (const f of graph.functions.filter(f=>f.module===m.name)) {
+      const b=button("",()=>{
+        const calls=graph.nodes.filter(n=>n.function===f.id);
+        selected=f.id; which=graph; port=1; edge=null;
+        if (f.id===graph.entry && nodes.size && mode!=="api") focus=graph.entry+"/result";
+        else if (calls.length && mode!=="api") focus=calls[0].id;
+        else { mode="api"; focus=null; }
+        draw(true);
+      },"item");
+      b.dataset.function=f.id;
+      b.append(text("i","","dot "+f.state),text("span",short(f.id)));
+      b.title=f.signature+" · "+states[f.state];
+      group.append(b);
+    }
+    $("#tree").append(group);
+  }
+  const review=$("#review");
+  if (graph.review) {
+    const {changes,lost}=graph.review;
+    review.append(text("h3","Compare with baseline · "+changes.length+" changes"));
+    for (const c of changes) {
+      const row=text("div",undefined,"line");
+      row.append(text("code",c.item),text("del",JSON.stringify(c.before),"muted"),text("span","→"),
+                 text("code",JSON.stringify(c.after),"alert"));
+      review.append(row);
+    }
+    for(const f of lost) review.append(text("p",f+" Previous implementation missing","alert"));
+  } else {
+    review.append(text("h3","Design boundary · "+graph.edges.length+" confirmed links"));
+    const m=graph.modules.find(x=>x.name===graph.module);
+    review.append(text("p",m.path+"  ·  "+m.revision.slice(0,12),"mono"));
+  }
+  for(const u of graph.unknown) review.append(text("p","Source not expanded   "+u.reason+" · "+u.node,"alert"));
+  for(const job of graph.outstanding) review.append(text("p",marks[job.status]+" · "+job.function+" / "+job.file,"alert"));
+  for (const fn of graph.functions) for(const e of fn.evidence||[]) {
+    if(["passed","proven"].includes(e.status)) review.append(text("p","✓  "+fn.id+"  ·  "+marks[e.status]+"  ·  "+e.details.length+" items  ·  "+e.file,"good"));
+  }
+
+  function section(title) {
+    const box=text("section"); box.append(text("h3",title)); info.append(box); return box;
+  }
+  function location(box, loc, old=false) {
+    if(!loc) return;
+    box.append(text("p",loc.file+":"+loc.line+":"+loc.column,"mono muted small"));
+    const src=!old && snippets[loc.file]?.[loc.line];
+    if(src) box.append(text("pre",src.trim()));
+  }
+  function exportTask(fn) {
+    const module=graph.modules.find(m=>m.name===fn.module);
+    const calls=graph.nodes.filter(n=>n.function===fn.id).map(n=>({
+      id:n.id,location:n.location,
+      inputs:graph.edges.filter(e=>e.target===n.id).map(({port,type,source})=>({port,type,source})),
+      consumers:graph.edges.filter(e=>e.source===n.id).map(({port,target})=>({port,target}))
+    }));
+    download(fn.id+".task.json",{function:fn.id,signature:fn.signature,owner:fn.owner||null,
+      effectBudget:fn.effects,state:fn.state,revision:module.revision,implementation:module.implementation||
+      module.path.replace(/\.fhi$/,".hs"),calls,acceptance:fn.acceptance||[],evidence:fn.evidence||[],
+      scope:"Implement this definition. Propose changes to the interface or protected wiring separately."});
+  }
+  function inspect() {
+    info.replaceChildren();
+    const old=which!==graph, ns=dict(which.nodes), node=ns.get(focus);
+    const fn=dict(which.functions).get(selected);
+    if (edge) {
+      const box=section(old?"Baseline · Argument sources":"Argument sources");
+      box.append(text("h2",ns.get(edge.source).label+" → "+short(ns.get(edge.target).function||"result")+" #"+edge.port));
+      box.append(text("pre",edge.type));
+      location(box,ns.get(edge.source).location,old);
+      location(box,edge.location,old);
+      if (!old && ns.get(edge.target).kind==="call") {
+        const options=graph.nodes.filter(n=>n.id!==edge.source && n.id!==edge.target && n.output===edge.type &&
+            (n.kind==="input"||n.id.endsWith("/let:"+n.label)));
+        if(options.length) {
+          const panel=section("Matching sources · Compiler check");
+          for(const n of options) panel.append(button(n.label,()=>{
+            const file=graph.modules.find(m=>m.name===graph.module).path;
+            const cmd=["fhs","design","rewire",file,"--entry",graph.entry,"--to",edgeKey(edge),"--from",n.id];
+            const code=text("pre",cmd.map(s=>/^[\w./:-]+$/.test(s)?s:JSON.stringify(s)).join(" "));
+            panel.querySelector("pre")?.remove(); panel.append(code);
+          },"contact"));
+        }
+      }
+    }
+    if(!fn) {
+      if(node) {
+        const b=section("Value"); b.append(text("h2",node.label),text("pre",node.output||"?"));location(b,node.location,old);
+      } else if (!edge) section("This module has no functions to display");
+      return;
+    }
+    const head=section(old?"Baseline interface":fn.public?"Public interface":"Internal definition");
+    head.append(text("h2",fn.id),text("pre",fn.signature));
+    head.append(text("p",states[fn.state]+(fn.owner?" · "+fn.owner:""),fn.state==="implemented"?"good":"muted"));
+    head.append(text("p","Effect bound  "+(fn.effects.length?fn.effects.join(", "):"No explicit effects"),"muted small"));
+    if(fn.inputs.length) {
+      const box=section(mode==="api"?"Input ports · Select to see candidates":"Input ports · Show sources");
+      fn.inputs.forEach((ty,i)=>{
+        const e=which.edges.find(e=>e.target===focus && e.port===i+1);
+        const b=button("#"+(i+1)+"   "+ty+(e?"   ← "+ns.get(e.source).label:""),()=>{
+          if(mode==="api") {port=i+1;draw(true);}
+          else if(e) selectEdge(e,which);
+        },"contact");
+        b.disabled=mode!=="api"&&!e;
+        b.setAttribute("aria-pressed",String(mode==="api"?port===i+1:!!e && edge===e));
+        box.append(b);
+      });
+      if (mode==="api") box.append(text("p",fn.simple?
+        candidates().length+" candidates in this module · No confirmed links yet":"Higher-order and polymorphic links require manual review","muted small"));
+    }
+    const loc=section("Source location");
+    location(loc,fn.location,old);
+    if (node && (node.location.file!==fn.location.file || node.location.line!==fn.location.line))
+      location(loc,node.location,old);
+    if(fn.definition && fn.definition.file!==fn.location.file) location(loc,fn.definition,old);
+    const ev=section("Acceptance evidence");
+    if(!fn.evidence?.length && !fn.acceptance?.length) ev.append(text("p","No associated acceptance records","muted"));
+    for(const item of fn.evidence||[]) {
+      ev.append(text("p",marks[item.status]+" · "+item.file,["passed","proven"].includes(item.status)?"good":"alert"));
+      for(const test of item.details)
+        ev.append(text("p",test.name? (test.passed?"✓ ":"× ")+test.name:JSON.stringify(test),"small"));
+    }
+    for(const req of fn.acceptance||[]) if(!fn.evidence?.some(e=>e.kind===req.kind&&e.file===req.file))
+      ev.append(text("p","Awaiting acceptance · "+req.file,"alert"));
+    if(!old) info.append(button("Export implementation task",()=>exportTask(fn),"primary"));
+  }
+  function candidates() {
+    const f=fns.get(selected);
+    if(!f?.simple) return [];
+    return graph.functions.filter(n=>n.simple && n.module===f.module && n.id!==f.id && n.output===f.inputs[port-1]);
+  }
+  function apiView() {
+    if(!selected || !fns.has(selected)) return {nodes:[],edges:[]};
+    const match=candidates();
+    return {
+      nodes:[...match, fns.get(selected)].map(f=>({id:f.id,kind:"api",function:f.id,label:short(f.id),
+                                                   inputs:f.inputs,output:f.output,location:f.location})),
+      edges:match.map(f=>({source:f.id,target:selected,port,type:f.output}))
+    };
+  }
+  function selectEdge(e,g) {
+    if(mode==="api") return;
+    edge=e;which=g;focus=e.target;selected=dict(g.nodes).get(focus)?.function;
+    draw(false);
+  }
+  const W=163, gap=57, header=35, argH=27;
+  const nodeW=n=>n.kind==="input"||n.kind==="result"?108:W;
+  const nodeH=n=>69+argH*(n.inputs?.length||0);
+  // Longest path over the two revisions gives identical coordinates for shared
+  // call sites. A cycle in their union falls back to deterministic extra ranks.
+  function layout(views) {
+    const points=new Map(), incoming=new Map(), rank=new Map(), pending=new Set();
+    for(const view of views) for(const n of view.nodes) {
+      pending.add(n.id);
+      if(!points.has(n.id)||nodeH(n)>nodeH(points.get(n.id))) points.set(n.id,n);
+      incoming.set(n.id,[]);
+    }
+    for(const view of views) for(const e of view.edges) incoming.get(e.target).push(e.source);
+    let depth=0;
+    while(pending.size) {
+      const ready=[...pending].filter(id=>incoming.get(id).every(s=>rank.has(s)));
+      if(!ready.length) ready.push(pending.values().next().value);
+      ready.forEach(id=>{rank.set(id,depth);pending.delete(id)});
+      depth++;
+    }
+    const groups=Array.from({length:depth},()=>[]);
+    for(const [id,r] of rank) groups[r].push(points.get(id));
+    if(stage.clientWidth<580 && mode==="flow" && depth>=3) {
+      const pos=new Map(), total=group=>group.reduce((s,n)=>s+nodeW(n)+20,-20);
+      const w=Math.max(...groups.map(total))+38;
+      let y=28;
+      for(const group of groups) {
+        let x=(w-total(group))/2;
+        for(const n of group) {
+          pos.set(n.id,{x,y}); x+=nodeW(n)+20;
+        }
+        y+=Math.max(...group.map(nodeH))+44;
+      }
+      return {w,h:y-16,pos,vertical:true};
+    }
+    const rows=groups.map(group=>group.reduce((s,n)=>s+nodeH(n)+42,-42));
+    const h=Math.max(186,...rows)+156;
+    const pos=new Map();
+    let left=24;
+    groups.forEach((group,k)=>{
+      group.sort((a,b)=>(a.location.line-b.location.line)||(a.position-b.position)||a.id.localeCompare(b.id));
+      let top=(h-rows[k])/2;
+      for(const n of group) {
+        pos.set(n.id,{x:left,y:top});
+        top+=nodeH(n)+42;
+      }
+      left+=Math.max(...group.map(nodeW))+gap;
+    });
+    return {w:Math.max(200,left-gap+24),h,pos};
+  }
+  function svg(tag,attrs) {
+    const x=document.createElementNS("http://www.w3.org/2000/svg",tag);
+    for(const [k,v] of Object.entries(attrs))x.setAttribute(k,v);
+    return x;
+  }
+  function paintDeck(data,geom,top,caption) {
+    const layer=text("div",undefined,"deck"+(mode==="depth"?" plane":""));
+    Object.assign(layer.style,{width:geom.w+"px",height:geom.h+"px",top:top+"px"});
+    if(caption)layer.append(text("h3",caption));
+    const paper=svg("svg",{width:geom.w,height:geom.h});
+    layer.append(paper);
+    const byId=dict(data.nodes);
+    for(const e of data.edges) {
+      const a=geom.pos.get(e.source), b=geom.pos.get(e.target);
+      const src=byId.get(e.source);
+      const vertical=geom.vertical;
+      const x=a.x+(vertical ? 0.5 : 1)*nodeW(src), y=a.y+nodeH(src)-(vertical?0:17);
+      const dest=byId.get(e.target);
+      const end=vertical?b.x+nodeW(dest)*e.port/((dest.inputs?.length||1)+1):b.x-5;
+      const y2=b.y+(vertical?-3:dest.kind==="result"?nodeH(dest)-17:header+(e.port-.5)*argH);
+      const mid=(x+end)/2;
+      let d="M"+x+" "+y;
+      if(vertical && y2-y>120) {
+        const side=x<geom.w/2?10:geom.w-10;
+        d+=" C"+x+" "+(y+36)+" "+side+" "+y+" "+side+" "+(y+38)+
+           " V"+(y2-39)+" C"+side+" "+(y2-8)+" "+end+" "+(y2-34)+" "+end+" "+y2;
+      } else if(vertical) {
+        d+=" C"+x+" "+(y+26)+" "+end+" "+(y2-26)+" "+end+" "+y2;
+      } else if(end-x>gap+30 || end<x) {
+        const track=41;
+        d+=" C"+(x+40)+" "+y+" "+(x+10)+" "+track+" "+(x+47)+" "+track+
+           " H"+(end-40)+" C"+(end-6)+" "+track+" "+(end-32)+" "+y2+" "+end+" "+y2;
+      } else d+=" C"+mid+" "+y+" "+mid+" "+y2+" "+end+" "+y2;
+      const active=(e===edge || e.source===focus || e.target===focus) && data===which;
+      const cls=mode==="api"?"candidate":changed.has(edgeKey(e))?(data===graph?"changed":"original"):active?"active":"";
+      const hit=svg("path",{d,class:"hit"});
+      hit.onclick=()=>selectEdge(e,data);
+      paper.append(hit,svg("path",{d,class:"wire "+cls}));
+      const color=({changed:"#b04b1f",original:"#007769",active:"#255cca",candidate:"#255cca"})[cls]||"#648baf";
+      paper.append(svg("path",{d:"M"+end+" "+y2+(vertical?"l-4 -8h8z":"l-8 -4v8z"),fill:color}));
+    }
+    for(const n of data.nodes) {
+      const {x,y}=geom.pos.get(n.id);
+      const name=n.function?short(n.function):n.label;
+      const b=button("",()=>{
+        edge=null;
+        if(mode==="api") {selected=n.function;port=1;draw(true);return;}
+        focus=n.id;selected=n.function;which=data;draw(false);
+      },"node");
+      b.dataset.kind=n.kind;b.dataset.id=n.id;
+      b.title=(n.function||n.label)+" · "+(n.output||"?");
+      b.setAttribute("aria-pressed",String(mode==="api"?selected===n.id:focus===n.id && data===which));
+      Object.assign(b.style,{left:x+"px",top:y+"px",width:nodeW(n)+"px",height:nodeH(n)+"px"});
+      const title=text("span","","name");
+      title.append(text("b",n.kind==="unknown"?"?":n.function?"ƒ":n.kind==="result"?"↳":"↦"),text("span",name,"short"));
+      b.append(title);
+      (n.inputs||[]).forEach((t,i)=>{
+        const line=text("span","","arg");
+        line.append(text("small","#"+(i+1)),text("span",compact(t),"short"));
+        b.append(line);
+      });
+      const out=text("span","","out");
+      out.append(text("span",n.function && name!==n.label?n.label:"","short"),text("span",compact(n.output),"short"));
+      b.append(out);
+      layer.append(b);
+    }
+    world.append(layer);
+    return layer;
+  }
+  function position() {
+    world.style.transform="translate("+tx+"px,"+ty+"px) scale("+scale+")";
+  }
+  function fit() {
+    scale=Math.max(.08,Math.min(1.22,(stage.clientWidth-20)/width,(stage.clientHeight-85)/height));
+    tx=(stage.clientWidth-width*scale)/2;ty=(stage.clientHeight-height*scale)/2-7;
+    position();
+  }
+  function zoom(factor) {
+    const next=Math.max(.06,Math.min(3,scale*factor));
+    tx=stage.clientWidth/2-(stage.clientWidth/2-tx)*next/scale;
+    ty=stage.clientHeight/2-(stage.clientHeight/2-ty)*next/scale;
+    scale=next;position();
+  }
+  function draw(reset) {
+    const active=document.activeElement?.dataset;
+    const restore=active?.id, old=document.activeElement?.closest(".deck")?.dataset.version;
+    world.replaceChildren();
+    const depth=mode==="depth";
+    $("#angle").hidden=!depth;
+    document.querySelectorAll("[data-mode]").forEach(b=>{
+      b.setAttribute("aria-pressed",String(b.dataset.mode===mode));
+      b.disabled=b.dataset.mode!=="api"&&!nodes.size;
+    });
+    document.querySelectorAll("[data-function]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.function===selected)));
+    const views=mode==="api"?[apiView()]:depth && approved?[graph,approved]:[graph];
+    const geom=layout(views);
+    stage.classList.toggle("tall",!!geom.vertical);
+    world.classList.toggle("vertical",!!geom.vertical);
+    const legend=$("#legend");
+    legend.replaceChildren(text("i","",mode==="api"?"dash":""),document.createTextNode(mode==="api"?"Matching candidates":"Argument dependencies"));
+    if(changed.size && mode!=="api")legend.append(text("i","","delta"),document.createTextNode("Source changed"));
+    const tilt=Number($("#yaw").value), angle=tilt*Math.PI/180;
+    const span=geom.h*Math.cos(angle)+geom.w*Math.abs(Math.sin(angle));
+    width=depth?geom.w*Math.cos(angle)+geom.h*Math.abs(Math.sin(angle)):geom.w;
+    const step=depth?span*.79+21:geom.h;
+    height=step*views.length;
+    views.forEach((v,i)=>{
+      const layer=paintDeck(v,geom,i*step,depth?(i?"Baseline":"Review"):"");
+      layer.dataset.version=String(i);
+      if(depth) {
+        layer.style.transformOrigin="center";
+        layer.style.left=(width-geom.w)/2+"px";
+        layer.style.top=(i*step+(step-geom.h)/2)+"px";
+        layer.style.transform="perspective("+Math.max(2800,width*5)+"px) rotateX(38deg) rotateZ("+tilt+"deg)";
+      }
+    });
+    if(reset)fit();
+    inspect();
+    if(restore) [...world.querySelectorAll(".node")].find(b=>b.dataset.id===restore&&
+       b.closest(".deck").dataset.version===old)?.focus({preventScroll:true});
+  }
+  document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{
+    mode=b.dataset.mode;edge=null;which=graph;port=1;
+    if(mode==="api")selected=fns.has(selected)?selected:graph.functions[0]?.id;
+    else {
+      focus=graph.nodes.find(n=>n.function===selected)?.id||graph.nodes.find(n=>n.id.endsWith("/return"))?.id||graph.nodes[0]?.id;
+      selected=nodes.get(focus)?.function;
+    }
+    draw(true);
+  });
+  $("#less").onclick=()=>zoom(.82);$("#more").onclick=()=>zoom(1.22);
+  $("#fit").onclick=fit;
+  $("#yaw").oninput=()=>draw(true);
+  let drag=null;
+  stage.onpointerdown=e=>{
+    if(e.target.closest("button,input,label,.hit")) return;
+    drag=[e.clientX-tx,e.clientY-ty];stage.setPointerCapture(e.pointerId);stage.classList.add("dragging");
+  };
+  stage.onpointermove=e=>{
+    if(drag) {tx=e.clientX-drag[0];ty=e.clientY-drag[1];position();}
+  };
+  stage.onpointerup=stage.onpointercancel=()=>{drag=null;stage.classList.remove("dragging")};
+  draw(true);
+  let priorWidth=stage.clientWidth;
+  new ResizeObserver(()=>{
+    if(priorWidth!==stage.clientWidth){priorWidth=stage.clientWidth;draw(true)}
+    else fit();
+  }).observe(stage);
+})();
+</script>
+</body>
+</html>
