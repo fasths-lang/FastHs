@@ -4,7 +4,7 @@ Run commands from the repository root. Compiler builds use [the verifier](../doc
 
 ## Maintain the static site
 
-`site/index.html` is the landing page. Keep the historical matrix timings in `site/site.js` aligned with [the measurement table](../docs/KUDA.md). The displayed examples are illustrative. To run a program in the browser open the [playground](../docs/PLAYGROUND.md).
+`site/index.html` is the landing page. The CPU and GPU charts in `site/home.js` use the [21 December median times](https://github.com/fasths-lang/FastHs/blob/cdc8a760a357cef92fefc330cd02e2b51024be0e/bench/release-dadbe4a/summary.csv). Keep the chart values, hardware details and report links together when updating measurements. To run a program in the browser open the [playground](../docs/PLAYGROUND.md).
 
 [Train a Transformer](../docs/LLM_FROM_SCRATCH.md) and [Qwen LoRA](../docs/QWEN_LORA.md) are the tutorial sources. The renderer uses `tools/guide.html` and rewrites local links to the project on GitHub. Rebuild after editing either the template or a tutorial.
 
@@ -13,6 +13,7 @@ python3 -m pip install markdown-it-py==3.0.0 Pygments==2.17.2
 python3 tools/render_guides.py
 python3 tools/render_guides.py --check
 python3 tests/test_preview_docs.py
+python3 tests/test_site.py
 python3 -m http.server 8713 --bind 127.0.0.1 --directory site
 ~~~
 

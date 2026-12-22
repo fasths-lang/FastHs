@@ -12,7 +12,9 @@ make test-kuda
 
 ## Reading the website chart
 
-The chart shows **archived** FP32 square matrix multiplication medians in milliseconds from nine runs on a Core i7-9750H and GeForce RTX 2060 6 GB under WSL2 Ubuntu 24.04. Resident inputs and operations including transfers answer different questions.
+The [website chart](../site/index.html#bench) uses the [December preview measurements](https://github.com/fasths-lang/FastHs/blob/cdc8a760a357cef92fefc330cd02e2b51024be0e/bench/release-dadbe4a/README.md) on a Core Ultra 9 285K and RTX 5070 Ti. Toggle transfers to see when copying data changes the result.
+
+The following table shows **archived** FP32 square matrix multiplication medians in milliseconds from nine runs on a Core i7-9750H and GeForce RTX 2060 6 GB under WSL2 Ubuntu 24.04. Resident inputs and operations including transfers answer different questions.
 
 | Side | CPU resident | GPU resident | CPU including copies | GPU including copies |
 |---:|---:|---:|---:|---:|

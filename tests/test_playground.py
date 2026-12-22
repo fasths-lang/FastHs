@@ -117,6 +117,40 @@ class Browser(unittest.TestCase):
         page.locator(".actions .primary").click()
         self.assertTrue(page.url.endswith("/playground.html"))
 
+    def test_site_motion_charts_and_design(self):
+        page = self.page
+        page.emulate_media(reduced_motion="no-preference")
+        page.goto((pg.SITE / "index.html").as_uri())
+        self.assertEqual(page.get_attribute(".motion", "aria-pressed"), "true")
+        page.click(".motion")
+        page.reload()
+        self.assertEqual(page.get_attribute(".motion", "aria-pressed"), "false")
+        page.click(".motion")
+        page.emulate_media(reduced_motion="reduce")
+        page.wait_for_selector(".motion:disabled")
+        self.assertEqual(page.locator(".emblem svg").evaluate(
+            "el => getComputedStyle(el).animationName"), "none")
+        for key in ("cpu", "hello", "gpu", "design"):
+            page.click(f'[data-show="{key}"]')
+            self.assertTrue(page.is_visible("#" + key))
+            self.assertTrue(page.is_visible(f'[data-about="{key}"]'))
+        self.assertEqual(page.locator("#workload option").count(), 11)
+        page.select_option("#workload", "sieve")
+        self.assertIn("12.372 ms", page.inner_text("#cpu-chart"))
+        self.assertIn("11.973 ms", page.inner_text("#cpu-chart"))
+        page.select_option("#size", "1024")
+        self.assertIn("42.41", page.inner_text("#verdict"))
+        page.check("#copies")
+        self.assertIn("5.69", page.inner_text("#verdict"))
+        page.select_option("#size", "32")
+        self.assertIn("CPU was", page.inner_text("#verdict"))
+        page.click('a[href="design.html"]')
+        for mode, count in (("flow", 7), ("api", 3), ("depth", 14)):
+            page.click(f'[data-mode="{mode}"]')
+            self.assertEqual(page.locator(".node:visible").count(), count)
+        page.click(".brand")
+        self.assertTrue(page.url.endswith("/index.html#features"))
+
     def test_native_and_browser(self):
         page = self.page
         for name, case in snapshot()["cases"].items():
@@ -191,6 +225,7 @@ class Browser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             html = Path(tmp) / "FastHs.html"
             pg.standalone(html)
+            self.assertNotIn('href="index.html"', html.read_text(encoding="utf-8"))
             page = self.page
             url = html.as_uri()
             page.goto(url + "#example=loop&build=plain&n=8")

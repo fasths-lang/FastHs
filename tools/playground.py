@@ -133,6 +133,8 @@ def javascript(bundle):
 
 def standalone(destination):
     page = (SITE / "playground.html").read_text(encoding="utf-8")
+    # A single-file export has no adjacent homepage.
+    page = page.replace('href="index.html"', 'href="https://fasths-lang.github.io/FastHs/"')
     css = (SITE / "playground.css").read_text(encoding="utf-8")
     page = page.replace('<link rel="stylesheet" href="playground.css">', f"<style>{css}</style>")
     logo = base64.b64encode((SITE / "mark.svg").read_bytes()).decode("ascii")

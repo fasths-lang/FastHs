@@ -1,4 +1,5 @@
 """Offline checks for the examples published on GitHub Pages."""
+from html import unescape
 import json
 from pathlib import Path
 import re
@@ -38,6 +39,39 @@ class Pages(unittest.TestCase):
             site_design.render(review.replace("Render.fhi", "private.fhi"))
         with self.assertRaises(ValueError):
             site_design.render(review + "/home/someone/example.hs")
+
+
+    def test_examples_are_copyable_sources(self):
+        home = (SITE / "index.html").read_text(encoding="utf-8")
+
+        def code(tag):
+            body = re.search(fr'<pre {tag}[^>]*><code>(.*?)</code>', home, re.S)[1]
+            return unescape(re.sub(r"<[^>]+>", "", body))
+
+        for key, path in [("hello", "bench/fasths/fib.hs"), ("design", "examples/design/Render.fhi")]:
+            self.assertEqual(code(f'id="{key}"'), (ROOT / path).read_text(encoding="utf-8").strip())
+        for key in ("hello", "design", "cpu", "gpu"):
+            name = re.search(fr'<pre id="{key}" data-file="([^"]+)"', home)[1]
+            self.assertIn(name, code(f'data-shell="{key}"'))
+            self.assertIn(f'data-show="{key}"', home)
+            self.assertIn(f'data-about="{key}"', home)
+        self.assertIn("--recursion-limit=64 matrix.hs", code('data-shell="gpu"'))
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for key, language in [("win", "powershell"), ("unix", "sh")]:
+            snippet = re.search(fr'~~~{language}\n(.*?)~~~', readme, re.S)[1]
+            self.assertEqual(code(f'id="{key}"'), snippet.strip())
+
+    def test_local_assets_and_motion(self):
+        home = (SITE / "index.html").read_text(encoding="utf-8")
+        css = (SITE / "home.css").read_text(encoding="utf-8")
+        for asset in re.findall(r'url\("([^"]+)"\)', css):
+            self.assertTrue((SITE / asset).is_file(), asset)
+            if asset.endswith(".woff2"):
+                self.assertTrue((SITE / asset.replace(".woff2", "-license.txt")).is_file())
+        self.assertNotIn("icons.svg#", home)
+        self.assertIn("prefers-reduced-motion", css)
+        self.assertNotRegex(home, r'<script[^>]+src="https?://')
+        self.assertEqual(len(set(re.findall(' id="([^"]+)"', home))), home.count(' id="'))
 
 
 if __name__ == "__main__":
