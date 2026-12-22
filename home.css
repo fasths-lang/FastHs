@@ -74,22 +74,26 @@ svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColo
 .sky,.orbit { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 .sky { mask-image: linear-gradient(180deg,transparent,#000 11% 95%,transparent); user-select: none }
 .orbit { stroke: none; overflow: visible }
+/* Match the fixed 530 × 520 moon on the 1774 × 887 backdrop. Only the mark moves. */
 .emblem {
-  position: absolute; width: 18.95%; aspect-ratio: 17/12; top: 41.83%; left: 73.79%;
-  transform: translate(-50%,-50%); color: #07101b;
+  position: absolute; width: 29.88%; aspect-ratio: 530/520; top: 41.83%; left: 73.79%;
+  display: grid; place-items: center; transform: translate(-50%,-50%); border-radius: 50%;
+  appearance: none; touch-action: manipulation;
 }
-.emblem svg { width: 100%; height: 100%; stroke: none; overflow: visible }
+.emblem svg { width: 63.42%; height: auto; stroke: none; overflow: visible; pointer-events: none }
+[data-motion]:disabled { cursor: default }
 .echo { opacity: .33; transform: translateX(-3px) }
 .fringe { opacity: 0 }
 .trails { opacity: .59 }
 .stars,.constellation a > svg,.release svg { filter: drop-shadow(0 0 5px #ffb862bb) }
 @media(prefers-reduced-motion:no-preference) {
   /* Independent periods keep the silhouette moving as the two afterimages cross. */
-  .moving .emblem svg { animation: vibrate 314ms ease-in-out infinite }
-  .moving .echo { animation: exposure 69ms ease-in-out infinite alternate }
-  .moving .fringe { animation: exposure 47ms ease-in-out infinite alternate-reverse; opacity: .24 }
-  .moving .trails { animation: trail 131ms ease-in-out infinite alternate }
-  .moving .stars { animation: shimmer 4.5s ease-in-out infinite alternate }
+  .emblem svg { animation: vibrate 214ms ease-in-out infinite }
+  .echo { animation: exposure 49ms ease-in-out infinite alternate }
+  .fringe { animation: exposure 37ms ease-in-out infinite alternate-reverse; opacity: .24 }
+  .trails { animation: trail 103ms ease-in-out infinite alternate }
+  .stars { animation: shimmer 4.5s ease-in-out infinite alternate }
+  body:not(.moving) :is(.emblem svg, .echo, .fringe, .trails, .stars) { animation-play-state: paused }
 }
 @keyframes vibrate {
   0%, 100% { transform: translate(-1.05%, 0) }
