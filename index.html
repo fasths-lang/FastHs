@@ -3,209 +3,352 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FastHs · A strict Haskell dialect for native programs</title>
-  <meta name="description" content="Try FastHs, a strict Haskell dialect with a self-hosted compiler that checks stack bounds on linked native programs.">
+  <meta name="theme-color" content="#04111d">
+  <title>FastHs · Strict Haskell with checked native stacks</title>
+  <meta name="description" content="Run FastHs examples, inspect a native stack bound and review a typed design in 3D. Explore the self-hosted Haskell dialect built on LLVM.">
+  <meta property="og:title" content="FastHs · Strict Haskell with checked native stacks">
+  <meta property="og:description" content="Try the playground and explore compiler-checked design graphs, parallel code and GPU computing.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://fasths-lang.github.io/FastHs/assets/nightfall.webp">
+  <link rel="canonical" href="https://fasths-lang.github.io/FastHs/">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css">
+  <link rel="preload" href="assets/kaushan-script.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/nightfall.webp" as="image">
+  <link rel="stylesheet" href="home.css">
   <script src="site.js" defer></script>
-  <script src="waves.js" defer></script>
+  <script src="home.js" defer></script>
 </head>
 <body class="home">
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#features">Skip to examples</a>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="sun" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+  </symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M20.5 14a9 9 0 0 1-10.6-11 9.2 9.2 0 1 0 10.6 11Z"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+  <symbol id="github" viewBox="0 0 24 24">
+    <path stroke="none" fill="currentColor" d="M12 .8a11.5 11.5 0 0 0-3.63 22.41c.57.1.78-.25.78-.55l-.01-2.14c-3.18.7-3.85-1.35-3.85-1.35-.52-1.32-1.28-1.67-1.28-1.67-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.76 2.68 1.25 3.34.96.11-.74.4-1.25.72-1.54-2.54-.29-5.22-1.27-5.22-5.66 0-1.25.45-2.27 1.18-3.08-.11-.29-.51-1.46.12-3.04 0 0 .97-.31 3.16 1.18a11 11 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.63 1.58.23 2.75.12 3.04.73.81 1.18 1.83 1.18 3.08 0 4.4-2.68 5.36-5.24 5.65.41.36.78 1.06.78 2.14l-.01 3.13c0 .31.2.66.79.55A11.5 11.5 0 0 0 12 .8Z"/>
+  </symbol>
+  <symbol id="up-right" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14q6-2 10 1 4-3 10-1V5q-6-1.5-10 1v14"/></symbol>
+  <symbol id="lambda" viewBox="0 0 24 24"><path d="M4.5 3H7q2 0 3 2.5l6 13Q17 21 19 21h1M4 21l7.65-12"/></symbol>
+  <symbol id="layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7Zm10 10-10 5-10-5m20 5-10 5-10-5"/></symbol>
+  <symbol id="chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/></symbol>
+  <symbol id="network" viewBox="0 0 24 24"><circle cx="12" cy="4" r="2.5"/><circle cx="12" cy="20" r="2.5"/><circle cx="4" cy="12" r="2.5"/><circle cx="20" cy="12" r="2.5"/><path d="m5.8 10.2 4.4-4.4m3.6 0 4.4 4.4m0 3.6-4.4 4.4m-3.6 0-4.4-4.4M12 7v10"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9q0 1 2 1"/></symbol>
+  <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9-1h7"/></symbol>
+  <defs>
+    <g id="spark" fill="currentColor" stroke="none">
+      <path d="M0-19 Q1-1.6 4-1.2 L15 0 4 1.2Q1 1.6 0 19Q-1 1.6-4 1.2L-15 0 -4-1.2Q-1-1.6 0-19"/>
+      <circle r="2.3" fill="#fffbec"/>
+    </g>
+    <filter id="ink" x="-10%" y="-20%" width="120%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency=".24 .55" numOctaves="3" seed="22" result="paper"/>
+      <feDisplacementMap in="SourceGraphic" in2="paper" scale="2.8" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+</svg>
 <header class="top">
-  <nav class="wrap" aria-label="Main navigation">
-    <a class="brand" href="index.html"><img src="mark.svg" width="37" height="30" alt="">FastHs</a>
+  <nav class="frame" aria-label="Main navigation">
+    <a class="brand" href="index.html"><img src="mark.svg" alt="" width="38" height="27">FastHs</a>
     <div class="links" id="nav">
-      <a href="index.html">Overview</a>
-      <a href="index.html#features">Features</a>
-      <a href="llm.html">Train a Transformer</a>
-      <a href="qwen.html">Qwen LoRA</a>
+      <a href="#features">Examples</a>
+      <a href="#bench">Performance</a>
+      <a href="#guides">Guides</a>
+      <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/README.md">Docs <svg aria-hidden="true"><use href="#up-right"/></svg></a>
     </div>
     <div class="utilities">
-      <button class="theme" type="button" aria-label="Switch theme"><svg aria-hidden="true"><use href="icons.svg#sun"/></svg></button>
-      <a class="github" href="https://github.com/fasths-lang/FastHs"><svg aria-hidden="true"><use href="icons.svg#github"/></svg>GitHub<svg aria-hidden="true"><use href="icons.svg#up-right"/></svg></a>
-      <button class="menu" type="button" aria-controls="nav" aria-expanded="false" aria-label="Navigation menu"><svg aria-hidden="true"><use href="icons.svg#menu"/></svg></button>
+      <button type="button" class="motion" aria-label="Logo animation" aria-pressed="false" title="Logo animation">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m5-8v12m5-16v20m5-16v12m5-8v4"/><path class="slash" d="M2 2l20 20"/></svg>
+      </button>
+      <a class="github" href="https://github.com/fasths-lang/FastHs"><svg aria-hidden="true"><use href="#github"/></svg> GitHub <svg aria-hidden="true"><use href="#up-right"/></svg></a>
+      <button type="button" class="menu" aria-controls="nav" aria-expanded="false" aria-label="Navigation menu"><svg aria-hidden="true"><use href="#menu"/></svg></button>
     </div>
   </nav>
 </header>
 <main id="main">
-  <section class="hero">
-    <div class="wrap">
-      <div class="art" aria-hidden="true">
-        <canvas></canvas>
-        <img class="prism" src="prism.svg" width="540" height="440" alt="">
+  <section class="hero" aria-labelledby="title">
+    <div class="landscape" aria-hidden="true">
+      <img class="sky" src="assets/nightfall.webp" alt="" width="1774" height="887" fetchpriority="high">
+      <svg class="orbit" viewBox="0 0 1774 887" fill="none">
+        <defs>
+          <linearGradient id="arc" x2="1" y2=".22">
+            <stop stop-color="#edab60" stop-opacity=".05"/><stop offset=".23" stop-color="#f6d7a0"/>
+            <stop offset=".63" stop-color="#ffd298"/><stop offset="1" stop-color="#dc9148" stop-opacity=".15"/>
+          </linearGradient>
+          <clipPath id="far-side">
+            <path clip-rule="evenodd" d="M0 0h1774v887H0Z M1044 371a265 260 0 1 0 530 0a265 260 0 1 0-530 0"/>
+          </clipPath>
+        </defs>
+        <g stroke="url(#arc)" stroke-width="1">
+          <g clip-path="url(#far-side)">
+            <ellipse transform="rotate(-23 1309 371)" cx="1309" cy="371" rx="456" ry="155" opacity=".73"/>
+            <circle cx="1309" cy="371" r="292" opacity=".25" stroke-dasharray="1 7"/>
+          </g>
+          <g transform="rotate(-23 1309 371)">
+            <path d="M853 371a456 155 0 0 0 912 0" opacity=".75"/>
+            <path d="M849 371a460 163 0 0 0 920 0" stroke-width=".55" opacity=".4"/>
+          </g>
+          <path d="M614 745Q972 590 1104 95M639 746Q996 592 1107 102" opacity=".26" stroke-width=".65"/>
+        </g>
+        <g class="stars" color="#ffdda1">
+          <use href="#spark" transform="translate(971 608) scale(.77)"/>
+          <use href="#spark" transform="translate(1616 359) scale(.95)"/>
+          <use href="#spark" transform="translate(1001 250) scale(.54)"/>
+          <use href="#spark" transform="translate(840 408) scale(.38)"/>
+          <use href="#spark" transform="translate(1164 600) scale(.4)"/>
+          <use href="#spark" transform="translate(1580 167) scale(.46)"/>
+        </g>
+      </svg>
+      <div class="emblem">
+        <svg viewBox="0 0 340 240" fill="none">
+          <defs>
+            <path id="glyph" d="M0 240 80 120 0 0h60l80 120-80 120ZM80 240l80-120L80 0h60l160 240h-60l-50-75-50 75ZM273.2 170l-26.54-40H340v40ZM233.32 110l-26.66-40H340v40Z"/>
+            <linearGradient id="ink-tone" x2=".3" y2="1"><stop stop-color="#14141b"/><stop offset="1" stop-color="#020b13"/></linearGradient>
+            <linearGradient id="rush"><stop stop-color="#350b0b" stop-opacity="0"/><stop offset="1" stop-color="#180c14"/></linearGradient>
+          </defs>
+          <g class="trails" fill="url(#rush)">
+            <path d="M-103 24 21 20l2 5ZM-61 111 78 108l1 3ZM-108 217 26 212l-1 4ZM-27 196 125 191l-3 5ZM-175 62 130 60l3 3ZM-59 155 66 152l-5 5ZM-47 18 101 16v1ZM-85 186l138-5v2ZM-186 130 71 127v2Z"/>
+            <path d="M-40 45 33 44v2ZM-150 142l217-4v6ZM-128 229 25 225l-3 5ZM34 92l121-4v4ZM-92 97l166-3 3 4ZM-163 172l217-2v1ZM235 139h130v1Z"/>
+          </g>
+          <use href="#glyph" class="echo" fill="#571d15"/>
+          <use href="#glyph" fill="url(#ink-tone)" stroke="#130f16" stroke-width=".95" filter="url(#ink)"/>
+          <path d="M-13 69l80-1 M-51 199l91-1M72 15l40 1M38 162l46-2M135 46l55-1M195 207l62 2M275 145l100 1" stroke="#ef4d24" stroke-width="1.3" opacity=".62"/>
+        </svg>
       </div>
-      <div class="intro">
-        <a class="license" href="https://github.com/fasths-lang/FastHs/blob/main/LICENSE"><i></i>Open source <span>·</span> Apache 2.0</a>
-        <h1>FastHs</h1>
-        <p class="headline">Strict Haskell. <strong>Checked stacks.</strong></p>
-        <p class="lead">FastHs compiles a strict dialect of Haskell to native code via LLVM. Before it writes an executable, it checks how much stack the linked program can use.</p>
-        <div class="actions">
-          <a class="primary" href="playground.html">Playground<svg aria-hidden="true"><use href="icons.svg#arrow"/></svg></a>
-          <a class="secondary" href="#start"><svg aria-hidden="true"><use href="icons.svg#book"/></svg>Quick start</a>
+    </div>
+    <div class="frame intro">
+      <p class="release"><svg aria-hidden="true" viewBox="-20 -20 40 40"><use href="#spark"/></svg> Public preview <span></span> v0.5.0-rc.1</p>
+      <h1 id="title"><span>FastHs</span><i aria-hidden="true">λ</i></h1>
+      <p class="headline">Strict Haskell. <em>Checked stacks.</em></p>
+      <p class="lead">Compile to native code with LLVM. FastHs checks how much stack the linked program can use before you run it.</p>
+      <div class="actions">
+        <a class="primary" href="playground.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M5 4a1.15 1.15 0 0 1 1.8-1L21 11a1.15 1.15 0 0 1 0 2L6.8 21A1.15 1.15 0 0 1 5 20Z"/></svg>Open playground</a>
+        <a class="secondary" href="#start">Get started <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+    </div>
+    <nav class="constellation frame" aria-label="Jump to a code example">
+      <svg class="route" aria-hidden="true" viewBox="0 0 1200 100" preserveAspectRatio="none">
+        <path d="M-190 90Q-75 44 18 44C158 44 214 9 334 18S497 71 643 54S853 28 959 32Q1102 39 1370 0"/>
+        <g><circle cx="166" cy="31" r="2"/><circle cx="486" cy="45" r="2"/><circle cx="802" cy="37" r="2"/><circle cx="1095" cy="32" r="2"/></g>
+      </svg>
+      <a href="#features" data-show="hello"><svg aria-hidden="true" viewBox="-20 -20 40 40"><use href="#spark"/></svg><span>Stack bounds <svg aria-hidden="true"><use href="#up-right"/></svg></span></a>
+      <a href="#features" data-show="design"><svg aria-hidden="true" viewBox="-20 -20 40 40"><use href="#spark"/></svg><span>Interface design <svg aria-hidden="true"><use href="#up-right"/></svg></span></a>
+      <a href="#features" data-show="cpu"><svg aria-hidden="true" viewBox="-20 -20 40 40"><use href="#spark"/></svg><span>Parallel CPU <svg aria-hidden="true"><use href="#up-right"/></svg></span></a>
+      <a href="#features" data-show="gpu"><svg aria-hidden="true" viewBox="-20 -20 40 40"><use href="#spark"/></svg><span>GPU compute <svg aria-hidden="true"><use href="#up-right"/></svg></span></a>
+    </nav>
+  </section>
+  <section id="features" class="frame section">
+    <p class="kicker"><svg aria-hidden="true" viewBox="-20 -20 40 40"><use href="#spark"/></svg> Language examples</p>
+    <div class="title-row">
+      <h2>Inside FastHs</h2>
+      <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/LANGUAGE.md">Language reference <svg aria-hidden="true"><use href="#up-right"/></svg></a>
+    </div>
+    <div class="showcase">
+      <div class="chooser">
+        <div class="examples" role="group" aria-label="Example">
+          <button type="button" aria-controls="hello" aria-pressed="true"><svg aria-hidden="true"><use href="#lambda"/></svg> Stack bounds<svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <button type="button" aria-controls="design" aria-pressed="false"><svg aria-hidden="true"><use href="#network"/></svg> Interface design<svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <button type="button" aria-controls="cpu" aria-pressed="false"><svg aria-hidden="true"><use href="#chip"/></svg> Parallel CPU<svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <button type="button" aria-controls="gpu" aria-pressed="false"><svg aria-hidden="true"><use href="#layers"/></svg> GPU compute<svg aria-hidden="true"><use href="#arrow"/></svg></button>
         </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="wrap section" id="features">
-    <div class="section-title">
-      <h2>Features</h2>
-      <a class="more" href="https://github.com/fasths-lang/FastHs/blob/main/docs/LANGUAGE.md">Language reference<svg aria-hidden="true"><use href="icons.svg#up-right"/></svg></a>
-    </div>
-    <div class="features">
-      <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/LANGUAGE.md">
-        <svg aria-hidden="true"><use href="icons.svg#lambda"/></svg>
-        <h3>Strict by default</h3>
-        <p>Use pattern matching and algebraic data types. The compiler infers types and specializes higher-order functions.</p>
-      </a>
-      <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/DESIGN.md">
-        <svg aria-hidden="true"><use href="icons.svg#layers"/></svg>
-        <h3>Scoped storage</h3>
-        <p>Use withRegion to set a budget and free objects together. FastHs manages these objects without a tracing collector.</p>
-      </a>
-      <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/CONCURRENCY.md">
-        <svg aria-hidden="true"><use href="icons.svg#chip"/></svg>
-        <h3>Parallel execution</h3>
-        <p>Use parMap and parFoldMap to split work across a thread pool. The compiler checks shared writes and region use.</p>
-      </a>
-      <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/KUDA.md">
-        <svg aria-hidden="true"><use href="icons.svg#network"/></svg>
-        <h3>GPU computing</h3>
-        <p>Use the same KUDA tensor operations on a supported NVIDIA GPU or a CPU. Try attention, gradients and parameter updates.</p>
-      </a>
-    </div>
-  </section>
-
-  <section class="wrap section" id="start">
-    <div class="section-title">
-      <h2>Quick start</h2>
-      <a class="more" href="https://github.com/fasths-lang/FastHs/blob/main/docs/BOOTSTRAP.md">How it bootstraps<svg aria-hidden="true"><use href="icons.svg#up-right"/></svg></a>
-    </div>
-    <div class="start-grid">
-      <div>
-        <h3>01 <span>Build the compiler</span></h3>
-        <p>Build from the bundled LLVM IR seed with Python 3.9+, pip, Make, gzip and LLVM. On Linux x86-64 use Clang 18+, opt and GNU objdump. On macOS install Xcode Command Line Tools and put Homebrew LLVM on PATH.</p>
-        <div class="code-block shell">
-          <div class="code-header">
-            <div class="tabs" aria-label="Choose a platform">
-              <button aria-pressed="true" aria-controls="unix">Linux / macOS</button>
-              <button aria-pressed="false" aria-controls="win">Windows</button>
-            </div>
-            <button data-copy class="copy-btn">Copy</button>
+        <div class="details" aria-live="polite">
+          <div data-about="hello">
+            <p>FastHs turns this recurrence into a loop at <code>-O2</code>. Switch to <code>-O0</code> in the playground to see why the native stack check refuses the recursive build.</p>
+            <a href="playground.html">Run in playground <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+            <a href="https://github.com/fasths-lang/FastHs/blob/main/bench/fasths/fib.hs">View source <svg aria-hidden="true"><use href="#up-right"/></svg></a>
           </div>
-          <pre id="unix" tabindex="0"><code>git clone https://github.com/fasths-lang/FastHs.git
-cd FastHs
-make verify-deps
-make</code></pre>
-          <pre id="win" tabindex="0" hidden><code>git clone https://github.com/fasths-lang/FastHs.git
-cd FastHs
-python -m pip install --only-binary=:all: --target build/verify-python -r tools/verify/requirements.txt
-.\bootstrap\build.ps1</code></pre>
-        </div>
-        <p id="windows-note" hidden>Windows x64 requires Python 3.10+, pip, LLVM with Clang, lld-link and llvm-objdump, Visual Studio C++ Build Tools and the Windows SDK.</p>
-        <h3>02 <span>Compile and run</span></h3>
-        <p>Save the selected example as <code>hello.hs</code> in the repository root and run these commands.</p>
-        <div class="code-block shell">
-          <div class="code-header"><span id="shell-name">Shell</span><button data-copy class="copy-btn">Copy</button></div>
-          <pre tabindex="0"><code id="run">bin/fhs -O2 hello.hs -o hello
-./hello</code></pre>
+          <div data-about="design" hidden>
+            <p>Declare types and signatures first. Then compare two checked designs in 3D. Follow the input to <code>toneMap</code> to see which version skips denoising.</p>
+            <a href="design.html">Explore the 3D graph <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+            <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/SPEC_DESIGN.md">Design guide <svg aria-hidden="true"><use href="#up-right"/></svg></a>
+          </div>
+          <div data-about="cpu" hidden>
+            <p>Reserve a 1 MiB region and split the work across up to four workers. FastHs can fuse the map and sum, so it can skip storing the intermediate list.</p>
+            <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/CONCURRENCY.md">Read about parallelism <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+            <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/DESIGN.md">Memory model <svg aria-hidden="true"><use href="#up-right"/></svg></a>
+          </div>
+          <div data-about="gpu" hidden>
+            <p>Square a 2 × 2 matrix on a supported NVIDIA GPU or the CPU. KUDA manages device memory. The list printer needs a recursion limit.</p>
+            <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/KUDA.md">Build with KUDA <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+            <a href="llm.html">Train a Transformer <svg aria-hidden="true"><use href="#up-right"/></svg></a>
+          </div>
         </div>
       </div>
-      <div>
+      <div class="editor">
         <div class="code-block example">
-          <div class="code-header">
-            <div class="tabs" aria-label="Choose an example">
-              <button aria-pressed="true" aria-controls="hello">Recursion</button>
-              <button aria-pressed="false" aria-controls="cpu">Parallel CPU</button>
-              <button aria-pressed="false" aria-controls="gpu">KUDA</button>
-            </div>
-            <button data-copy class="copy-btn">Copy</button>
-          </div>
-          <pre id="hello" tabindex="0"><code class="language-haskell"><span class="kw">module</span> Main <span class="kw">where</span>
+          <div class="code-header"><span id="file"><svg aria-hidden="true"><use href="#terminal"/></svg><span>fib.hs</span></span><button type="button" data-copy class="copy-btn">Copy</button></div>
+          <pre id="hello" data-file="fib.hs" data-result="6765" data-label="Input 20" tabindex="0"><code><span class="kw">module</span> <span class="type">Fib</span> <span class="kw">where</span>
 
 <span class="fn">fib</span> <span class="op">::</span> <span class="type">Int</span> <span class="op">-&gt;</span> <span class="type">Int</span>
 <span class="fn">fib</span> <span class="num">0</span> <span class="op">=</span> <span class="num">0</span>
 <span class="fn">fib</span> <span class="num">1</span> <span class="op">=</span> <span class="num">1</span>
-<span class="fn">fib</span> n <span class="op">=</span> fib (n <span class="op">-</span> <span class="num">1</span>) <span class="op">+</span> fib (n <span class="op">-</span> <span class="num">2</span>)
+<span class="fn">fib</span> n <span class="op">=</span> fib (n - <span class="num">1</span>) <span class="op">+</span> fib (n - <span class="num">2</span>)
 
 <span class="fn">main</span> <span class="op">::</span> <span class="type">IO</span> ()
-<span class="fn">main</span> <span class="op">=</span> withRegion (<span class="num">1024</span> <span class="op">*</span> <span class="num">1024</span>) <span class="op">$</span> <span class="kw">do</span>
-  printInt (fib <span class="num">20</span>)</code></pre>
-          <pre id="cpu" hidden tabindex="0"><code class="language-haskell"><span class="kw">module</span> Main <span class="kw">where</span>
+<span class="fn">main</span> <span class="op">=</span> <span class="kw">do</span>
+  n <span class="op">&lt;-</span> <span class="fn">readInt</span>
+  <span class="fn">printInt</span> (fib n)</code></pre>
+          <pre id="design" data-file="Render.fhi" data-result="clean → raw" data-label="One changed input" tabindex="0" hidden><code><span class="kw">module</span> <span class="type">Render</span> <span class="kw">where</span>
 
-<span class="kw">import</span> Control.Concurrent
+<span class="kw">data</span> <span class="type">Scene</span>
+<span class="kw">data</span> <span class="type">Camera</span>
+<span class="kw">data</span> <span class="type">Linear</span>
+<span class="kw">data</span> <span class="type">Guides</span>
+<span class="kw">data</span> <span class="type">Frame</span>
+
+<span class="fn">scene</span>      <span class="op">::</span> <span class="type">Int</span> <span class="op">-&gt;</span> <span class="type">Int</span> <span class="op">-&gt;</span> <span class="type">Int</span> <span class="op">-&gt;</span> <span class="type">Scene</span>
+<span class="fn">camera</span>     <span class="op">::</span> <span class="type">Int</span> <span class="op">-&gt;</span> <span class="type">Camera</span>
+<span class="fn">trace</span>      <span class="op">::</span> <span class="type">Scene</span> <span class="op">-&gt;</span> <span class="type">Camera</span> <span class="op">-&gt;</span> <span class="type">Linear</span>
+<span class="fn">guides</span>     <span class="op">::</span> <span class="type">Scene</span> <span class="op">-&gt;</span> <span class="type">Guides</span>
+<span class="fn">denoise</span>    <span class="op">::</span> <span class="type">Linear</span> <span class="op">-&gt;</span> <span class="type">Guides</span> <span class="op">-&gt;</span> <span class="type">Linear</span>
+<span class="fn">toneMap</span>    <span class="op">::</span> <span class="type">Linear</span> <span class="op">-&gt;</span> <span class="type">Frame</span>
+<span class="fn">frameValue</span> <span class="op">::</span> <span class="type">Frame</span> <span class="op">-&gt;</span> <span class="type">Int</span></code></pre>
+          <pre id="cpu" data-file="squares.hs" data-result="333833500" data-label="Expected output" tabindex="0" hidden><code><span class="kw">module</span> <span class="type">Main</span> <span class="kw">where</span>
+
+<span class="kw">import</span> <span class="type">Control</span>.<span class="type">Concurrent</span>
 
 <span class="fn">main</span> <span class="op">::</span> <span class="type">IO</span> ()
-<span class="fn">main</span> <span class="op">=</span> withRegion (<span class="num">1024</span> <span class="op">*</span> <span class="num">1024</span>) <span class="op">$</span> <span class="kw">do</span>
-  <span class="kw">let</span> squares <span class="op">=</span> parMap <span class="num">4</span> (<span class="fn">\</span>x <span class="op">-&gt;</span> x <span class="op">*</span> x) [<span class="num">1</span><span class="op">..</span><span class="num">1000</span>]
-  printInt (sum squares)</code></pre>
-          <pre id="gpu" hidden tabindex="0"><code class="language-haskell"><span class="kw">module</span> Main <span class="kw">where</span>
+<span class="fn">main</span> <span class="op">=</span> <span class="fn">withRegion</span> (<span class="num">1024</span> <span class="op">*</span> <span class="num">1024</span>) <span class="op">$</span> <span class="kw">do</span>
+  <span class="kw">let</span> squares <span class="op">=</span> <span class="fn">parMap</span> <span class="num">4</span> (<span class="op">\</span>x <span class="op">-&gt;</span> x <span class="op">*</span> x) [<span class="num">1</span>..<span class="num">1000</span>]
+  <span class="fn">printInt</span> (sum squares)</code></pre>
+          <pre id="gpu" data-file="matrix.hs" data-result="[7.0,10.0,15.0,22.0]" data-label="Expected output" tabindex="0" hidden><code><span class="kw">module</span> <span class="type">Main</span> <span class="kw">where</span>
 
-<span class="kw">import</span> Control.KUDA
+<span class="kw">import</span> <span class="type">Control</span>.<span class="type">KUDA</span>
 
 <span class="fn">main</span> <span class="op">::</span> <span class="type">IO</span> ()
-<span class="fn">main</span> <span class="op">=</span> withRegion (<span class="num">1024</span> <span class="op">*</span> <span class="num">1024</span>) <span class="op">$</span> withKUDA <span class="op">$</span> <span class="kw">do</span>
-  a <span class="op">&lt;-</span> upload <span class="num">2</span> <span class="num">2</span> [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>, <span class="num">4</span>]
-  b <span class="op">&lt;-</span> matmul a a
-  xs <span class="op">&lt;-</span> download b
-  putStrLn (strFromChars (show xs))</code></pre>
-          <div class="output"><span><svg aria-hidden="true"><use href="icons.svg#terminal"/></svg>Expected output</span><output id="result">6765</output></div>
+<span class="fn">main</span> <span class="op">=</span> <span class="fn">withRegion</span> (<span class="num">1024</span> <span class="op">*</span> <span class="num">1024</span>) <span class="op">$</span> <span class="fn">withKUDA</span> <span class="op">$</span> <span class="kw">do</span>
+  a <span class="op">&lt;-</span> <span class="fn">upload</span> <span class="num">2</span> <span class="num">2</span> [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>, <span class="num">4</span>]
+  b <span class="op">&lt;-</span> <span class="fn">matmul</span> a a
+  xs <span class="op">&lt;-</span> <span class="fn">download</span> b
+  <span class="fn">putStrLn</span> (str<span class="type">FromChars</span> (show xs))</code></pre>
+          <div class="output"><span id="label">Input 20</span><output id="result">6765</output></div>
         </div>
-        <p id="explain">Two base cases and one recursive rule define Fibonacci. At -O2 the compiler recognizes this recurrence and emits a loop.</p>
-        <p>The build also includes the fhsi interactive shell, fhsfmt formatter and fhsls language server.</p>
+        <details class="commands">
+          <summary>Run locally <span>Linux / WSL2</span></summary>
+          <p>After <a href="#start">building FastHs</a>, save the sample at the repository root using the filename above.</p>
+          <div class="code-block">
+            <div class="code-header"><span>Shell</span><button type="button" data-copy class="copy-btn">Copy</button></div>
+            <pre data-shell="hello" tabindex="0"><code>bin/fhs -O2 fib.hs -o build/fib
+echo 20 | build/fib</code></pre>
+            <pre data-shell="design" tabindex="0" hidden><code>bin/fhs design check Render.fhi
+make design-demo</code></pre>
+            <pre data-shell="cpu" tabindex="0" hidden><code>bin/fhs -O2 squares.hs -o build/squares
+build/squares</code></pre>
+            <pre data-shell="gpu" tabindex="0" hidden><code>make kuda
+bin/fhs -O2 --recursion-limit=64 matrix.hs -o build/matrix
+build/matrix</code></pre>
+          </div>
+        </details>
       </div>
     </div>
   </section>
 
-  <section class="wrap section" id="bench">
-    <div class="section-title">
-      <h2>CPU and GPU measurements</h2>
-      <a class="more" href="https://github.com/fasths-lang/FastHs/blob/main/docs/KUDA.md">Method<svg aria-hidden="true"><use href="icons.svg#up-right"/></svg></a>
+  <section class="frame section" id="bench">
+    <p class="kicker"><svg aria-hidden="true" viewBox="-20 -20 40 40"><use href="#spark"/></svg> Performance</p>
+    <div class="title-row">
+      <h2>Measured on real inputs</h2>
+      <a href="https://github.com/fasths-lang/FastHs/blob/cdc8a760a357cef92fefc330cd02e2b51024be0e/bench/release-dadbe4a/README.md">Read the full report <svg aria-hidden="true"><use href="#up-right"/></svg></a>
     </div>
-    <div class="benchmark">
-      <div class="chart">
-        <div class="bar-head">
-          <label>FP32 matrix size
+    <p class="context">FastHs <code>dadbe4a</code> · Intel Core Ultra 9 285K · RTX 5070 Ti · Ubuntu 24.04 on WSL2</p>
+    <div class="measurements">
+      <article>
+        <h3>Single-core programs</h3>
+        <p>Across 11 large inputs, FastHs took 34.54% less time than Rattle by geometric mean. The prime sieve favored Rattle.</p>
+        <label class="choose">Workload
+          <select id="workload">
+            <option value="collatz">Collatz · 400,000</option>
+            <option value="gcd">Greatest common divisor · 800,003</option>
+            <option value="sieve">Prime sieve · 2,000,003</option>
+            <option value="dot">Generated dot product · 2,000,003</option>
+            <option value="histogram">Histogram · 16,000,003</option>
+            <option value="levenshtein">Edit distance · 5,003</option>
+            <option value="matrix">Matrix product · 384</option>
+            <option value="sort" selected>Sorting · 800,003</option>
+            <option value="integral">Numerical integration · 16,000,003</option>
+            <option value="pipeline">Periodic pipeline · 3,000,003</option>
+            <option value="lower_bound">Lower bound · 500,003</option>
+          </select>
+        </label>
+        <div id="cpu-chart" class="chart" aria-live="polite"></div>
+        <p class="fine">Whole-process medians of 45 runs in batch A, x86-64-v3. Rust uses release settings. The 11 cases exclude the separate zlib and startup tests.</p>
+      </article>
+      <article>
+        <h3>GPU matrix multiplication</h3>
+        <p>Compare FP32 square products. For small inputs, starting a GPU operation can take longer than computing on the CPU.</p>
+        <div class="choose">
+          <label>Size
             <select id="size">
-              <option>32</option><option>128</option><option>512</option><option selected>1024</option>
+              <option value="32">32 × 32</option>
+              <option value="128">128 × 128</option>
+              <option value="512">512 × 512</option>
+              <option value="1024" selected>1024 × 1024</option>
             </select>
           </label>
           <label><input type="checkbox" id="copies"> Include transfers</label>
         </div>
         <div aria-live="polite">
-          <div class="bar"><label>CPU</label><div><i style="width:100%"></i></div><b>40.3662 ms</b></div>
-          <div class="bar"><label>GPU</label><div><i style="width:14.55%"></i></div><b>5.8751 ms</b></div>
+          <div class="chart" id="gpu-chart"></div>
+          <p id="verdict"></p>
         </div>
-      </div>
-      <div class="bench-note">
-        <strong id="ratio">6.87×</strong>
-        <h3>CPU time / GPU time</h3>
-        <p id="verdict">The GPU was faster for resident 1024 × 1024 matrices.</p>
-        <p>Historical medians of nine runs of one FastHs program on a Core i7-9750H and RTX 2060 6 GB under Ubuntu 24.04 on WSL2.</p>
-      </div>
+        <p class="fine">Medians of 15 synchronized KUDA runs. Transfers include copying matrices to and from the device.</p>
+      </article>
     </div>
-    <p class="note">Transfers and initialization matter. In a separate 600-step TinyGPT run the GPU training loop was 1.27× faster, yet the full job took 1,035 ms on GPU and 763 ms on CPU.</p>
+    <a class="data-link" href="https://github.com/fasths-lang/FastHs/blob/cdc8a760a357cef92fefc330cd02e2b51024be0e/bench/release-dadbe4a/summary.csv">See all 1,110 measurements <svg aria-hidden="true"><use href="#up-right"/></svg></a>
   </section>
 
-  <section class="wrap section" id="guides">
-    <div class="section-title"><h2>Model tutorials</h2></div>
+  <section class="frame section" id="start">
+    <p class="kicker"><svg aria-hidden="true" viewBox="-20 -20 40 40"><use href="#spark"/></svg> Get started</p>
+    <div class="title-row"><h2>Build your first program</h2><a href="https://github.com/fasths-lang/FastHs/blob/main/docs/BOOTSTRAP.md">Bootstrap guide <svg aria-hidden="true"><use href="#up-right"/></svg></a></div>
+    <div class="installation">
+      <div>
+        <p>FastHs builds itself from the included LLVM IR seed. You can start without GHC. Python and Z3 run at build time.</p>
+        <p id="unix-note">Use Git, Python 3.9+, pip, Make, gzip and LLVM. Linux x86-64 needs Clang 18+, opt, GNU objdump and a hard stack limit of at least 256 MiB. On macOS install Xcode Command Line Tools and add Homebrew LLVM to PATH.</p>
+        <p id="windows-note" hidden>Use Git, Python 3.10+, pip, LLVM for MSVC with lld-link and llvm-objdump, Visual Studio C++ Build Tools and the Windows SDK on Windows x64.</p>
+        <a href="https://github.com/fasths-lang/FastHs#when-is-stack-overflow-impossible">Stack check assumptions <svg aria-hidden="true"><use href="#up-right"/></svg></a>
+      </div>
+      <div class="code-block install">
+        <div class="code-header">
+          <div class="platforms" role="group" aria-label="Build platform">
+            <button type="button" aria-pressed="true" aria-controls="unix">Linux / macOS</button>
+            <button type="button" aria-pressed="false" aria-controls="win">Windows</button>
+          </div>
+          <button type="button" data-copy class="copy-btn">Copy</button>
+        </div>
+        <pre id="unix" tabindex="0"><code>git clone https://github.com/fasths-lang/FastHs.git
+cd FastHs
+make verify-deps
+make
+bin/fhs -O2 bench/fasths/fib.hs -o build/fib
+echo 20 | build/fib</code></pre>
+        <pre id="win" tabindex="0" hidden><code>git clone https://github.com/fasths-lang/FastHs.git
+cd FastHs
+python -m pip install --only-binary=:all: --target build/verify-python -r tools/verify/requirements.txt
+.\bootstrap\build.ps1
+.\bin\fhs.exe -O2 bench/fasths/fib.hs -o build/fib.exe
+20 | .\build\fib.exe</code></pre>
+        <div class="output"><span>Expected output</span><code>6765</code></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="frame section" id="guides">
+    <p class="kicker"><svg aria-hidden="true" viewBox="-20 -20 40 40"><use href="#spark"/></svg> Guides</p>
+    <div class="title-row"><h2>Build with FastHs</h2><a href="https://github.com/fasths-lang/FastHs/blob/main/docs/README.md">All documentation <svg aria-hidden="true"><use href="#up-right"/></svg></a></div>
     <div class="lessons">
-      <a href="llm.html">
-        <div class="eyebrow">01 <i></i> AI.LLM</div>
-        <h3>Train a small Transformer</h3>
-        <p>Implement causal attention, backpropagation and Adam. Train a small language model and check that its saved weights reproduce a sample.</p>
-        <span>Read tutorial<svg aria-hidden="true"><use href="icons.svg#arrow"/></svg></span>
-      </a>
-      <a href="qwen.html">
-        <div class="eyebrow">02 <i></i> AI.Qwen</div>
-        <h3>Fine-tune Qwen3.5-2B with LoRA</h3>
-        <p>Freeze the text backbone and train a small adapter on a GPU with 6 GB of memory. Evaluate it on held-out support tickets.</p>
-        <span>Read tutorial<svg aria-hidden="true"><use href="icons.svg#arrow"/></svg></span>
-      </a>
+      <a href="llm.html"><small>01 &nbsp; / &nbsp; AI.LLM</small><h3>Train a small Transformer <svg aria-hidden="true"><use href="#arrow"/></svg></h3><p>Build causal attention and an Adam optimizer, then verify a generated sample after reloading the model.</p></a>
+      <a href="qwen.html"><small>02 &nbsp; / &nbsp; AI.Qwen</small><h3>Fine-tune Qwen with LoRA <svg aria-hidden="true"><use href="#arrow"/></svg></h3><p>Freeze the backbone of Qwen3.5-2B and train a small adapter on a GPU with 6 GB of memory.</p></a>
     </div>
   </section>
 </main>
-<footer><div class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="28" height="24" alt="">FastHs</a><a href="https://github.com/fasths-lang/FastHs/blob/main/LICENSE">Apache 2.0</a><a href="#main">Back to top ↑</a></div></footer>
+<footer><div class="frame">
+  <a class="brand" href="#main"><img src="mark.svg" width="30" height="22" alt="">FastHs</a>
+  <a href="https://github.com/fasths-lang/FastHs/blob/main/LICENSE">Apache 2.0</a>
+  <a href="assets/credits.txt">Credits</a>
+  <button class="theme" type="button" aria-label="Switch theme"><svg aria-hidden="true"><use href="#sun"/></svg><span>Reading theme</span></button>
+  <a href="#main">Back to top ↑</a>
+</div></footer>
 </body>
 </html>

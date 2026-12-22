@@ -1,0 +1,17 @@
+FastHs website credits
+
+The FastHs mark adapts the Haskell logo by Darrin A. Thompson and Jeffrey
+Wheeler, with a new palette and an animated, ink-colored version on the homepage.
+The source artwork and reuse terms are available from Wikimedia Commons.
+https://commons.wikimedia.org/wiki/File:Haskell-Logo.svg
+
+Nightfall is an original background illustration generated with OpenAI image
+generation for FastHs. The constellations and the motion of the mark are drawn
+separately on the page.
+
+The fonts are local Latin subsets distributed by Fontsource under the SIL
+Open Font License 1.1. The full notices are in this directory.
+
+Kaushan Script  ·  @fontsource/kaushan-script 5.3.1  ·  kaushan-script-license.txt
+Manrope  ·  @fontsource-variable/manrope 5.3.2  ·  manrope-license.txt
+Source Serif 4  ·  @fontsource-variable/source-serif-4 5.3.2  ·  source-serif-4-license.txt
