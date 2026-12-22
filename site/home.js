@@ -1,28 +1,30 @@
 'use strict';
 
 (() => {
-  const motion = $('.motion');
+  const controls = all('[data-motion]');
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
-  function setMotion(enabled) {
+  let enabled = true;
+  try { enabled = localStorage.getItem('fasths-motion') !== 'off'; } catch {}
+
+  function syncMotion() {
     const on = enabled && !preference.matches;
     document.body.classList.toggle('moving', on);
-    motion.setAttribute('aria-pressed', String(on));
-    motion.disabled = preference.matches;
-    motion.title = preference.matches ? 'Your system has reduced motion enabled'
-      : (on ? 'Pause logo animation' : 'Animate logo');
+    for (const control of controls) {
+      control.setAttribute('aria-pressed', String(on));
+      control.disabled = preference.matches;
+      control.title = preference.matches ? 'Your system has reduced motion enabled'
+        : (on ? 'Pause logo animation' : 'Resume logo animation');
+    }
   }
-  function syncMotion() {
-    let enabled = true;
-    try { enabled = localStorage.getItem('fasths-motion') !== 'off'; } catch {}
-    setMotion(enabled);
+
+  function toggleMotion() {
+    enabled = !enabled;
+    syncMotion();
+    try { localStorage.setItem('fasths-motion', enabled ? 'on' : 'off'); } catch {}
   }
-  syncMotion();
+  for (const control of controls) control.addEventListener('click', toggleMotion);
   preference.addEventListener('change', syncMotion);
-  motion.addEventListener('click', () => {
-    const on = motion.getAttribute('aria-pressed') !== 'true';
-    setMotion(on);
-    try { localStorage.setItem('fasths-motion', on ? 'on' : 'off'); } catch {}
-  });
+  syncMotion();
 
   function select(group, id) {
     for (const button of all('button', group)) {

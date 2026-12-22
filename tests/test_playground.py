@@ -147,6 +147,45 @@ class Browser(unittest.TestCase):
             self.assertTrue(spans)
             self.assertGreater(min(spans), 1, width)
         page.click(".motion")
+        self.assertEqual(logo.evaluate("el => getComputedStyle(el).animationPlayState"), "paused")
+
+    def test_click_logo_to_pause_and_resume(self):
+        page = self.page
+        page.emulate_media(reduced_motion="no-preference")
+        page.goto((pg.SITE / "index.html").as_uri())
+        button = page.locator(".emblem")
+        self.assertEqual(button.evaluate("el => el.tagName"), "BUTTON")
+        self.assertFalse(button.evaluate("el => Boolean(el.closest('[aria-hidden=true]'))"))
+        logo = button.locator("svg")
+        # Four full swings per cycle. Keep the rate above the old 12.7 Hz.
+        self.assertLess(logo.evaluate("el => el.getAnimations()[0].effect.getTiming().duration"), 250)
+        for width in (1440, 393):
+            page.set_viewport_size({"width": width, "height": 850})
+            button.click()
+            self.assertEqual(button.get_attribute("aria-pressed"), "false")
+            self.assertEqual(page.get_attribute(".motion", "aria-pressed"), "false")
+            frozen = logo.evaluate("""async el => {
+                const layers = el.getAnimations({subtree: true});
+                await Promise.all(layers.map(a => a.ready));
+                const times = layers.map(a => a.currentTime);
+                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                return layers.length > 0 && layers.every((a, i) =>
+                    a.playState === "paused" && times[i] === a.currentTime);
+            }""")
+            self.assertTrue(frozen)
+            button.click()
+            self.assertEqual(button.get_attribute("aria-pressed"), "true")
+            self.assertEqual(page.get_attribute(".motion", "aria-pressed"), "true")
+            self.assertTrue(logo.evaluate(
+                "el => el.getAnimations({subtree:true}).every(a => a.playState === 'running')"))
+        button.press("Space")
+        page.reload()
+        self.assertEqual(button.get_attribute("aria-pressed"), "false")
+        page.click(".motion")
+        self.assertEqual(button.get_attribute("aria-pressed"), "true")
+        page.emulate_media(reduced_motion="reduce")
+        page.wait_for_selector(".emblem:disabled")
+        self.assertEqual(button.get_attribute("aria-pressed"), "false")
         self.assertEqual(logo.evaluate("el => el.getAnimations({subtree:true}).length"), 0)
 
     def test_site_motion_charts_and_design(self):
