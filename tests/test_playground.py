@@ -258,7 +258,7 @@ class Browser(unittest.TestCase):
                 self.assertTrue(page.locator(".constellation a").evaluate_all("""links => {
                     const boxes = links.map(link => link.getBoundingClientRect());
                     return boxes.every((box, i) => box.right <= innerWidth &&
-                        (!i || boxes[i-1].right <= box.left));
+                        (!i || boxes[i-1].right + 6 <= box.left));
                 }"""), width)
         for key in ("cpu", "hello", "gpu", "design"):
             page.click(f'[data-show="{key}"]')
