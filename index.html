@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#04111d">
   <title>FastHs · Strict Haskell with explicit effects and checked stacks</title>
-  <meta name="description" content="Run FastHs examples, explore effect rows, inspect a native stack bound and review a typed design in 3D. Built on LLVM.">
+  <meta name="description" content="Try FastHs in the browser, explore effect rows and checked native stacks, or check the Launchpad PPA for Ubuntu 24.04 LTS (amd64).">
   <meta property="og:title" content="FastHs · Strict Haskell with explicit effects and checked stacks">
-  <meta property="og:description" content="Try the effect system in the playground and explore compiler-checked design graphs, parallel code and GPU computing.">
+  <meta property="og:description" content="Explore FastHs effects, 3D design graphs and GPU computing. Find the Ubuntu 24.04 LTS (amd64) PPA on Launchpad.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://fasths-lang.github.io/FastHs/assets/nightfall.webp">
   <link rel="canonical" href="https://fasths-lang.github.io/FastHs/">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="preload" href="assets/kaushan-script.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/nightfall.webp" as="image">
-  <link rel="stylesheet" href="home.css?v=5">
+  <link rel="stylesheet" href="home.css?v=6">
   <script src="site.js" defer></script>
   <script src="home.js?v=3" defer></script>
 </head>
@@ -123,7 +123,7 @@
       </button>
     </div>
     <div class="frame intro">
-      <p class="release"><svg aria-hidden="true" viewBox="-20 -20 40 40"><use href="#spark"/></svg> Public preview <span></span> v0.5.0-rc.1</p>
+      <p class="release"><svg aria-hidden="true" viewBox="-20 -20 40 40"><use href="#spark"/></svg> Public preview v0.5.0-rc.1 <span></span> <a href="#ubuntu">Ubuntu PPA <svg aria-hidden="true"><use href="#arrow"/></svg></a></p>
       <h1 id="title"><span>FastHs</span><i aria-hidden="true">λ</i></h1>
       <p class="headline">Strict Haskell. <em>Checked stacks.</em></p>
       <p class="lead">FastHs checks your effect signatures, compiles with LLVM and verifies stack bounds after linking.</p>
@@ -253,7 +253,7 @@
         </div>
         <details class="commands">
           <summary>Run locally <span>Linux / WSL2</span></summary>
-          <p>After <a href="#start">building FastHs</a>, save the sample at the repository root using the filename above.</p>
+          <p>After <a href="#source">building FastHs from source</a>, save the sample at the repository root using the filename above.</p>
           <div class="code-block">
             <div class="code-header"><span>Shell</span><button type="button" data-copy class="copy-btn">Copy</button></div>
             <pre data-shell="hello" tabindex="0"><code>bin/fhs -O2 fib.hs -o build/fib
@@ -328,12 +328,31 @@ build/matrix</code></pre>
 
   <section class="frame section" id="start">
     <p class="kicker"><svg aria-hidden="true" viewBox="-20 -20 40 40"><use href="#spark"/></svg> Get started</p>
-    <div class="title-row"><h2>Build your first program</h2><a href="https://github.com/fasths-lang/FastHs/blob/main/docs/BOOTSTRAP.md">Bootstrap guide <svg aria-hidden="true"><use href="#up-right"/></svg></a></div>
-    <div class="installation">
+    <div class="title-row"><h2>Install FastHs</h2></div>
+    <div class="installation" id="ubuntu">
       <div>
+        <h3>Ubuntu 24.04 LTS <small>amd64</small></h3>
+        <p>The FastHs PPA on Launchpad includes the compiler, interactive shell, formatter and language server.</p>
+        <p>Before adding the PPA, check that the <strong>Noble</strong> package is marked <strong>Published</strong> and the amd64 build succeeded.</p>
+        <a href="https://launchpad.net/~rng0/+archive/ubuntu/fasths/+packages">Check packages on Launchpad <svg aria-hidden="true"><use href="#up-right"/></svg></a>
+      </div>
+      <div class="code-block install">
+        <div class="code-header"><span>ppa:rng0/fasths</span><button type="button" data-copy class="copy-btn">Copy</button></div>
+        <pre id="ppa" tabindex="0"><code>sudo add-apt-repository ppa:rng0/fasths
+sudo apt update
+sudo apt install fasths
+fhs --version
+fhsi -q -e '6 * 7'</code></pre>
+        <div class="output"><span>Expected REPL result</span><code>42</code></div>
+      </div>
+    </div>
+    <div class="installation" id="source">
+      <div>
+        <h3>Build from source</h3>
         <p>FastHs builds itself from the included LLVM IR seed. You can start without GHC. Python and Z3 run at build time.</p>
         <p id="unix-note">Use Git, Python 3.9+, pip, Make, gzip and LLVM. Linux x86-64 needs Clang 18+, opt, GNU objdump and a hard stack limit of at least 256 MiB. On macOS install Xcode Command Line Tools and add Homebrew LLVM to PATH.</p>
         <p id="windows-note" hidden>Use Git, Python 3.10+, pip, LLVM for MSVC with lld-link and llvm-objdump, Visual Studio C++ Build Tools and the Windows SDK on Windows x64.</p>
+        <a href="https://github.com/fasths-lang/FastHs/blob/main/docs/BOOTSTRAP.md">Bootstrap guide <svg aria-hidden="true"><use href="#up-right"/></svg></a>
         <a href="https://github.com/fasths-lang/FastHs#when-is-stack-overflow-impossible">Stack check assumptions <svg aria-hidden="true"><use href="#up-right"/></svg></a>
       </div>
       <div class="code-block install">
