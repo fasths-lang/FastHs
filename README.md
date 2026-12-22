@@ -47,6 +47,26 @@ come from the corresponding Linux x86-64 builds. On Linux you can also
 
 ## Quick start
 
+### Ubuntu 24.04 LTS (amd64)
+
+The FastHs [Launchpad PPA](https://launchpad.net/~rng0/+archive/ubuntu/fasths)
+packages the compiler, REPL, formatter and language server. Check the
+[package list](https://launchpad.net/~rng0/+archive/ubuntu/fasths/+packages)
+for a **Published** Noble package with a successful amd64 build before adding the PPA.
+
+~~~bash
+sudo add-apt-repository ppa:rng0/fasths
+sudo apt update
+sudo apt install fasths
+fhs --version
+fhsi -q -e '6 * 7'
+~~~
+
+The last command prints `42`. If `add-apt-repository` is missing, install
+`software-properties-common` first.
+
+### Build from source
+
 Build from the LLVM IR seed in this repository. No GHC installation is required.
 Python and Z3 run at build time. The resulting application runs without them.
 

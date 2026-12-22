@@ -163,6 +163,36 @@ class Browser(unittest.TestCase):
             self.assertEqual(download.value.path().read_bytes().decode(), case["source"])
             self.assertEqual(page.inner_text("#answer"), expected(key, case["initial"], "optimized"))
 
+    def test_ubuntu_install_and_source_copy_are_independent(self):
+        page = self.page
+        page.emulate_media(reduced_motion="reduce")
+        page.goto((pg.SITE / "index.html").as_uri())
+        page.evaluate("""Object.defineProperty(navigator, 'clipboard', {
+            value: {writeText: async text => { window.copied = text; }}
+        })""")
+        page.evaluate("document.fonts.ready")
+        for width in (320, 375, 721, 861, 1280, 1440, 1920):
+            page.set_viewport_size({"width": width, "height": 820})
+            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+            self.assertTrue(page.locator("#ppa").evaluate("el => el.scrollWidth <= el.clientWidth"))
+            # The rotated FastHs wordmark extends into the line above it on wide screens.
+            self.assertTrue(page.locator('.release a').evaluate("""link => {
+                const r = link.getBoundingClientRect();
+                return [.1, .5, .9].every(x => [.1, .5, .9].every(y =>
+                    link.contains(document.elementFromPoint(r.x + x*r.width, r.y + y*r.height))));
+            }"""), width)
+        page.click('.release a[href="#ubuntu"]')
+        page.wait_for_url("**/index.html#ubuntu")
+        self.assertTrue(page.is_visible('#ubuntu a[href$="/+packages"]'))
+        self.assertEqual(page.inner_text("#ubuntu .output code"), "42")
+        for key in ("win", "unix"):
+            page.click(f'button[aria-controls="{key}"]')
+            page.click("#source [data-copy]")
+            self.assertEqual(page.evaluate("window.copied"), page.text_content(f"#{key} code"))
+            page.click("#ubuntu [data-copy]")
+            self.assertEqual(page.evaluate("window.copied"), page.text_content("#ppa code"))
+            self.assertEqual(page.inner_text("#source .output code"), "6765")
+
     def test_logo_moves_throughout_the_cycle_without_hover(self):
         page = self.page
         page.emulate_media(reduced_motion="no-preference")

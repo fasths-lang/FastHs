@@ -60,9 +60,27 @@ class Pages(unittest.TestCase):
             self.assertIn(f'data-about="{key}"', home)
         self.assertIn("--recursion-limit=64 matrix.hs", code('data-shell="gpu"'))
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        for key, language in [("win", "powershell"), ("unix", "sh")]:
+        for key, language in [("ppa", "bash"), ("win", "powershell"), ("unix", "sh")]:
             snippet = re.search(fr'~~~{language}\n(.*?)~~~', readme, re.S)[1]
             self.assertEqual(code(f'id="{key}"'), snippet.strip())
+
+    def test_ubuntu_ppa_is_scoped_to_the_published_target(self):
+        home = (SITE / "index.html").read_text(encoding="utf-8")
+        listing = "https://launchpad.net/~rng0/+archive/ubuntu/fasths/+packages"
+        for meta in ('name="description"', 'property="og:description"'):
+            description = re.search(fr'<meta {meta} content="([^"]+)"', home)[1]
+            self.assertIn("Ubuntu", description)
+            self.assertIn("PPA", description)
+        ubuntu = home.split('id="ubuntu"', 1)[1].split('id="source"', 1)[0]
+        for text in (listing, "24.04 LTS", "amd64", "Noble", "Published"):
+            self.assertIn(text, ubuntu)
+        self.assertIn(listing, (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn('href="#ubuntu"', home)
+        commands = re.search(r'<pre id="ppa"[^>]*><code>(.*?)</code>', ubuntu, re.S)[1]
+        self.assertEqual(commands.splitlines(), [
+            "sudo add-apt-repository ppa:rng0/fasths", "sudo apt update",
+            "sudo apt install fasths", "fhs --version", "fhsi -q -e '6 * 7'",
+        ])
 
     def test_local_assets_and_motion(self):
         home = (SITE / "index.html").read_text(encoding="utf-8")
