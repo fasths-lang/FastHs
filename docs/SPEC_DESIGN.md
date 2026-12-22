@@ -2,6 +2,8 @@
 
 Use the front end to check interfaces before their bodies exist. Human-reviewed composition stays in ordinary FastHs. The graph is a generated view of that source.
 
+[Open the interactive 3D example](https://fasths-lang.github.io/FastHs/design.html). Compare the two inputs to `toneMap`. Both have type `Linear`, but one bypasses the denoising step. Select an edge to inspect the connection.
+
 Build FastHs first and keep the tool directory beside the compiler. The design client needs Python 3.10+. For a full example with Clang and verification dependencies installed, run `make design-demo` or `python -B examples/design/run.py` on Windows. Open `build/spec-design/Interface.html` to assemble a sketch, `Delivery.html` for the checked composition, `Compare.html` to compare a one-edge change in 3D and `Exposure.html` for a scalar proof. The [VS Code command](../editors/vscode/README.md) opens a review for a saved file.
 
 ```sh

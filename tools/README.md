@@ -20,3 +20,11 @@ python3 -m http.server 8713 --bind 127.0.0.1 --directory site
 Run `make design-demo` followed by `python3 -B tools/site_design.py` to refresh the [interactive review](../site/design.html). Check the one changed input in 3D Layers before publishing.
 
 For the separate WebAssembly artifact follow [Rebuild and test](../docs/PLAYGROUND.md#rebuild-and-test). Serve only the files in `site/`.
+
+[GitHub Pages](https://fasths-lang.github.io/FastHs/) serves the root of the `gh-pages` branch. Edit `site/` on the source branch. Once the tested changes are committed and pushed, use a full clone to publish that directory alone.
+
+~~~sh
+git subtree push --prefix=site origin gh-pages
+~~~
+
+Check the Pages deployment in Actions and load the published examples at the project URL. Keep asset paths relative so the site also works below `/FastHs/`.

@@ -55,6 +55,13 @@ class PreviewDocs(unittest.TestCase):
             if path.suffix == ".html":
                 self.assertIn('<html lang="en"', data, path.name)
 
+    def test_online_examples_link_to_published_files(self):
+        base = "https://fasths-lang.github.io/FastHs/"
+        for name in ("", "playground.html", "design.html"):
+            self.assertIn("(" + base + name + ")", README)
+            self.assertTrue((ROOT / "site" / (name or "index.html")).is_file())
+        self.assertTrue((ROOT / "site/.nojekyll").is_file())
+
     def test_website_links(self):
         base = "https://github.com/fasths-lang/FastHs/"
         for page in (ROOT / "site").glob("*.html"):

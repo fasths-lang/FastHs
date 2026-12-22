@@ -1,6 +1,7 @@
 # FastHs Playground
 
-Open **[site/playground.html](../site/playground.html)** from a downloaded
+Open the [online playground](https://fasths-lang.github.io/FastHs/playground.html) or use
+**[site/playground.html](../site/playground.html)** from a downloaded
 checkout in a browser with WebAssembly and BigInt support. GitHub's file
 viewer displays the HTML source. No account, build, server or network
 connection is needed for the examples.

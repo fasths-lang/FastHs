@@ -2,7 +2,7 @@
 
 **A strict Haskell dialect that checks the stack usage of linked native programs.**
 
-[Playground](docs/PLAYGROUND.md) · [Quick start](#quick-start) · [Language](docs/LANGUAGE.md) · [Benchmarks](#performance) · [Documentation](docs/README.md)
+[Website](https://fasths-lang.github.io/FastHs/) · [Playground](https://fasths-lang.github.io/FastHs/playground.html) · [3D design review](https://fasths-lang.github.io/FastHs/design.html) · [Quick start](#quick-start) · [Language](docs/LANGUAGE.md) · [Benchmarks](#performance) · [Documentation](docs/README.md)
 
 FastHs is a self-hosted compiler in public preview (0.5.0-rc.1). It specializes higher-order functions, manages
 dynamic data in explicit regions and emits LLVM IR. FastHs-managed objects
