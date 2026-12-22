@@ -117,6 +117,38 @@ class Browser(unittest.TestCase):
         page.locator(".actions .primary").click()
         self.assertTrue(page.url.endswith("/playground.html"))
 
+    def test_logo_moves_throughout_the_cycle_without_hover(self):
+        page = self.page
+        page.emulate_media(reduced_motion="no-preference")
+        page.goto((pg.SITE / "index.html").as_uri())
+        logo = page.locator(".emblem svg")
+        for width in (1440, 393):
+            page.set_viewport_size({"width": width, "height": 850})
+            self.assertFalse(logo.evaluate("el => el.matches(':hover')"))
+            # Seek the CSS timeline in 17 ms steps so a slow CI host cannot hide a long rest.
+            spans = logo.evaluate("""async el => {
+                const [motion] = el.getAnimations();
+                await motion.ready;
+                const {duration, iterations} = motion.effect.getTiming();
+                if (iterations !== Infinity || motion.playState !== 'running') return [];
+                motion.pause();
+                const spans = [];
+                for (let t = 0; t < duration; t += 100) {
+                    const offsets = [];
+                    for (let sample = 0; sample < 200; sample += 17) {
+                        motion.currentTime = t + sample;
+                        offsets.push(new DOMMatrix(getComputedStyle(el).transform).m41);
+                    }
+                    spans.push(Math.max(...offsets) - Math.min(...offsets));
+                }
+                motion.play();
+                return spans;
+            }""")
+            self.assertTrue(spans)
+            self.assertGreater(min(spans), 1, width)
+        page.click(".motion")
+        self.assertEqual(logo.evaluate("el => el.getAnimations({subtree:true}).length"), 0)
+
     def test_site_motion_charts_and_design(self):
         page = self.page
         page.emulate_media(reduced_motion="no-preference")

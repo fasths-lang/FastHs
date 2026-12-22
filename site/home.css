@@ -80,29 +80,34 @@ svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColo
 }
 .emblem svg { width: 100%; height: 100%; stroke: none; overflow: visible }
 .echo { opacity: .33; transform: translateX(-3px) }
+.fringe { opacity: 0 }
 .trails { opacity: .59 }
 .stars,.constellation a > svg,.release svg { filter: drop-shadow(0 0 5px #ffb862bb) }
 @media(prefers-reduced-motion:no-preference) {
-  .moving .emblem svg { animation: vibrate 5.2s linear infinite }
-  .moving .echo { animation: exposure 5.2s linear infinite }
-  .moving .trails { animation: trail 5.2s ease-in-out infinite }
+  /* Independent periods keep the silhouette moving as the two afterimages cross. */
+  .moving .emblem svg { animation: vibrate 314ms ease-in-out infinite }
+  .moving .echo { animation: exposure 69ms ease-in-out infinite alternate }
+  .moving .fringe { animation: exposure 47ms ease-in-out infinite alternate-reverse; opacity: .24 }
+  .moving .trails { animation: trail 131ms ease-in-out infinite alternate }
   .moving .stars { animation: shimmer 4.5s ease-in-out infinite alternate }
-  .moving .emblem:hover svg { animation-duration: 2.2s }
 }
 @keyframes vibrate {
-  0%, 7%, 11%, 100% { transform: translateX(0) }
-  1%, 3%, 5% { transform: translateX(-2.1px) }
-  2%, 4%, 6% { transform: translateX(2.1px) }
-  9% { transform: translateX(-.65px) }
+  0%, 100% { transform: translate(-1.05%, 0) }
+  11% { transform: translate(1.15%, .18%) }
+  24% { transform: translate(-.82%, -.13%) }
+  38% { transform: translate(1.25%, .08%) }
+  50% { transform: translate(-1.12%, -.16%) }
+  62% { transform: translate(.89%, .19%) }
+  74% { transform: translate(-.96%, -.12%) }
+  88% { transform: translate(1.14%, .08%) }
 }
 @keyframes exposure {
-  0%, 12%, 100% { opacity: .33; transform: translateX(-3px) }
-  2%, 5% { opacity: .34; transform: translateX(-15px) }
-  3%, 7% { opacity: .22; transform: translateX(9px) }
+  from { transform: translateX(-5.6%) }
+  to { transform: translateX(4.3%) }
 }
 @keyframes trail {
-  0%, 15%, 100% { opacity: .52; transform: translateX(0) }
-  5% { opacity: .94; transform: translateX(-7px) }
+  from { transform: translateX(-6%); opacity: .55 }
+  to { transform: translateX(2%); opacity: .86 }
 }
 @keyframes shimmer { from { opacity: .55 } to { opacity: 1 } }
 .intro {
