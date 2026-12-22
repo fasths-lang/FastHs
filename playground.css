@@ -35,6 +35,7 @@ svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width:
 header { border-bottom: 1px solid var(--line); background: #0d131e }
 header .wrap { height: 68px }
 h1 { font-size: 20px; letter-spacing: -.65px; gap: 11px }
+h1 a { color: inherit; display: inline-flex; align-items: center; gap: inherit }
 h1 span { color: #48576e; font-weight: 400 }
 nav { font-size: 13px; gap: 24px; color: #bdcce0 }
 nav a { gap: 3px }
