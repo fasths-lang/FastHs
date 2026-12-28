@@ -1186,9 +1186,11 @@ def fhsls_test(tmp):
         app_uri = app_hs.as_uri()
 
         # 1. initialize + initialized
-        send({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+        # JSON-RPC ids are opaque. Exercise integer preservation beyond binary64.
+        init_id = 9007199254740993
+        send({"jsonrpc": "2.0", "id": init_id, "method": "initialize",
               "params": {"rootUri": root_uri, "capabilities": {}}})
-        r_init, _ = recv_id(1)
+        r_init, _ = recv_id(init_id)
         caps = (r_init or {}).get("result", {}).get("capabilities", {})
         init_ok = (
             caps.get("documentSymbolProvider") is True

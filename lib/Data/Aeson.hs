@@ -40,7 +40,7 @@ import qualified Data.Map as M
 
 -- Full RFC 8259 JSON representation, parser, serializer, and aeson-style typeclasses.
 
-type Object = M.Map String Value
+type Object = [(String, Value)]
 type Array  = [Value]
 type Pair   = (String, Value)
 
@@ -49,9 +49,36 @@ data Value
   | Array Array
   | String String
   | Number Double
+  | ExactNumber Str
   | Bool Bool
   | Null
-  deriving (Eq)
+
+-- Compare nested objects without recursing through the pair instance.
+data Comparison = Values Value Value | Arrays Array Array | Objects Object Object
+
+instance Eq Value where
+  x == y =
+    let go [] = True
+        go (job:rest) = case job of
+          Values a b -> case a of
+            Null -> case b of { Null -> go rest; _ -> False }
+            Bool p -> case b of { Bool q -> if p == q then go rest else False; _ -> False }
+            String p -> case b of { String q -> if p == q then go rest else False; _ -> False }
+            Number p -> case b of { Number q -> if p == q then go rest else False; _ -> False }
+            ExactNumber p -> case b of { ExactNumber q -> if p == q then go rest else False; _ -> False }
+            Array p -> case b of { Array q -> go (Arrays p q:rest); _ -> False }
+            Object p -> case b of { Object q -> go (Objects p q:rest); _ -> False }
+          Arrays xs ys -> case xs of
+            [] -> if null ys then go rest else False
+            a:as -> case ys of
+              [] -> False
+              b:bs -> go (Values a b:Arrays as bs:rest)
+          Objects xs ys -> case xs of
+            [] -> if null ys then go rest else False
+            (k,a):as -> case ys of
+              [] -> False
+              (j,b):bs -> if k == j then go (Values a b:Objects as bs:rest) else False
+    in go [Values x y]
 
 instance Show Value where
   show = encode
@@ -74,6 +101,12 @@ instance Applicative Result where
 instance Monad Result where
   Error e   >>= _ = Error e
   Success a >>= k = k a
+  listMapM f xs =
+    let go [] acc = Success (reverse acc)
+        go (x:rest) acc = case f x of
+          Error e -> Error e
+          Success y -> go rest (y:acc)
+    in go xs []
 
 instance MonadFail Result where
   fail = Error
@@ -101,17 +134,27 @@ infixl 5 .!=
 k .= v = (k, toJSON v)
 
 object :: [Pair] -> Value
-object ps = Object (M.fromList ps)
+object ps = Object (ordered (reverse ps))
+
+-- Input is in reverse order. Keep the last occurrence of each decoded
+-- key, retaining source order among the surviving members.
+ordered :: [Pair] -> Object
+ordered pairs =
+  let go [] _ result = result
+      go (p@(k,_):ps) seen result =
+        if M.member k seen then go ps seen result
+        else go ps (M.insert k () seen) (p:result)
+  in go pairs M.empty []
 
 (.:) :: FromJSON a => Object -> String -> Parser a
 obj .: key =
-  case M.lookup key obj of
+  case lookup key obj of
     Nothing -> Error ("JSON key not found: " ++ show key)
     Just v  -> parseJSON v
 
 (.:?) :: FromJSON a => Object -> String -> Parser (Maybe a)
 obj .:? key =
-  case M.lookup key obj of
+  case lookup key obj of
     Nothing   -> Success Nothing
     Just Null -> Success Nothing
     Just v    -> fmap Just (parseJSON v)
@@ -137,6 +180,8 @@ withText nm _ v = Error ("expected String for " ++ nm ++ ", got " ++ valKind v)
 
 withNumber :: String -> (Double -> Parser a) -> Value -> Parser a
 withNumber _ f (Number d) = f d
+withNumber _ f (ExactNumber raw) =
+  if validNumber raw then f (fromDecimal raw) else Error "invalid JSON number"
 withNumber nm _ v = Error ("expected Number for " ++ nm ++ ", got " ++ valKind v)
 
 withBool :: String -> (Bool -> Parser a) -> Value -> Parser a
@@ -148,6 +193,7 @@ valKind (Object _) = "Object"
 valKind (Array _)  = "Array"
 valKind (String _) = "String"
 valKind (Number _) = "Number"
+valKind (ExactNumber _) = "Number"
 valKind (Bool _)   = "Bool"
 valKind Null       = "Null"
 
@@ -178,16 +224,34 @@ instance FromJSON Bool where
   parseJSON = withBool "Bool" Success
 
 instance ToJSON Int where
-  toJSON n = Number (fromIntegral n)
-
-instance FromJSON Int where
-  parseJSON = withNumber "Int" (\d -> Success (truncate d))
+  toJSON n = numberValue (showInt n)
 
 instance ToJSON Integer where
-  toJSON n = Number (fromIntegral n)
+  toJSON n = numberValue (showInteger n)
+
+-- Integer destinations accept decimal integer tokens. Reject fractions
+-- and overflow instead of truncating a rounded floating-point value.
+parseIntegral :: Value -> Parser Integer
+parseIntegral v =
+  let integer raw =
+        let n = strLen raw
+            digits i = i == n || (C.isDigit (strAt raw i) && digits (i+1))
+        in if validNumber raw && digits (if strAt raw 0 == '-' then 1 else 0)
+           then Success (integerFromStr raw) else Error "expected JSON integer"
+  in case v of
+    Number d -> integer (strFromChars (formatJsonNumber d))
+    ExactNumber raw -> integer raw
+    _ -> Error "expected JSON integer"
 
 instance FromJSON Integer where
-  parseJSON = withNumber "Integer" (\d -> Success (fromInt (truncate d)))
+  parseJSON = parseIntegral
+
+instance FromJSON Int where
+  parseJSON v = case parseIntegral v of
+    Error msg -> Error msg
+    Success n ->
+      let i = fromEnum n
+      in if fromInt i == n then Success i else Error "JSON integer outside Int range"
 
 instance ToJSON Double where
   toJSON = Number
@@ -251,11 +315,11 @@ instance (FromJSON a, FromJSON b, FromJSON c) => FromJSON (a, b, c) where
       _            -> Error "expected 3-element Array for 3-tuple")
 
 instance ToJSON a => ToJSON (M.Map String a) where
-  toJSON m = Object (M.map toJSON m)
+  toJSON m = Object (M.toList (M.map toJSON m))
 
 instance FromJSON a => FromJSON (M.Map String a) where
   parseJSON = withObject "Map" (\o -> do
-    pairs <- mapM (\(k, v) -> fmap (\x -> (k, x)) (parseJSON v)) (M.toList o)
+    pairs <- mapM (\(k, v) -> fmap (\x -> (k, x)) (parseJSON v)) o
     return (M.fromList pairs))
 
 -- =========================================================================
@@ -268,20 +332,17 @@ hex4 n =
   in [d 12, d 8, d 4, d 0]
 
 escapeJsonStr :: String -> String
-escapeJsonStr s = '"' : go s
-  where
-    go [] = "\""
-    go ('"'  : cs) = '\\' : '"'  : go cs
-    go ('\\' : cs) = '\\' : '\\' : go cs
-    go ('\b' : cs) = '\\' : 'b'  : go cs
-    go ('\f' : cs) = '\\' : 'f'  : go cs
-    go ('\n' : cs) = '\\' : 'n'  : go cs
-    go ('\r' : cs) = '\\' : 'r'  : go cs
-    go ('\t' : cs) = '\\' : 't'  : go cs
-    go (c : cs) =
-      let k = ord c
-      in if k < 32 then "\\u" ++ hex4 k ++ go cs
-         else c : go cs
+escapeJsonStr s =
+  let escape c = case c of
+        '"'  -> "\\\""
+        '\\' -> "\\\\"
+        '\b' -> "\\b"
+        '\f' -> "\\f"
+        '\n' -> "\\n"
+        '\r' -> "\\r"
+        '\t' -> "\\t"
+        _ -> if ord c < 32 then "\\u" ++ hex4 (ord c) else [c]
+  in "\"" ++ concatMap escape s ++ "\""
 
 formatJsonNumber :: Double -> String
 formatJsonNumber d
@@ -290,41 +351,54 @@ formatJsonNumber d
       show (truncate d :: Int)
   | otherwise = show d
 
-encode :: ToJSON a => a -> String
-encode = encodeVal . toJSON
+-- Use the Double constructor only if its compact rendering is identical.
+-- Never round long mantissas or parse an unbounded exponent for the DOM.
+numberValue :: Str -> Value
+numberValue raw =
+  if strLen raw > 17 then ExactNumber raw
+  else let d = fromDecimal raw
+       in if abs d <= 9007199254740992.0 && strEq (strFromChars (formatJsonNumber d)) raw
+          then Number d else ExactNumber raw
 
-encodeVal :: Value -> String
-encodeVal Null       = "null"
-encodeVal (Bool True)  = "true"
-encodeVal (Bool False) = "false"
-encodeVal (Number d) = formatJsonNumber d
-encodeVal (String s) = escapeJsonStr s
-encodeVal (Array xs) = "[" ++ L.intercalate "," (map encodeVal xs) ++ "]"
-encodeVal (Object m) =
-  let encPair (k, v) = escapeJsonStr k ++ ":" ++ encodeVal v
-  in "{" ++ L.intercalate "," (map encPair (M.toList m)) ++ "}"
+validNumber :: Str -> Bool
+validNumber raw = numberEnd raw 0 == strLen raw
+
+encode :: ToJSON a => a -> String
+encode = render False . toJSON
 
 encodePretty :: ToJSON a => a -> String
-encodePretty = go 0 . toJSON
-  where
-    sp n = replicate n ' '
-    go _ Null         = "null"
-    go _ (Bool True)  = "true"
-    go _ (Bool False) = "false"
-    go _ (Number d)   = formatJsonNumber d
-    go _ (String s)   = escapeJsonStr s
-    go _ (Array [])   = "[]"
-    go ind (Array xs) =
-      let inner = ind + 2
-          items = map (\v -> sp inner ++ go inner v) xs
-      in "[\n" ++ L.intercalate ",\n" items ++ "\n" ++ sp ind ++ "]"
-    go ind (Object m) =
-      case M.toList m of
-        [] -> "{}"
-        ps ->
-          let inner = ind + 2
-              items = map (\(k, v) -> sp inner ++ escapeJsonStr k ++ ": " ++ go inner v) ps
-          in "{\n" ++ L.intercalate ",\n" items ++ "\n" ++ sp ind ++ "}"
+encodePretty = render True . toJSON
+
+-- Each pending job either emits one value or resumes its container.
+-- Keep chunks in reverse order and copy them only once at the end.
+data Output = Emit Int Value | Items Int Array | Members Int Object | Comma
+
+render :: Bool -> Value -> String
+render pretty value =
+  let line n = if pretty then '\n' : replicate n ' ' else []
+      colon = if pretty then ": " else ":"
+      after rest job jobs = if null rest then job:jobs else Comma:job:jobs
+      go [] acc = concat (reverse acc)
+      go (job:jobs) acc = case job of
+        Comma -> go jobs (",":acc)
+        Emit n v -> case v of
+          Null -> go jobs ("null":acc)
+          Bool b -> go jobs ((if b then "true" else "false"):acc)
+          Number d -> go jobs (formatJsonNumber d:acc)
+          ExactNumber raw -> go jobs ((if validNumber raw then strToChars raw else "null"):acc)
+          String s -> go jobs (escapeJsonStr s:acc)
+          Array xs -> if null xs then go jobs ("[]":acc)
+                      else go (Items n xs:jobs) ("[":acc)
+          Object ps -> if null ps then go jobs ("{}":acc)
+                       else go (Members n ps:jobs) ("{":acc)
+        Items n xs -> case xs of
+          [] -> go jobs ("]":line n:acc)
+          v:rest -> go (Emit (n+2) v:after rest (Items n rest) jobs) (line (n+2):acc)
+        Members n ps -> case ps of
+          [] -> go jobs ("}":line n:acc)
+          (k,v):rest -> go (Emit (n+2) v:after rest (Members n rest) jobs)
+                           (colon:escapeJsonStr k:line (n+2):acc)
+  in go [Emit 0 value] []
 
 -- =========================================================================
 -- RFC 8259 JSON Parser (Fast Indexed Str Scanner)
@@ -343,8 +417,8 @@ hexVal c
 decodeValue :: String -> Either String Value
 decodeValue input = parseBytes (strFromChars input)
 
--- Parse borrowed byte slices. Keys and strings in the public Value are
--- decoded into character lists, so the tree retains no input buffer.
+-- Exact numeric slices share the input bytes. Keys and strings are
+-- decoded into character lists.
 decodeValueStr :: Str -> Either String Value
 decodeValueStr bs =
   if validUTF8 bs then parseBytes bs else Left "invalid UTF-8 in JSON input"
@@ -637,81 +711,71 @@ sumObjectColumns key names s =
        Just answer -> Right answer
        Nothing -> general ()
 
+-- Only an opening delimiter can accept an immediate close. After a
+-- comma the machine requires another value or a quoted member name.
+data Frame = InArray Array | InObject String Object
+data Input = NeedValue | NeedKey Object | Complete Value
+
 parseBytes :: Str -> Either String Value
 parseBytes bs =
   let n = strLen bs
-      skipWs i = if i < n && isJsonSpace (strAt bs i) then skipWs (i + 1) else i
-
-      parseStr i = case parseStringBytes bs i of
-        Left msg -> Left msg
-        Right (text,j) -> Right (strToChars text,j)
-
-      parseNum i = case numberEnd bs i of
-        -1 -> Left "invalid JSON number"
-        -2 -> Left "leading zero not allowed in JSON number"
-        -3 -> Left "expected digit after '.' in JSON number"
-        -4 -> Left "expected digit in exponent"
-        j -> Right (Number (fromDecimal (strSlice bs i (j-i))), j)
-
-      parseArr i0 =
-        let i1 = skipWs (i0 + 1)
-        in if i1 < n && strAt bs i1 == ']' then Right (Array [], i1 + 1)
-           else
-             -- Keep the loop's tail call outside the Either bind continuation.
-             -- Only descending into a nested value should charge another frame.
-             let go i acc = case parseVal i of
-                   Left msg -> Left msg
-                   Right (v, j0) ->
-                     let j = skipWs j0
-                     in if j >= n then Left "unterminated JSON array"
-                        else if strAt bs j == ']' then Right (Array (reverse (v : acc)), j + 1)
-                        else if strAt bs j == ',' then go (skipWs (j + 1)) (v : acc)
-                        else Left ("expected ',' or ']' in JSON array at offset " ++ show j)
-             in go i1 []
-
-      parseObj i0 =
-        let i1 = skipWs (i0 + 1)
-        in if i1 < n && strAt bs i1 == '}' then Right (Object M.empty, i1 + 1)
-           else
-             let go i acc =
-                   if i >= n || strAt bs i /= '"' then Left ("expected JSON object key at offset " ++ show i)
-                   else case parseStr i of
-                     Left msg -> Left msg
-                     Right (k, j0) ->
-                       let j1 = skipWs j0
-                       in if j1 >= n || strAt bs j1 /= ':' then Left ("expected ':' after JSON key at offset " ++ show j1)
-                          else case parseVal (skipWs (j1 + 1)) of
-                            Left msg -> Left msg
-                            Right (v, j2) ->
-                              let j3 = skipWs j2
-                                  acc1 = M.insert k v acc
-                              in if j3 >= n then Left "unterminated JSON object"
-                                 else if strAt bs j3 == '}' then Right (Object acc1, j3 + 1)
-                                 else if strAt bs j3 == ',' then go (skipWs (j3 + 1)) acc1
-                                 else Left ("expected ',' or '}' in JSON object at offset " ++ show j3)
-             in go i1 M.empty
-
-      matchLit i lit val =
-        let ln = strLen lit
-        in if i + ln <= n && strEq (strSlice bs i ln) lit then Right (val, i + ln)
-           else Left ("invalid JSON literal at offset " ++ show i)
-
-      parseVal i0 =
-        let i = skipWs i0
-        in if i >= n then Left "unexpected end of JSON input"
-           else case strAt bs i of
-                  '{' -> parseObj i
-                  '[' -> parseArr i
-                  '"' -> do { (s, j) <- parseStr i; Right (String s, j) }
-                  't' -> matchLit i "true"  (Bool True)
-                  'f' -> matchLit i "false" (Bool False)
-                  'n' -> matchLit i "null"  Null
-                  _   -> parseNum i
-  in do
-    (val, end0) <- parseVal 0
-    let end1 = skipWs end0
-    if end1 /= n then Left ("trailing characters after JSON value at offset " ++ show end1)
-    else Right val
+      ws i = if i < n && isJsonSpace (strAt bs i) then ws (i+1) else i
+      at i c = i < n && strAt bs i == c
+      failAt msg i = Left (msg ++ show i)
+      literal i lit v =
+        let len = strLen lit
+        in if len <= n-i && strEq (strSlice bs i len) lit then Right (v,i+len)
+           else failAt "invalid JSON literal at offset " i
+      scalar i = case strAt bs i of
+        '"' -> case parseStringBytes bs i of
+          Left msg -> Left msg
+          Right (s,j) -> Right (String (strToChars s),j)
+        't' -> literal i "true" (Bool True)
+        'f' -> literal i "false" (Bool False)
+        'n' -> literal i "null" Null
+        _ -> case numberEnd bs i of
+          -1 -> Left "invalid JSON number"
+          -2 -> Left "leading zero not allowed in JSON number"
+          -3 -> Left "expected digit after '.' in JSON number"
+          -4 -> Left "expected digit in exponent"
+          j -> Right (numberValue (strSlice bs i (j-i)),j)
+      go offset state stack =
+        let i = ws offset
+        in case state of
+          NeedValue ->
+            if i >= n then Left "unexpected end of JSON input"
+            else if at i '[' then
+              let j = ws (i+1)
+              in if at j ']' then go (j+1) (Complete (Array [])) stack
+                 else go j NeedValue (InArray []:stack)
+            else if at i '{' then
+              let j = ws (i+1)
+              in if at j '}' then go (j+1) (Complete (Object [])) stack
+                 else go j (NeedKey []) stack
+            else case scalar i of
+              Left msg -> Left msg
+              Right (v,j) -> go j (Complete v) stack
+          NeedKey pairs ->
+            if not (at i '"') then failAt "expected JSON object key at offset " i
+            else case parseStringBytes bs i of
+              Left msg -> Left msg
+              Right (key,end) ->
+                let j = ws end
+                in if at j ':' then go (j+1) NeedValue (InObject (strToChars key) pairs:stack)
+                   else failAt "expected ':' after JSON key at offset " j
+          Complete v -> case stack of
+            [] -> if i == n then Right v else failAt "trailing characters after JSON value at offset " i
+            frame:rest -> case frame of
+              InArray xs ->
+                if at i ']' then go (i+1) (Complete (Array (reverse (v:xs)))) rest
+                else if at i ',' then go (i+1) NeedValue (InArray (v:xs):rest)
+                else failAt "expected ',' or ']' in JSON array at offset " i
+              InObject key ps ->
+                let pairs = (key,v):ps
+                in if at i '}' then go (i+1) (Complete (Object (ordered pairs))) rest
+                   else if at i ',' then go (i+1) (NeedKey pairs) rest
+                   else failAt "expected ',' or '}' in JSON object at offset " i
+  in go 0 NeedValue []
 
 eitherDecodeStr :: FromJSON a => Str -> Either String a
 eitherDecodeStr s = do

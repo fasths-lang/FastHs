@@ -1,12 +1,11 @@
 module Main where
 
 import qualified Data.Aeson as J
-import qualified Data.Map as M
 import Signals
 
 coordinate :: String -> J.Object -> Double
-coordinate name obj = case M.lookup name obj of
-  Just (J.Number x) -> x
+coordinate name obj = case lookup name obj >>= J.parseMaybe J.parseJSON of
+  Just x -> x
   _ -> error "missing coordinate"
 
 average :: Int -> Double -> Double -> Double -> [J.Value] -> (Double, Double, Double)
@@ -19,7 +18,7 @@ average _ _ _ _ _ = error "bad coordinate"
 
 calc :: Str -> (Double, Double, Double)
 calc s = case J.decodeValueStr s of
-  Right (J.Object root) -> case M.lookup "coordinates" root of
+  Right (J.Object root) -> case lookup "coordinates" root of
     Just (J.Array ps) -> average 0 0.0 0.0 0.0 ps
     _ -> error "missing array"
   _ -> error "invalid input"

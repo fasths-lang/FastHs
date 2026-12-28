@@ -81,7 +81,7 @@ main = withRegion (8 * 1024 * 1024) $ do
         let data1 = strConcat ["{\"rows\":[{\"ignored\":",text,"}]}"]
         in isBad (countRows data1) && isBad (J.decodeValueStr data1)
   check (all malformed ["", "-", "01", "-01", "+1", "1.", ".1", "2e+", "1E", "1..0", "1e2e3", "NaN", "Infinity"])
-  check (case J.decodeValueStr "[-1.23e+27,4e-33,-0.0]" of
-           Right (J.Array [J.Number a,J.Number b,J.Number c]) ->
+  check (case J.eitherDecodeStr "[-1.23e+27,4e-33,-0.0]" :: Either String [Double] of
+           Right [a,b,c] ->
              a == (-1.23e27) && b == 4e-33 && 1.0/c < 0.0
            _ -> False)

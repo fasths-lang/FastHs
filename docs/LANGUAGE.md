@@ -258,6 +258,20 @@ Tests include [strict_h2010.hs](../tests/ok/strict_h2010.hs), [new_libs.hs](../t
 
 `system [program, arg1, ...]` runs an executable directly and returns its exit code. Each `Str` is one argument, including empty strings and arguments containing spaces, quotes or backslashes. On Windows the runtime converts UTF-8 paths, arguments and environment variables at the UTF-16 OS boundary. File contents and line endings are read and written as bytes.
 
+### Exact JSON and ordered objects
+
+[`Data.Aeson`](../lib/Data/Aeson.hs) keeps object members in source order. `Object` is now a list of `(String, Value)` pairs. Use `lookup`, `(.:)` or `(.:?)` for a field. Decoding and `object` keep the last occurrence of a repeated key, in its last position. Converting explicitly to `Data.Map` sorts the keys.
+
+`decodeValueStr` and `decode` retain the validated numeric token in `ExactNumber Str` when rendering a `Number Double` would change it or the number exceeds the compact conversion range. A slice can retain its input buffer. Both encoders preserve exact tokens and emit `null` for invalid manually constructed tokens. Use `withNumber` or `FromJSON Double` when floating-point rounding is acceptable. `FromJSON Int` and `FromJSON Integer` require integer tokens and reject overflow for `Int`.
+
+```haskell
+case decode "{\"z\":1766899200123456789,\"a\":1.2300}" :: Maybe Value of
+  Just v -> putStrLn (strFromChars (encode v))
+  Nothing -> putStrLn "invalid input"
+```
+
+The result is `{"z":1766899200123456789,"a":1.2300}`. Parsing and rendering use explicit traversal stacks in the region. Budget region space for input size, nesting and output, including indentation for `encodePretty`. See the [boundary tests](../tests/ok/aeson_exact.hs).
+
 ### Byte scans and scoped file access
 
 [`Data.ByteScan`](../lib/Data/ByteScan.hs) exposes `mask32 s i value mask`. Bit `k` of its result is set when byte `i + k` and `value` agree on the bits selected by `mask`, for `0 <= k < 32`. Both parameters use their low byte. The load permits unaligned slices and traps if any of those 32 bytes is outside the slice. Use a scalar tail for shorter inputs. `leadingZeros` and `trailingZeros` return 64 for zero. `population` and `Data.Bits.popCount` on `Int` count the set bits of a 64-bit word. These operations can run in scoped workers and under `--safe`. [Example](../tests/ok/bytescan.hs)

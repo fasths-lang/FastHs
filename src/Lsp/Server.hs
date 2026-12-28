@@ -118,10 +118,10 @@ encodeJsonStr :: J.Value -> Str
 encodeJsonStr v = strFromChars (J.encode v)
 
 jObjLookup :: String -> J.Object -> Maybe J.Value
-jObjLookup = M.lookup
+jObjLookup = lookup
 
 jField :: String -> J.Value -> Maybe J.Value
-jField k (J.Object m) = M.lookup k m
+jField k (J.Object m) = jObjLookup k m
 jField _ _ = Nothing
 
 jStr :: J.Value -> Maybe Str
@@ -129,8 +129,7 @@ jStr (J.String s) = Just (strFromChars s)
 jStr _ = Nothing
 
 jInt :: J.Value -> Maybe Int
-jInt (J.Number d) = Just (truncate d)
-jInt _ = Nothing
+jInt = J.parseMaybe J.parseJSON
 
 jBool :: J.Value -> Maybe Bool
 jBool (J.Bool b) = Just b
@@ -803,7 +802,7 @@ handleRename st reqId params =
       in if null refs then HRReply [rpcResult reqId J.Null]
          else
            let changesMap = groupEditsByUri newName refs
-           in HRReply [rpcResult reqId (J.object ["changes" J..= J.Object changesMap])]
+           in HRReply [rpcResult reqId (J.object ["changes" J..= J.Object (M.toList changesMap)])]
     _ -> HRReply [rpcResult reqId J.Null]
 
 -- 10. Document Sync Notifications (didOpen / didChange / didSave / didClose)

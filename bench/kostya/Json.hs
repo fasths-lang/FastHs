@@ -1,7 +1,6 @@
 module Main where
 
 import qualified Data.Aeson as J
-import qualified Data.Map as M
 import Data.JSON.Scan (stringEnd)
 import Signals
 
@@ -63,8 +62,8 @@ records s startAt acc =
                _ -> panic "expected comma or closing bracket"
 
 coordinate :: String -> J.Object -> Double
-coordinate name obj = case M.lookup name obj of
-  Just (J.Number x) -> x
+coordinate name obj = case lookup name obj >>= J.parseMaybe J.parseJSON of
+  Just x -> x
   _ -> error "missing coordinate"
 
 point :: Str -> (Int, Int) -> IO (Double,Double,Double)
@@ -85,7 +84,7 @@ calc s =
       (lastPos,spans) = records s (first+1) []
       outer = strAppend (strSlice s 0 (first+1)) (strSlice s lastPos (strLen s-lastPos))
   in case J.decodeValueStr outer of
-       Right (J.Object root) -> case M.lookup "coordinates" root of
+       Right (J.Object root) -> case lookup "coordinates" root of
          Just (J.Array []) -> do
            points <- mapM (point s) spans
            return (average 0 0.0 0.0 0.0 points)

@@ -58,7 +58,6 @@ import Fhs.Spec
 import Fhs.Mir
 import Fhs.MirOpt
 import qualified Data.Aeson as J
-import qualified Data.Map as M
 
 locLine :: SLoc -> Int
 locLine (SLoc _ ln _) = ln
@@ -87,7 +86,7 @@ main = withRegion 262144 $ do
       ly = Layout "L" [] False
       lu = lookupInt 1 [(1, 42)]
       sp = isSpacesOnly "   "
-      jo = jObjLookup "k" (M.fromList [("k", J.Null)])
+      jo = jObjLookup "k" [("a", J.Bool True), ("k", J.Null)]
   printInt (length (declBoundVars []))
   printInt (length (ciParams ci) + length (ciFunDeps ci))
   printInt (cpNextId cp + (if isDefaultableStdClass "Num" then 1 else 0))
@@ -222,6 +221,14 @@ def prove_driver_and_host_tools(ledger: ProofLedger, auditor: CoverageAuditor):
                          z3.Or(sl < el, z3.And(sl == el, sc <= ec)))
     ledger.prove_valid("Lsp.Index", "lsp_range_start_le_end_consistent",
                        z3.Implies(valid_range, z3.And(sl <= el, z3.Implies(sl == el, sc <= ec))))
+    # A field lookup skips the head exactly when the key differs. For
+    # distinct keys (object construction drops older duplicates), permuting
+    # adjacent members cannot alter any JSON-RPC field or its absence.
+    a, b, k, va, vb, rest = z3.Ints("a b k va vb rest")
+    left = z3.If(k == a, va, z3.If(k == b, vb, rest))
+    right = z3.If(k == b, vb, z3.If(k == a, va, rest))
+    ledger.prove_valid("Lsp.Server", "ordered_members_preserve_field_lookup",
+                       z3.Implies(a != b, left == right))
     # (c) Lsp.Server Content-Length framing & shutdown-before-exit state machine
     clen, max_msg = z3.BitVecs("clen max_msg", 64)
     ledger.prove_valid("Lsp.Server", "content_length_bounds_safe",
