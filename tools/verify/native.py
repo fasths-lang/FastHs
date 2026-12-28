@@ -303,7 +303,7 @@ def evex_kernel(op, args):
     return False
 
 
-# SSE forms used by Clang on Intel macOS. These only write an XMM
+# SSE forms emitted by Clang on x86-64. These only write an XMM
 # register, except PEXTRB. The trace invalidates a saved base on an EBP write.
 SSE_XMM = r"xmm(?:[0-9]|1[0-5])"
 SSE_SOURCE = rf"(?:{SSE_XMM}|XMMWORD PTR {VECTOR_ADDRESS})"
@@ -497,9 +497,8 @@ def trace(functions, sizes, entry, allowed=None, runtime=(), scheduler=(), kerne
     may_return, must_stop, tail_callers = set(), [], {}
     closed = allowed is not None
     arm = kind == images.MAC_ARM
-    mac = kind in (images.MAC_ARM, images.MAC_X64)
     system = SYSTEM | {images.LINUX: LINUX_SYSTEM, images.WINDOWS: WIN_SYSTEM,
-                       images.MAC_ARM: DARWIN, images.MAC_X64: DARWIN}[kind]
+                       images.MAC_ARM: DARWIN}[kind]
     threads = THREAD_SYSTEM | (WIN_THREADS if kind == images.WINDOWS else set())
     todo = [entry]
     while todo:
@@ -556,7 +555,7 @@ def trace(functions, sizes, entry, allowed=None, runtime=(), scheduler=(), kerne
                         calls.update(targets)
                     elif ku_call and kuda["driver_functions"].get(name):
                         external.update("libcuda.so.1:" + n for n in kuda["driver_functions"][name])
-                    elif mac and name == "current_role" and name in scheduler and op == "call":
+                    elif arm and name == "current_role" and name in scheduler and op == "call":
                         external.add("Darwin TLS descriptor")
                     elif (name in scheduler and name in ("schedule", "execute", "run_slice", "fast_rt_series")
                             and op in ("jmp", "call") and kernels):

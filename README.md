@@ -73,7 +73,7 @@ Python and Z3 run at build time. The resulting application runs without them.
 | Host | Required tools |
 |---|---|
 | Linux x86-64 | Git, Clang 18+, LLVM `opt`, GNU `objdump`, GNU Make, gzip, Python 3.9+ and pip |
-| macOS on Apple Silicon or Intel | Xcode Command Line Tools, Homebrew LLVM with `opt` and `llvm-objdump` on PATH, Make, gzip, Python 3.9+ and pip |
+| macOS on Apple Silicon (arm64) | Xcode Command Line Tools, Homebrew LLVM with `opt` and `llvm-objdump` on PATH, Make, gzip, Python 3.9+ and pip |
 | Windows x64 | Git, LLVM for MSVC including `lld-link` and `llvm-objdump`, Visual Studio C++ Build Tools, Windows SDK, Python 3.10+ and pip |
 
 **Linux and macOS** · On macOS run `export PATH="$(brew --prefix llvm)/bin:$PATH"` first.

@@ -15,8 +15,7 @@ TESTS = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("FASTHS_DIR", TESTS.parent)).resolve()
 WIN = os.name == "nt"
 MAC = sys.platform == "darwin"
-# Only the aggregate build budget changes. Each executable retains its own limit.
-STACK_SUITE_TIMEOUT = 900 if (os.environ.get("RUNNER_OS") == "macOS" and os.environ.get("RUNNER_ARCH") == "X64") else 300
+STACK_SUITE_TIMEOUT = 300
 EXT = ".exe" if WIN else ""
 FHS = Path(os.environ.get("FHS", ROOT / "bin" / ("fhs" + EXT))).resolve()
 RT = Path(os.environ.get("RT_C", ROOT / "rt/fastrt.c")).resolve()

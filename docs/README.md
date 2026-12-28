@@ -18,4 +18,4 @@ Start with the [four-build experiment](../README.md#one-program-four-builds). It
 
 The host tools are built from the bundled seed. Application checks apply to the selected build, target and entry points. A browser demonstration, a bootstrap fixpoint and a native stack report establish different properties. For the assumptions behind each report see the [verification guide](BUILD_GUIDE.md#when-is-stack-overflow-impossible).
 
-Linux x86-64 is the reference platform for the optional backend adapters, KUDA and the playground editor. The native build matrix also covers macOS on Apple Silicon and Intel and Windows x64. Platform-specific libraries have their own tests. A source preview does not certify the [stable release profile](../qa/README.md#release-collection).
+Linux x86-64 is the reference platform for the optional backend adapters, KUDA and the playground editor. The native build matrix also covers macOS on Apple Silicon and Windows x64. Platform-specific libraries have their own tests. A source preview does not certify the [stable release profile](../qa/README.md#release-collection).

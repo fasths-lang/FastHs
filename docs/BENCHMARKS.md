@@ -142,6 +142,8 @@ In the standard run, compiling and linking `adt.hs` once took 838.4 ms with Fast
 
 ## Native platform measurements
 
+These historical results include a retired Intel Mac runner. Current macOS builds require Apple Silicon.
+
 Each cell shows **FastHs / C** in milliseconds at `-O2` on the same runner, using the standard inputs and the fastest of three runs. Each row uses different hardware. Windows used LLVM clang 20.1.8, both macOS targets used Apple clang 17.0.0 and Linux used Ubuntu clang 18.1.3.
 
 | Host | fib 32 | loop 5000000 | adt 50000 | lists 50000 |

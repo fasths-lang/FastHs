@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 import unicorn as uc
-from unicorn import arm64_const as arm, x86_const as x86
+from unicorn import arm64_const as arm
 import check as abi
 from arm_linux import require
 
@@ -20,9 +20,8 @@ sys.path.insert(0, str(abi.ROOT/"tools/verify"))
 import native_image
 
 
-def load_mach(blob, is_arm):
-    kind = native_image.MAC_ARM if is_arm else native_image.MAC_X64
-    _, _, (text, code) = native_image.mach(blob, kind)
+def load_mach(blob):
+    _, _, (text, code) = native_image.mach(blob, native_image.MAC_ARM)
     offset, segment = None, None
     pos = 32
     for _ in range(struct.unpack_from("<I", blob, 16)[0]):
@@ -56,25 +55,18 @@ def load_pe(blob):
 
 def simulate(path, target):
     blob = path.read_bytes()
-    is_arm = not target.startswith("x86_64")
-    image = load_pe(blob) if "windows" in target else load_mach(blob, is_arm)
+    image = load_pe(blob) if "windows" in target else load_mach(blob)
     base, data, entry = image
     top = 0x800000
     stop = 0x900000
-    if is_arm:
-        cpu = uc.Uc(uc.UC_ARCH_ARM64, uc.UC_MODE_ARM)
-        sp, pc, result = arm.UC_ARM64_REG_SP, arm.UC_ARM64_REG_PC, arm.UC_ARM64_REG_X0
-        cpu.reg_write(arm.UC_ARM64_REG_LR, stop)
-    else:
-        cpu = uc.Uc(uc.UC_ARCH_X86, uc.UC_MODE_64)
-        sp, pc, result = x86.UC_X86_REG_RSP, x86.UC_X86_REG_RIP, x86.UC_X86_REG_RAX
+    cpu = uc.Uc(uc.UC_ARCH_ARM64, uc.UC_MODE_ARM)
+    sp, pc, result = arm.UC_ARM64_REG_SP, arm.UC_ARM64_REG_PC, arm.UC_ARM64_REG_X0
+    cpu.reg_write(arm.UC_ARM64_REG_LR, stop)
     cpu.mem_map(base, (len(data)+4095) & -4096, uc.UC_PROT_READ | uc.UC_PROT_EXEC)
     cpu.mem_write(base, data)
     cpu.mem_map(top-65536, 65536, uc.UC_PROT_READ | uc.UC_PROT_WRITE)
     cpu.mem_map(stop, 4096, uc.UC_PROT_EXEC)
-    cpu.reg_write(sp, top if is_arm else top-8)
-    if not is_arm:
-        cpu.mem_write(top-8, struct.pack("<Q", stop))
+    cpu.reg_write(sp, top)
     cpu.emu_start(entry, stop, timeout=1_000_000, count=4096)
     require(cpu.reg_read(pc) == stop and cpu.reg_read(sp) == top, "caller did not return cleanly")
     return cpu.reg_read(result)
@@ -102,7 +94,7 @@ def test(tools, source, out, report):
         path.write_text(caller.replace(before, after))
         sources.append(path)
 
-    for target in ("arm64-apple-macos11", "x86_64-apple-macos11", "aarch64-pc-windows-msvc"):
+    for target in ("arm64-apple-macos11", "aarch64-pc-windows-msvc"):
         folder = out/target
         folder.mkdir()
         windows = "windows" in target

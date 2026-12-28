@@ -33,7 +33,7 @@ COUNTS = {"valid": 100000, "negative": 100000, "parser": 1000000}
 EVENTS = 100000000
 SOAK = 168 * 3600
 SHARDS = 64
-TARGETS = {"Linux-x86_64", "Darwin-arm64", "Darwin-x86_64", "Windows-amd64"}
+TARGETS = {"Linux-x86_64", "Darwin-arm64", "Windows-amd64"}
 ENTRIES = ("qa_step", "qa_update")
 SEED = 419
 

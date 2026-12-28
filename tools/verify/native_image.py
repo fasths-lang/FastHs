@@ -9,7 +9,7 @@ import struct
 
 from effects import Inconclusive
 
-LINUX, MAC_X64, MAC_ARM, WINDOWS = "linux-x64", "macos-x64", "macos-arm64", "windows-x64"
+LINUX, MAC_ARM, WINDOWS = "linux-x64", "macos-arm64", "windows-x64"
 WIN_CLOCKS = {"GetSystemTimeAsFileTime", "QueryPerformanceCounter", "QueryPerformanceFrequency"}
 WIN_SOCKETS = set(("WSAStartup socket connect bind listen accept send recv setsockopt shutdown "
                    "closesocket getaddrinfo freeaddrinfo").split())
@@ -18,7 +18,6 @@ WIN_PROVIDERS = {**dict.fromkeys(WIN_CLOCKS, "kernel32.dll"),
                  "BCryptGenRandom": "bcrypt.dll"}
 TRIPLES = {
     LINUX: r"x86_64-.*linux-gnu",
-    MAC_X64: r"x86_64-apple-(?:darwin|macosx?)[.0-9]*",
     MAC_ARM: r"(?:arm64|aarch64)-apple-(?:darwin|macosx?)[.0-9]*",
     WINDOWS: r"x86_64-(?:pc|unknown)-windows-msvc[.0-9]*",
 }
@@ -26,13 +25,12 @@ LINK = {
     LINUX: ["-Wl,--gc-sections"],
     WINDOWS: ["-fms-runtime-lib=dll", "-Wl,/nodefaultlib:libcmt", "-Xlinker", "/OPT:REF",
               "-Xlinker", "/STACK:268435456"],
-    MAC_X64: ["-Wl,-dead_strip", "-Wl,-stack_size,0x10000000"],
+    MAC_ARM: ["-Wl,-dead_strip", "-Wl,-stack_size,0x10000000"],
 }
-LINK[MAC_ARM] = LINK[MAC_X64]
 
 
 def host(system, machine):
-    kind = {("Linux", "x86_64"): LINUX, ("Darwin", "x86_64"): MAC_X64,
+    kind = {("Linux", "x86_64"): LINUX,
             ("Darwin", "arm64"): MAC_ARM, ("Windows", "amd64"): WINDOWS,
             ("Windows", "x86_64"): WINDOWS}.get((system, machine.lower()))
     if not kind:
@@ -56,9 +54,9 @@ def link_options(kind, roots):
 
 def mach(image, kind):
     """Read LC_SEGMENT_64, the executable text and LC_MAIN.stacksize."""
-    cpu = 0x100000c if kind == MAC_ARM else 0x1000007
-    if len(image) < 32 or struct.unpack_from("<2I4xI", image) != (0xfeedfacf, cpu, 2):
-        raise Inconclusive("expected a matching 64-bit Mach-O executable")
+    if (kind != MAC_ARM or len(image) < 32 or
+            struct.unpack_from("<2I4xI", image) != (0xfeedfacf, 0x100000c, 2)):
+        raise Inconclusive("expected an arm64 Mach-O executable")
     count, size = struct.unpack_from("<II", image, 16)
     end = 32 + size
     pos, stack, text = 32, None, None
@@ -159,7 +157,7 @@ def symbols(kind, listing, table, start, end, sizes):
                 if addr in entries:
                     raise Inconclusive("ambiguous PE function at " + hex(addr))
                 entries[addr] = name
-    else:
+    elif kind == MAC_ARM:
         for match in re.finditer(r"^([\da-fA-F]+) <_([^>]+)>:$", listing, re.M):
             addr, name = int(match[1], 16), match[2]
             if is_function(name):
@@ -176,6 +174,8 @@ def symbols(kind, listing, table, start, end, sizes):
                 if start <= addr < end or (addr in slots and slots[addr] != m[2]):
                     raise Inconclusive("ambiguous Mach-O import stub at " + hex(addr))
                 slots[addr] = m[2]
+    else:
+        raise Inconclusive("expected an Apple Silicon or Win64 image")
     missing = set(entries.values()) - sizes.keys() - {"__chkstk"}
     if missing:
         raise Inconclusive("missing linked callback frame: " + min(missing))

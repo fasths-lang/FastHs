@@ -338,7 +338,9 @@ class Evidence(unittest.TestCase):
         self.assertEqual(inventory_flags("linux", "x86_64", cutoff), ["-mcmodel=medium", "-no-pie"])
         self.assertEqual(inventory_flags("linux", "aarch64", cutoff), [])
         self.assertIn("/STACK:268435456", inventory_flags("windows", "AMD64", cutoff))
-        self.assertIn("-Wl,-stack_size,0x10000000", inventory_flags("darwin", "x86_64", cutoff))
+        self.assertIn("-Wl,-stack_size,0x10000000", inventory_flags("darwin", "arm64", cutoff))
+        with self.assertRaisesRegex(Refused, "Apple Silicon"):
+            inventory_flags("darwin", "x86_64", cutoff)
 
     def test_whole_library_probe_region(self):
         from source_evidence import inventory_pool

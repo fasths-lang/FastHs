@@ -16,7 +16,9 @@ class Acceptance(unittest.TestCase):
             data = accept.collect(Path(folder), "a")
             self.assertEqual(data["status"], "pending")
             self.assertFalse(data["release_certified"])
-            self.assertEqual(len(data["missing"]), e.SHARDS + 5)
+            expected = {"release", "soak", "native-Darwin-arm64", "native-Windows-amd64"}
+            expected.update(f"shard-{i}" for i in range(e.SHARDS))
+            self.assertEqual(data["missing"], sorted(expected))
 
     def test_malformed_and_stale(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -90,6 +92,7 @@ class Acceptance(unittest.TestCase):
                 gate.result_counts(log)
 
     def test_hosted_coverage_is_distinct_from_release(self):
+        self.assertEqual(e.TARGETS, {"Linux-x86_64", "Windows-amd64", "Darwin-arm64"})
         hosts = sorted(e.TARGETS - {"Linux-x86_64"})
         names = ["native-" + host for host in hosts] + ["shard-" + str(i) for i in range(e.SHARDS)]
         proof = dict(kind="release-acceptance", release_certified=False, status="pending", errors=[],
@@ -98,6 +101,7 @@ class Acceptance(unittest.TestCase):
         accept.check_hosted_matrix(proof)
         for delta in (dict(status=e.DYNAMIC), dict(release_certified=True), dict(pending={"soak":"replay"}),
                       dict(errors=["bad shard"]), dict(missing=["soak"]), dict(hosts=hosts[1:]),
+                      dict(hosts=hosts + ["Darwin-x86_64"]),
                       dict(manifest_sha256=dict.fromkeys(names[1:], "a"*64)),
                       dict(manifest_sha256=dict.fromkeys(names, "missing")),
                       dict(totals=dict(e.COUNTS, parser=999999)),

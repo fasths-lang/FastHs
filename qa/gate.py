@@ -17,8 +17,7 @@ import evidence as e
 ROOT = Path(__file__).resolve().parents[1]
 PY = sys.executable
 WIN = os.name == "nt"
-# Allow the hosted Intel Mac enough time for all the compiler invocations.
-REGRESSION_TIMEOUT = 6000 if (os.environ.get("RUNNER_OS") == "macOS" and os.environ.get("RUNNER_ARCH") == "X64") else 1800
+REGRESSION_TIMEOUT = 1800
 FHS = ROOT / "bin" / ("fhs.exe" if WIN else "fhs")
 LEVELS = ("pr", "nightly", "release", "native", "shard", "soak")
 CONTROL_SUITES = ("ffi", "profile", "runtime", "semantics", "mutation", "replay", "tests")

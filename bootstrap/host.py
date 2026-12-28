@@ -22,6 +22,8 @@ TOOLS = {
 
 
 def build(name, pool):
+    if sys.platform == "darwin" and platform.machine().lower() != "arm64":
+        raise SystemExit("FastHs requires native Apple Silicon (arm64) on macOS")
     module, *helpers = TOOLS[name]
     source = f"src/{module}.hs"
     suffix = ".exe" if os.name == "nt" else ""

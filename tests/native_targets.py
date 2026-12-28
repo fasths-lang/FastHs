@@ -41,10 +41,10 @@ def pe(reserve=1 << 28):
 
 
 class LinkedTargets(unittest.TestCase):
-    def test_macho_intel_signed_immediates_and_frame_alignment(self):
+    def test_x86_signed_immediates_and_frame_alignment(self):
         def trace(*instructions):
             code = {"f": list(enumerate(instructions, 1))}
-            return native.trace(code, {"f": 0}, "f", kind=images.MAC_X64)["frames"]["f"]["observed_sp_delta"]
+            return native.trace(code, {"f": 0}, "f", kind=images.LINUX)["frames"]["f"]["observed_sp_delta"]
 
         for mask in ("-0x20", "0xffffffffffffffe0"):
             with self.subTest(mask=mask):
@@ -63,7 +63,7 @@ class LinkedTargets(unittest.TestCase):
             with self.subTest(body=body), self.assertRaises(Inconclusive):
                 trace(*body)
 
-    def test_macho_intel_sse_operand_checks(self):
+    def test_x86_sse_operand_checks(self):
         for op in ("pcmpeqq", "addsubpd", "haddpd", "pmuldq", "psadbw", "cmpunordpd",
                    "packusdw", "packsswb", "packssdw"):
             for operands in ("xmm0,xmm0", "xmm0,xmm3", "xmm11,XMMWORD PTR [rip+0x5ae2]"):
@@ -139,14 +139,13 @@ class LinkedTargets(unittest.TestCase):
                 trace(name)
             with self.assertRaises(Inconclusive):
                 trace(symbol, allowed={"f"})
-            for kind in (images.MAC_ARM, images.MAC_X64):
+            with self.assertRaises(Inconclusive):
+                trace(name, kind=images.MAC_ARM)
+            if name == "clock_gettime":
+                self.assertEqual(trace(symbol, kind=images.MAC_ARM)["external_calls"], [symbol])
+            else:
                 with self.assertRaises(Inconclusive):
-                    trace(name, kind=kind)
-                if name == "clock_gettime":
-                    self.assertEqual(trace(symbol, kind=kind)["external_calls"], [symbol])
-                else:
-                    with self.assertRaises(Inconclusive):
-                        trace(symbol, kind=kind)
+                    trace(symbol, kind=images.MAC_ARM)
             with self.assertRaises(Inconclusive):
                 trace(symbol, kind=images.WINDOWS)
         with self.assertRaises(Inconclusive):
@@ -156,7 +155,6 @@ class LinkedTargets(unittest.TestCase):
         for system, arch, triple, prefix in (
                 ("Linux", "x86_64", "x86_64-pc-linux-gnu", "-Wl,-u,"),
                 ("Darwin", "arm64", "arm64-apple-darwin24.0.0", "-Wl,-u,_"),
-                ("Darwin", "x86_64", "x86_64-apple-darwin23.3.0", "-Wl,-u,_"),
                 ("Windows", "AMD64", "x86_64-pc-windows-msvc19.44.0", "-Wl,/include:")):
             kind = images.host(system, arch)
             self.assertRegex(triple, "^" + images.TRIPLES[kind] + "$")
@@ -164,20 +162,37 @@ class LinkedTargets(unittest.TestCase):
         with self.assertRaises(Inconclusive):
             images.host("Windows", "arm64")
 
+    def test_reject_intel_mac_before_build_and_verification(self):
+        import runpy
+        from unittest.mock import patch
+        with self.assertRaisesRegex(Inconclusive, "unsupported native host"):
+            images.host("Darwin", "x86_64")
+        self.assertNotRegex("x86_64-apple-darwin23.3.0", images.TRIPLES[images.MAC_ARM])
+        with self.assertRaisesRegex(Inconclusive, "arm64"):
+            images.mach(macho(arm=False), images.MAC_ARM)
+        with self.assertRaisesRegex(Inconclusive, "arm64"):
+            images.mach(macho(arm=False), "macos-x64")
+        with self.assertRaises(Inconclusive):
+            images.decode("macos-x64", "d0 <_f>:\nd0: c3 ret", "", (208, b"\xc3"), {"f": 0})
+
+        bootstrap = runpy.run_path(str(ROOT / "bootstrap/host.py"))
+        with patch("sys.platform", "darwin"), patch("platform.machine", return_value="x86_64"), \
+                patch("subprocess.run") as run:
+            with self.assertRaisesRegex(SystemExit, "Apple Silicon"):
+                bootstrap["build"]("fhs0", 1 << 32)
+            run.assert_not_called()
+
     def test_macho_cpu_and_text(self):
-        for arm, kind, raw in [(True, images.MAC_ARM, "d65f03c0"), (False, images.MAC_X64, "c3")]:
-            buf = macho(arm)
-            segments, reserve, text = images.mach(buf, kind)
-            self.assertEqual((segments["bytes"], reserve), (len(buf), 1 << 28))
-            listing = f"00000000000000d0 <_f>:\nd0: {raw}  ret"
-            code = images.decode(kind, listing, "", text, {"f": 0})
-            self.assertEqual(code, {"f": [(208, "ret")]})
-            with self.assertRaises(Inconclusive):
-                images.mach(buf[:-1], kind)
-            with self.assertRaises(Inconclusive):
-                images.mach(buf, images.MAC_X64 if arm else images.MAC_ARM)
-            with self.assertRaises(Inconclusive):
-                images.decode(kind, listing.replace(raw, "00"), "", text, {"f": 0})
+        buf = macho()
+        segments, reserve, text = images.mach(buf, images.MAC_ARM)
+        self.assertEqual((segments["bytes"], reserve), (len(buf), 1 << 28))
+        listing = "00000000000000d0 <_f>:\nd0: d65f03c0  ret"
+        code = images.decode(images.MAC_ARM, listing, "", text, {"f": 0})
+        self.assertEqual(code, {"f": [(208, "ret")]})
+        with self.assertRaises(Inconclusive):
+            images.mach(buf[:-1], images.MAC_ARM)
+        with self.assertRaises(Inconclusive):
+            images.decode(images.MAC_ARM, listing.replace("d65f03c0", "00"), "", text, {"f": 0})
 
     def test_missing_launch_stack_blocks_publication(self):
         for kind, reserve in ((images.MAC_ARM, images.mach(macho(reserve=0), images.MAC_ARM)[1]),
@@ -319,12 +334,14 @@ class LinkedTargets(unittest.TestCase):
 17: c3   ret"""
         text = (16, bytes.fromhex("c300554889e55dc3"))
         sizes = {"f": 0, "g": 8}
-        code = images.decode(images.MAC_X64, listing, "", text, sizes)
+        symbols = (" 0001:00000000 f 0000000000000010 app.o\n"
+                   " 0001:00000002 g 0000000000000012 app.o\n")
+        code = images.decode(images.WINDOWS, listing, symbols, text, sizes)
         for entry in sizes:
-            native.trace(code, sizes, entry, kind=images.MAC_X64)
+            native.trace(code, sizes, entry, kind=images.WINDOWS)
         code["f"][0] = 16, "nop"
         with self.assertRaises(Inconclusive):
-            native.trace(code, sizes, "f", kind=images.MAC_X64)
+            native.trace(code, sizes, "f", kind=images.WINDOWS)
 
     def test_arm64_sha_dispatch_must_have_a_reviewed_target(self):
         code = {"sha2_update": [(1, "call x8"), (2, "ret")], "sha2_arm": [(4, "ret")]}
@@ -336,32 +353,27 @@ class LinkedTargets(unittest.TestCase):
             native.trace(code, sizes, "sha2_update", runtime=sizes, kind=images.MAC_ARM)
 
     def test_macos_time_and_network_need_a_resolved_stub_and_an_open_profile(self):
-        cases = (
-            (images.MAC_ARM, "94000008 bl", "100000004: d65f03c0 ret", "08000094c0035fd6"),
-            (images.MAC_X64, "e8 1b 00 00 00 call", "100000005: c3 ret", "e81b000000c3"),
-        )
-        for kind, call, ret, raw in cases:
-            listing = (f"0000000100000000 <_f>:\n100000000: {call} "
-                       f"0x100000020 <_clock_gettime>\n{ret}")
-            text = (0x100000000, bytes.fromhex(raw))
+        listing = ("0000000100000000 <_f>:\n100000000: 94000008 bl "
+                   "0x100000020 <_clock_gettime>\n100000004: d65f03c0 ret")
+        text = (0x100000000, bytes.fromhex("08000094c0035fd6"))
 
-            def trace(table, **options):
-                fn = images.decode(kind, listing, table, text, {"f": 16})
-                return native.trace(fn, {"f": 16}, "f", kind=kind, **options)
+        def trace(table, **options):
+            fn = images.decode(images.MAC_ARM, listing, table, text, {"f": 16})
+            return native.trace(fn, {"f": 16}, "f", kind=images.MAC_ARM, **options)
 
-            for name in ("clock_gettime", "socket", "connect", "bind", "listen", "accept",
-                         "send", "recv", "setsockopt", "shutdown", "getaddrinfo", "freeaddrinfo"):
-                stub = f"Indirect symbols for (__TEXT,__stubs) 1 entries\n0x100000020  4  _{name}"
-                with self.subTest(kind=kind, name=name):
-                    self.assertEqual(trace(stub)["external_calls"], [name + "@plt"])
+        for name in ("clock_gettime", "socket", "connect", "bind", "listen", "accept",
+                     "send", "recv", "setsockopt", "shutdown", "getaddrinfo", "freeaddrinfo"):
+            stub = f"Indirect symbols for (__TEXT,__stubs) 1 entries\n0x100000020  4  _{name}"
+            with self.subTest(name=name):
+                self.assertEqual(trace(stub)["external_calls"], [name + "@plt"])
+                with self.assertRaises(Inconclusive):
+                    trace(stub, allowed={"f"})
+                for invalid in ("", stub + "_other", stub.replace("020 ", "024 "),
+                                stub.replace("__stubs", "__const"),
+                                stub + "\n0x100000020  5  _write",
+                                stub + "\n0x100000000  5  _write"):
                     with self.assertRaises(Inconclusive):
-                        trace(stub, allowed={"f"})
-                    for invalid in ("", stub + "_other", stub.replace("020 ", "024 "),
-                                    stub.replace("__stubs", "__const"),
-                                    stub + "\n0x100000020  5  _write",
-                                    stub + "\n0x100000000  5  _write"):
-                        with self.assertRaises(Inconclusive):
-                            trace(invalid)
+                        trace(invalid)
 
     def test_arm64_stub_resolution_and_conditional_targets(self):
         stub = "Indirect symbols for (__TEXT,__stubs) 1 entries\n0x100000020  4  _write"

@@ -174,7 +174,7 @@ def main():
         target.check_returncode()
         report["target"] = target.stdout.decode().strip()
         if (report["platform"], report["machine"].lower()) not in {
-                ("Linux", "x86_64"), ("Darwin", "x86_64"), ("Darwin", "arm64"), ("Windows", "amd64")}:
+                ("Linux", "x86_64"), ("Darwin", "arm64"), ("Windows", "amd64")}:
             report["status"] = "unsupported"
         else:
             with tempfile.TemporaryDirectory(prefix="fasths-abi-") as tmp:

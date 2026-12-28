@@ -1,6 +1,6 @@
 # FastHs P0 verification
 
-**Release status stays pending until every required result is present.** Use a clean, trusted checkout. The entry profile targets Linux x86-64 SysV. The native regression, ABI and seed matrix also requires Apple Silicon, Intel macOS and Windows x64. The existing native workflow remains in place. No command here publishes anything.
+**Release status stays pending until every required result is present.** Use a clean, trusted checkout. The entry profile targets Linux x86-64 SysV. The native regression, ABI and seed matrix also requires Apple Silicon and Windows x64. The existing native workflow remains in place. No command here publishes anything.
 
 ## Run locally
 
@@ -21,7 +21,7 @@ Each job creates a fresh directory under build. Use `QA_OUT=build/name` for an e
 |---|---|
 | PR | Bootstrap fixpoint, existing regressions, ABI and Marshal cases, control tests, LLVM, GHC, 24 valid / 20 negative / 56 parser cases, 240 series comparisons, ASan, UBSan, TSan, 10,000 runtime operations, both static profiles and one million synthetic events |
 | Nightly | PR mechanisms with a date-derived seed in CI, 60 / 120 / 1,000 cases, 100 million operations per runtime sanitizer campaign, MSan, mutation tests, Z3, CPU fallback, native benchmarks and at least 100 million events over at least 15 seconds |
-| Release | Linux release job, 64 independent corpus shards totaling 100,000 / 100,000 / 1,000,000 cases, native evidence from the other three targets, Z3 and Alive2, and one uninterrupted 168-hour soak |
+| Release | Linux release job, 64 independent corpus shards totaling 100,000 / 100,000 / 1,000,000 cases, native evidence from the other two targets, Z3 and Alive2, and one uninterrupted 168-hour soak |
 
 ## Release collection
 
@@ -42,7 +42,7 @@ make qa-accept QA_PARTS=build/parts
 
 A push to the public `hardening/p0-acceptance` branch runs the PR profile and the native matrix. A literal `[p0-corpus]` in the head commit message also starts the 64 Debian 13 shards. Each shard has three isolated workers and invokes GHC separately for each compatible program. The collector reconstructs ordered inputs, feature counts, normalized shapes and expected GHC observations from the pinned seed. It checks execution reports against those expectations and counts distinct source hashes across all shards. No reconstructed test counts as an execution. Each shard has to pass on its own.
 
-The `p0-matrix-*` artifact holds the collected job folders and `partial.json`. A successful hosted collection requires the exact 67 hosted jobs. It still reports `pending` with Linux release and soak missing. Check the downloaded archive against the Actions artifact digest before importing its folders. Reproduce the partial result with `python3 qa/accept.py --parts build/collected --out build/partial.json` and expect exit 2. Compare commits, toolchain, seed and compiler hashes before collecting the other two jobs.
+The `p0-matrix-*` artifact holds the collected job folders and `partial.json`. A successful hosted collection requires exactly 66 hosted jobs (64 shards and two native jobs). It still reports `pending` with Linux release and soak missing. Check the downloaded archive against the Actions artifact digest before importing its folders. Reproduce the partial result with `python3 qa/accept.py --parts build/collected --out build/partial.json` and expect exit 2. Compare commits, toolchain, seed and compiler hashes before collecting the other two jobs.
 
 The manual release workflow runs from main and reads a completed soak directory from `$FASTHS_SOAK_ROOT/$GITHUB_SHA` on the isolated `fasths-acceptance` runner. Provision the same Linux toolchain as the shard runners. Preserve the soak manifest and binaries unchanged. The native harness checks each counter transition and rolling checksum against C. A monotonic clock measures continuous process lifetime. It never adds disjoint runs. Timing samples include two calls and clock overhead every 1,024 events. The upper histogram bin starts at 16,383 ns. The workload is synthetic. No latency bound, real production trace coverage or termination proof follows from it.
 

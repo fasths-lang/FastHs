@@ -26,6 +26,7 @@ def inventory_pool():
 
 def inventory_flags(platform, arch, pool):
     if platform == "darwin":
+        require(arch.lower() == "arm64", "macOS inventory requires Apple Silicon")
         return ["-Wl,-stack_size,0x10000000"]
     if platform == "windows":
         return ["-Xlinker", "/STACK:268435456"]

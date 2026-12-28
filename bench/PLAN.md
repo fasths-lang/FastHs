@@ -39,7 +39,7 @@ P2 measures specialized libraries separately. Every row includes FastHs.
 1. Record source commit, input generator, seed, input digest, CPU, OS, power
    policy, physical cores, tool versions, linker, flags, library versions,
    thread placement and executable digests. Use one quiet host per comparison.
-   Repeat the release subset on Apple Silicon, Intel macOS and Windows x64
+   Repeat the release subset on Apple Silicon and Windows x64
    as separate reports. Label WSL2 explicitly.
 2. Build the portable lane with FastHs, Clang and GHC `-O2`, rustc
    `-C opt-level=2`, OCaml `ocamlopt` and Zig `ReleaseFast`. Keep a separate

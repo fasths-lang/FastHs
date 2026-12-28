@@ -148,7 +148,7 @@ class BinaryOps(unittest.TestCase):
         import resources
         from proof import Refused
 
-        for system, machine in (("Linux", "x86_64"), ("Darwin", "arm64"), ("Darwin", "x86_64")):
+        for system, machine in (("Linux", "x86_64"), ("Darwin", "arm64")):
             with self.subTest(system=system, machine=machine), \
                     patch.object(platform, "system", return_value=system), \
                     patch.object(platform, "machine", return_value=machine):

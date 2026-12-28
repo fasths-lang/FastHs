@@ -29,7 +29,7 @@ For non-tail recursion, opt in with `bin/fhs -O0 --recursion-limit=64 bench/fast
 | Execution context | Stack provision and evidence |
 |---|---|
 | Linux x86-64 GNU / WSL2 `fast_main` | Checked ELF stack switch and 100 MiB + 64 KiB writable static area |
-| macOS Intel and Apple Silicon `fast_main` | Request 256 MiB and inspect Mach-O `LC_MAIN.stacksize` |
+| macOS on Apple Silicon `fast_main` | Request 256 MiB and inspect Mach-O `LC_MAIN.stacksize` |
 | Windows x64 `fast_main` | Request 256 MiB and inspect PE `SizeOfStackReserve` |
 | Each parallel worker | Reviewed runtime requests 128 MiB, with a separate proof of `worker_main` |
 | C export | Caller thread supplies the capacity in the report for that entry |
@@ -40,7 +40,7 @@ The compiler and [bootstrap tools](BOOTSTRAP.md) rely on the host stack. On Linu
 
 ## Static resource contracts
 
-On all four targets, `--resources` checks `fast_main` and all public exports. Use `--resource-entry=NAME` to select a kernel. A [resource file](../examples/resources/Meter.hs.resources.json) next to the root source automatically adds its own entry requirements to every build.
+On all three targets, `--resources` checks `fast_main` and all public exports. Use `--resource-entry=NAME` to select a kernel. A [resource file](../examples/resources/Meter.hs.resources.json) next to the root source automatically adds its own entry requirements to every build.
 
 ```sh
 bin/fhs verify --json -O2 --pool=4096 examples/resources/Meter.hs -o build/meter
