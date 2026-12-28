@@ -227,6 +227,11 @@ if __name__ == "__main__":
     for level in ("-O0", "-O2"):
         with tempfile.TemporaryDirectory(prefix="fhs-native-") as tmp:
             exe = Path(tmp) / "native-test"
+            cache = Path(tmp) / "cache-test"
+            subprocess.run([os.environ.get("CLANG", "clang"), level, "-Wall", "-Wextra", "-Werror",
+                            TESTS / "sqlite_cache.c", NATIVE / "sqlite.c", "-lsqlite3",
+                            "-Wl,--wrap=sqlite3_prepare_v2", "-o", cache], check=True)
+            subprocess.run([cache], cwd=tmp, check=True, timeout=10)
             build(exe, level)
             local(exe, Path(tmp))
             print(level, "Linux, worker, log, IPC, TCP, SQLite, Redis, PostgreSQL OK")

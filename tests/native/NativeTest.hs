@@ -222,9 +222,55 @@ socketTest port = do
       Net.sockClose s
       check "socket" (nb == 0 && timeout == 0 && ready == 1 && sent == 4 && incoming == 1 && received == Right "PONG")
 
+sqliteParams :: S.Connection -> IO ()
+sqliteParams db = do
+  let payload = strFromChars ['a',chr 0,'b']
+      insert = "insert into vals values(?,?,?,?)"
+      row = [S.Int64 minBound,S.Blob payload,S.Text "text",S.Null]
+  create <- S.execute db "create table vals(i integer unique,b blob,t text,d text)" []
+  inserted <- S.executeTyped db insert row
+  one <- S.changes db
+  duplicate <- S.executeTyped db insert row
+  code <- S.extendedErrcode db
+  wrongCount <- S.executeTyped db insert [S.Int64 1]
+  second <- S.executeTyped db insert [S.Int64 maxBound,S.Blob "",S.Text "",S.Text "last"]
+  clear <- S.extendedErrcode db
+  check "typed SQL" (create == 0 && inserted == 0 && one == 1 && duplicate == -19 &&
+    code == 2067 && wrongCount == -21 && second == 0 && clear == 0)
+  q <- S.execute db "select i,b,t,d,typeof(b),typeof(i) from vals order by i" []
+  lo <- S.column db 0 20
+  blob <- S.column db 1 3
+  short <- S.column db 1 2
+  txt <- S.column db 2 4
+  nullValue <- S.column db 3 0
+  btype <- S.column db 4 4
+  itype <- S.column db 5 7
+  q2 <- S.next db
+  hi <- S.column db 0 20
+  emptyBlob <- S.column db 1 0
+  emptyText <- S.column db 2 0
+  last <- S.column db 3 4
+  check "SQL binary, NULL and empty" (q == 1 && lo == Right "-9223372036854775808" &&
+    blob == Right payload && short == Left (-90) && txt == Right "text" &&
+    nullValue == Left (-61) && btype == Right "blob" && itype == Right "integer" &&
+    q2 == 1 && hi == Right "9223372036854775807" && emptyBlob == Right "" &&
+    emptyText == Right "" && last == Right "last")
+  let select = "select ?,?"
+  _ <- S.executeNullable db select [Just "old",Nothing]
+  _ <- S.executeNullable db select [Nothing,Just ""]
+  none <- S.column db 0 16
+  present <- S.column db 1 0
+  badText <- S.executeNullable db select [Just [chr 0],Nothing]
+  multi <- S.execute db "select 1; select 2" []
+  noRows <- S.execute db "delete from vals where i=2" []
+  zero <- S.changes db
+  check "SQL cursor reuse" (none == Left (-61) && present == Right "" &&
+    badText == -22 && multi == -21 && noRows == 0 && zero == 0)
+
 sqliteTest :: IO ()
 sqliteTest = do
   db <- S.open "db" 1000 >>= must
+  sqliteParams db
   a <- S.execute db "create table t(k text primary key)" []
   b <- S.batch db "insert into t values(?)" [["abc"],["O'Brien"]]
   dup <- S.batch db "insert into t values(?)" [["bad"],["abc"]]
@@ -236,7 +282,10 @@ sqliteTest = do
   d <- S.next db2
   val2 <- S.column db2 0 32
   e <- S.next db2
-  _ <- S.close db2
+  closed <- S.close db2
+  dead <- S.changes db2
+  errorCode <- S.extendedErrcode db2
+  check "SQL closed" (closed == 0 && dead == -9 && errorCode == -9)
   check "sqlite" (a == 0 && b == 0 && dup < 0 && nul < 0 && c == 1 && val == Right "abc" &&
                   d == 1 && val2 == Right "O'Brien" && e == 0)
 
@@ -269,6 +318,26 @@ redisTest path = do
   value <- R.command db ["GET","lease"] 32
   done <- R.release db "lease" "one"
   sent <- R.publish db "hello" "world"
+  let key = strFromChars ['k',chr 0,'y']
+      payload = strFromChars ['a',chr 0,'b']
+  set <- R.commandBytes db ["SET",key,payload] 11
+  miss <- R.commandBytes db ["GET","k"] 9
+  values <- R.commandBytes db ["MGET",key,"k"] 30
+  small <- R.commandBytes db ["MGET",key,"k"] 29
+  count <- R.commandBytes db ["HSET","hash","x",""] 9
+  hash <- R.commandBytes db ["HGETALL","hash"] 28
+  keys <- R.commandBytes db ["KEYS","k*"] 21
+  script <- R.commandBytes db ["EVAL","return {{-7,false},ARGV[1],{}}","0",payload] 80
+  err <- R.commandBytes db ["EVALSHA","0000000000000000000000000000000000000000","0"] 256
+  legacy <- R.command db ["NOTACOMMAND"] 64
+  bad <- R.commandBytes db [] 32
+  check "binary arguments" (set == Right (R.Status "OK") && miss == Right R.Nil &&
+    values == Right (R.Array [R.Bulk payload,R.Nil]) && small == Left (-90))
+  check "array replies" (count == Right (R.IntegerReply 1) &&
+    hash == Right (R.Array [R.Bulk "x",R.Bulk ""]) && keys == Right (R.Array [R.Bulk key]) &&
+    script == Right (R.Array [R.Array [R.IntegerReply (-7),R.Nil],R.Bulk payload,R.Array []]))
+  check "server error text" (legacy == Left (-121) && bad == Left (-22) &&
+    case err of { Right (R.ServerError s) -> strSlice s 0 8 == "NOSCRIPT"; _ -> False })
   _ <- R.close db
   check "redis" (ping == Right "PONG" && take == Right True && duplicate == Right False &&
                  other == Right False && keep == Right True && wrong == Right False &&

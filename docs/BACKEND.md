@@ -142,6 +142,20 @@ test dependencies into build/backend-deps from tests/backend/requirements.txt
 and include that directory in PYTHONPATH. The fixture performs the refresh
 exchange on each connection.
 
+## Redis commands
+
+Link `native/redis.c -lhiredis`. Use `Database.Redis.commandBytes db ["MGET", key1, key2] cap` for RESP2. Each `Str` argument carries its own byte count, including empty strings and embedded NULs. A successful exchange returns `Right` with a `Bulk`, `Status`, `IntegerReply`, `Nil`, `Array` or `ServerError`. Inspect the bytes of `ServerError` for diagnostics such as `NOSCRIPT`. A missing key in an array occupies its own `Nil` position.
+
+Allow nine bytes for every reply node including arrays, plus all string, status and error bytes. The reply buffer is limited to 16 MiB and the adapter traverses at most 64 open nonempty arrays. A short buffer returns `Left (-90)` and excess depth returns `Left (-75)`. These limits apply to the adapter's copy after hiredis receives the reply. A mutation can have succeeded even when copying fails. Avoid automatic retries.
+
+The scalar `command` API keeps its original payload-only capacity, `-61` for nil, `-121` for server errors and `-71` for unsupported reply shapes.
+
+## SQLite parameters and results
+
+Link `native/sqlite.c -lsqlite3`. `Database.SQLite.executeNullable` accepts `[Maybe String]`, mapping `Nothing` to SQL NULL. Use `executeTyped` for mixed values such as `[Int64 42, Text "label", Blob bytes, Null]`. Use `Blob` for arbitrary bytes. `column` preserves blob bytes, returns `Right ""` for empty values and `Left (-61)` for SQL NULL. Text-only argument lists and SQL source reject embedded NULs.
+
+Each connection has one forward cursor and caches eight prepared statements with round-robin eviction. Each native execution resets the prior cursor and [clears its bindings](https://sqlite.org/c3ref/reset.html). Only single statements are admitted. A result of 1 indicates a row, 0 means completion and a negative SQLite code means failure. Read `extendedErrcode` immediately after a failed execution or step to obtain the [extended result](https://sqlite.org/c3ref/errcode.html), for example 2067 for a UNIQUE constraint. A later execution can replace this value, including a batch rollback. `changes` reads [SQLite's count of rows directly affected by the last completed INSERT, UPDATE or DELETE](https://sqlite.org/c3ref/changes.html).
+
 ## Redis Pub/Sub
 
 Link `native/subscription.c native/linux.c`. Supply a numeric IPv4 endpoint on

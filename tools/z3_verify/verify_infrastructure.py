@@ -307,8 +307,23 @@ def models(ledger):
                                                         0 <= i, i < n, 0 <= off, off < width],
           z3.And(i*width+off >= 0, i*width+off < n*width, n*width <= MAX),
           "Text result coordinates after libpq row and field bounds, excluding client internals.")
+    prove("Database.Redis", "argv_byte_lengths", [0 <= i, i < n, n <= 65535],
+          z3.And(8*i+8 <= 8*n, 8*(n+i) >= 8*n, 8*(n+i)+8 <= 16*n, 16*n <= MAX),
+          "Pointer and size_t arrays are disjoint. Each argument has a full 64-bit length.")
+    prove("Database.Redis", "framed_reply_bounds",
+          [0 <= off, 9 <= size-off, size <= CAP, n >= 0, n <= size-off-9],
+          z3.And(off+9+n > off, off+9+n <= size, off+9+n <= MAX),
+          "One type byte, a 64-bit word and exactly the validated number of bulk bytes.")
+    victim, advances = z3.Ints("cache_victim cache_misses")
+    prove("Database.SQLite", "cache_eviction", [0 <= victim, victim < 8, 0 < advances, advances <= 8],
+          z3.And((victim+1) % 8 < 8, (victim+1) % 8 >= 0,
+                 (((victim+advances) % 8) == victim) == (advances == 8)),
+          "Round-robin admission visits each of the eight slots once before reuse.")
+    prove("Database.SQLite", "typed_parameters", [0 <= i, i < n, n <= 65535],
+          z3.And(24*i >= 0, 24*i+16+8 <= 24*n, 24*n <= MAX),
+          "Three 64-bit words per parameter. Tag, pointer or integer, byte length.")
     prove("Database.SQLite", "one_based_binding", [n <= 65535, 0 <= i, i < n],
-          z3.And(1 <= i+1, i+1 <= n, i+1 <= 2**31-1), "Arity checked before bind_text.")
+          z3.And(1 <= i+1, i+1 <= n, i+1 <= 2**31-1), "Arity checked before binding a text, integer, blob or NULL parameter.")
     prove("Foreign.Native", "argv_terminator", [0 <= n, n <= 65535, 0 <= i, i <= n],
           z3.And(8*i+8 <= 8*(n+1), 8*(n+1) <= MAX), "64-bit pointer slots including null sentinel.")
 

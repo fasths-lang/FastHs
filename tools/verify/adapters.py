@@ -14,8 +14,8 @@ DIGEST = {
     "reactor.c": "35e1917e989468df44a51f054460984f37595c374fefb013c35b094775e62e2a",
     "linux.c": "b9f4df1abe9f36ec2afca06c1c25b6a7022c258e66b02ee8a384b1fb8014b361",
     "postgres.c": "b3f2aa433a58f1214fb2881acb94ed12a6a28121cab51b1908477be16c67fd45",
-    "redis.c": "702d24a1bdf79bf6dab8c3dad1c9b192bfaf59f364c7d1dec1b0ba5cfddff8fe",
-    "sqlite.c": "2ff84edaa5a8b8c80a786022e4507be063724814b46c503f32e12d5eb7c972c9",
+    "redis.c": "e624d8ebeae5265de3679301875fb4d3d92650ba56b6fdaf74f4ba22abd375dd",
+    "sqlite.c": "b84e5ef901d45993c4e06bbab0003ed2f7c64719317e0dc18d6f2a1fa93d465a",
     "worker.c": "1ce2c336e39e46387b350c71a55604ec7e144e7860352876d1d0d57af33e17e2",
 }
 LINK = {"-lpq": "postgres.c", "-l:libpq.so.5": "postgres.c", "-lsqlite3": "sqlite.c",
@@ -35,7 +35,9 @@ IMPORTS = {
     "sqlite.c": """__ctype_b_loc calloc free sqlite3_bind_parameter_count sqlite3_bind_text
         sqlite3_busy_timeout sqlite3_close sqlite3_column_bytes sqlite3_column_count
         sqlite3_column_text sqlite3_column_type sqlite3_exec sqlite3_finalize sqlite3_open_v2
-        sqlite3_prepare_v2 sqlite3_step strcmp""",
+        sqlite3_prepare_v2 sqlite3_step strcmp sqlite3_reset sqlite3_clear_bindings sqlite3_sql
+        sqlite3_errcode sqlite3_extended_errcode sqlite3_changes sqlite3_bind_null sqlite3_bind_blob
+        sqlite3_bind_int64 sqlite3_column_blob""",
     "postgres.c": """PQclear PQcmdStatus PQconnectdb PQerrorMessage PQexecParams PQfinish
         PQgetisnull PQgetlength PQgetvalue PQnfields PQntuples PQreset PQresultStatus PQstatus
         PQtransactionStatus calloc free strcmp strlen PQsetnonblocking PQsendQueryParams
