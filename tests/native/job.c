@@ -11,3 +11,7 @@ int64_t fhs_job(const void *src, int64_t n, void *dst, int64_t cap) {
     return n;
 }
 int64_t fhs_pause(void) { return usleep(1000); }
+
+int64_t c_cmp(int64_t a, int64_t b, int64_t n) {
+    return memcmp((const void *)a, (const void *)b, (size_t)n) == 0;
+}

@@ -128,7 +128,8 @@ adapterSymbolMask name
     namedOperation name "fhs_log_next" || namedOperation name "fhs_log_count" ||
     namedOperation name "fhs_log_rewind" || namedOperation name "fhs_log_close" ||
     namedOperation name "fhs_lock" || namedOperation name "fhs_unlock" ||
-    namedOperation name "fhs_replace" = 2
+    namedOperation name "fhs_replace" || namedOperation name "fhs_mkdir" ||
+    namedOperation name "fhs_unlink" = 2
   | namedOperation name "socket" || namedOperation name "connect" || namedOperation name "bind" ||
     namedOperation name "listen" || namedOperation name "accept" || namedOperation name "send" ||
     namedOperation name "recv" || namedOperation name "setsockopt" || namedOperation name "shutdown" ||
@@ -140,7 +141,10 @@ adapterSymbolMask name
     namedOperation name "QueryPerformanceFrequency" || namedOperation name "GetSystemTimeAsFileTime" = 8
   | namedOperation name "open" || namedOperation name "read" || namedOperation name "BCryptGenRandom" = 16
   | namedOperation name "close" = 20
-  | namedOperation name "fhs_spawn" || namedOperation name "fhs_wait" || namedOperation name "fhs_signal" ||
+  | namedOperation name "fhs_spawn" || namedOperation name "fhs_spawn_supervised" ||
+    namedOperation name "fhs_wait" || namedOperation name "fhs_signal" ||
+    namedOperation name "fhs_shutdown_watch" || namedOperation name "fhs_shutdown_poll" ||
+    namedOperation name "fhs_shutdown_close" ||
     namedOperation name "fhs_cpu_current" || namedOperation name "fhs_cpu_set" ||
     namedOperation name "fhs_numa" || namedOperation name "fhs_mlock" = 32
   | namedOperation name "fhs_ring_open" || namedOperation name "fhs_ring_send" ||

@@ -12,6 +12,9 @@ import qualified Database.SQLite as S
 import qualified Database.PostgreSQL as Pg
 import qualified Database.Redis as R
 import Foreign.Ptr (FunPtr)
+import qualified Foreign.Native as N
+
+foreign import ccall "c_cmp" cCmp :: Int -> Int -> Int -> IO Int
 
 foreign import ccall "&fhs_job" job :: FunPtr W.Job
 foreign import ccall "fhs_pause" pause :: IO Int
@@ -41,6 +44,18 @@ systemTest = do
   overflow <- C.advance c maxBound
   now <- C.sample c
   check "clock" (m > 0 && w > 0 && step && not overflow && now == (13,-7) && C.deadline 0 (-1) == Nothing)
+  diff <- N.withBytes "abcdef" (\a n -> N.withBytes "abcdeg" (\b _ -> cCmp a b n))
+  same <- N.withBytes "abcdef" (\a n -> cCmp a a n)
+  check "memcmp" (diff == 0 && same == 1)
+  invalid <- P.mkdir "state" 512
+  made <- P.mkdir "state" 448
+  exists <- P.mkdir "state" 448
+  wrote <- P.replaceFile "state/item" 384 "data"
+  badPath <- P.unlink ("state/item" ++ [chr 0])
+  removed <- P.unlink "state/item"
+  missing <- P.unlink "state/item"
+  check "housekeeping" (invalid == -22 && made == 0 && exists == -17 && wrote == 0 &&
+                        badPath == -22 && removed == 0 && missing == -2)
   lock <- P.tryLock "test.lock" >>= must
   bad <- P.tryLock "test.lock"
   rc <- P.unlock lock
@@ -69,6 +84,33 @@ systemTest = do
   check "process" (status == Proc.Running && timed == Proc.Running && killed == 0 && done == Proc.Signalled 15 && stale < 0)
   no <- Proc.spawn "/fastHs-no-such-program" []
   check "failed exec" (failed no)
+
+daemonTest :: Bool -> Int -> IO ()
+daemonTest supervise expected = do
+  watcher <- P.watchShutdown >>= must
+  duplicate <- P.watchShutdown
+  empty <- P.pollShutdown watcher
+  check "watch" (failed duplicate && empty == 0)
+  failedExec <- Proc.spawnSupervised "/no/such/worker" []
+  check "supervised exec" (failed failedExec)
+  child <- (if supervise then Proc.spawnSupervised "/bin/sleep" ["30"]
+            else Proc.spawn "sleep" ["30"]) >>= must
+  if supervise then return () else do
+    _ <- Proc.terminate child
+    done <- Proc.waitTimeout child 3000
+    check "normal spawn signal mask" (done == Proc.Signalled 15)
+  ready <- P.replaceFile "ready" 384 "armed"
+  check "ready" (ready == 0)
+  sig <- IO (\token ->
+    let go n w = case unIO (P.pollShutdown watcher) w of
+          0 | n > 0 -> let _ = unIO pause w in go (n-1) w
+          x -> x
+    in go 10000 token)
+  rc <- P.closeShutdown watcher
+  stale <- P.pollShutdown watcher
+  again <- P.watchShutdown >>= must
+  closed <- P.closeShutdown again
+  check "shutdown" (sig == expected && rc == 0 && stale == -9 && closed == 0)
 
 workerTest :: IO ()
 workerTest = do
@@ -243,6 +285,9 @@ main = withRegion 16777216 $ do
       logTest
       sqliteTest
       systemTest
+    ["watch-term"] -> daemonTest False 15
+    ["watch-int"] -> daemonTest False 2
+    ["supervise"] -> daemonTest True 0
     ["readStream"] -> stress False ""
     ["crash"] -> do
       log <- L.open "crashlog" L.Strict >>= must

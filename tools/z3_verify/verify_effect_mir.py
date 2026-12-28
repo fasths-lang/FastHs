@@ -113,7 +113,8 @@ def native_policy():
             names = re.findall(rb'^foreign import ccall "([^"]+)"', source, re.M)
             require(names, "missing native bindings for " + module)
             for name in names:
-                result[name] = result.get(name, 0) | mask
+                domain = 32 if name in (b"fhs_shutdown_watch", b"fhs_shutdown_poll", b"fhs_shutdown_close") else mask
+                result[name] = result.get(name, 0) | domain
     return result
 
 

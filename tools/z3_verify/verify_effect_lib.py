@@ -73,6 +73,8 @@ def contracts():
                 if name in keep_io.get(module, ()):
                     continue
                 mask = default
+                if module == "System.Posix" and name in ("watchShutdown", "pollShutdown", "closeShutdown"):
+                    mask = 32
                 if module == "Data.Media.Buffer" and name == "writeTo":
                     mask = 259
                 if module == "FastPrelude":

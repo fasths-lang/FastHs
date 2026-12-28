@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import select
 import shutil
 import signal
 import socket
@@ -109,6 +110,42 @@ def service(cmd, directory, ready):
                     p.wait()
 
 
+def daemon(exe, tmp, mode, sig):
+    ready = tmp / "ready"
+    ready.unlink(missing_ok=True)
+    proc = subprocess.Popen([exe, mode], cwd=tmp, start_new_session=True)
+    try:
+        for _ in range(500):
+            if ready.exists() or proc.poll() is not None:
+                break
+            time.sleep(0.01)
+        assert ready.exists(), (mode, proc.poll())
+        if mode == "supervise":
+            # Capture the exact process before killing its parent. A pidfd
+            # becomes readable on exit even when PID 1 is slow to reap.
+            children = Path(f"/proc/{proc.pid}/task/{proc.pid}/children")
+            child, = children.read_text().split()
+            fd = os.pidfd_open(int(child))
+            try:
+                poll = select.poll()
+                poll.register(fd, select.POLLIN)
+                assert not poll.poll(0)
+                proc.kill()
+                assert proc.wait(timeout=5) == -signal.SIGKILL
+                assert poll.poll(5000), "orphaned supervised worker"
+            finally:
+                os.close(fd)
+        else:
+            proc.send_signal(sig)
+            assert proc.wait(timeout=5) == 0, mode
+    finally:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait()
+
+
 def local(exe, tmp):
     def run(*args):
         proc = subprocess.Popen([exe, *args], cwd=tmp, start_new_session=True,
@@ -126,6 +163,11 @@ def local(exe, tmp):
             raise
 
     run("local", exe)
+    assert (tmp / "state").stat().st_mode & 0o777 == 0o700
+    assert not (tmp / "state/item").exists()
+    daemon(exe, tmp, "watch-term", signal.SIGTERM)
+    daemon(exe, tmp, "watch-int", signal.SIGINT)
+    daemon(exe, tmp, "supervise", signal.SIGKILL)
     assert subprocess.run([exe, "crash"], cwd=tmp, timeout=10).returncode == 81
     run("restart")
     assert (tmp / "settings").read_bytes() == b"snapshot"

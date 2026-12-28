@@ -125,6 +125,20 @@ def models(ledger):
 
     # These are boundary models. Adapter I/O, timing and the OS are checked
     # separately with the disposable fixtures in tests/backend.
+    original, current = z3.BitVecs("original_mask current_mask", 64)
+    watched = z3.BitVecVal((1 << (2-1)) | (1 << (15-1)), 64)
+    added = watched & ~original
+    restored = current & ~added
+    prove("System.Posix", "restore_watched_signals", [current & watched == watched],
+          z3.And(restored & watched == original & watched, restored & ~watched == current & ~watched),
+          "Watch SIGINT and SIGTERM. Close and ordinary spawn remove only newly blocked signals.")
+    armed, checked, died = z3.Ints("armed checked died")
+    can_exec = died > checked
+    prove("System.Process", "parent_death_window", [armed < checked, died != checked],
+          z3.And(z3.Implies(died < armed, z3.Not(can_exec)),
+                 z3.Implies(can_exec, armed < died)),
+          "For a single-threaded parent, recheck its PID after arming, assuming Linux reparenting. "
+          "Delivery and worker response are exercised separately.")
     slot, count, size = z3.Ints("task_slot task_count payload_size")
     prove("Control.Concurrent.Scope", "task_slot_separation",
           [0 <= slot, slot < count, count <= 1048576],

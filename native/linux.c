@@ -17,6 +17,8 @@
 #include <string.h>
 #include <sys/file.h>
 #include <sys/mman.h>
+#include <sys/prctl.h>
+#include <sys/signalfd.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
@@ -52,14 +54,147 @@ I fhs_numa(I node) {
 }
 I fhs_mlock(I on) { return (on ? mlockall(MCL_CURRENT | MCL_FUTURE) : munlockall()) ? -errno : 0; }
 
+// One owner per thread. Start the watcher before creating other threads so
+// they inherit the block. Track only the bits this watcher added to the mask.
+static _Thread_local int shutdown_fd = -1;
+static _Thread_local sigset_t added;
+
+I fhs_shutdown_watch(void) {
+    if (shutdown_fd >= 0)
+        return -EBUSY;
+    sigset_t set, old;
+    sigemptyset(&set);
+    sigaddset(&set, SIGINT);
+    sigaddset(&set, SIGTERM);
+    if (sigprocmask(SIG_BLOCK, &set, &old))
+        return -errno;
+    shutdown_fd = signalfd(-1, &set, SFD_CLOEXEC | SFD_NONBLOCK);
+    if (shutdown_fd < 0) {
+        int error = errno;
+        sigprocmask(SIG_SETMASK, &old, NULL);
+        return -error;
+    }
+    added = set;
+    if (sigismember(&old, SIGINT))
+        sigdelset(&added, SIGINT);
+    if (sigismember(&old, SIGTERM))
+        sigdelset(&added, SIGTERM);
+    return (I)shutdown_fd + 1;
+}
+
+I fhs_shutdown_poll(I token) {
+    if (shutdown_fd < 0 || token != (I)shutdown_fd + 1)
+        return -EBADF;
+    struct signalfd_siginfo info;
+    ssize_t n;
+    do {
+        n = read(shutdown_fd, &info, sizeof info);
+    } while (n < 0 && errno == EINTR);
+    if (n < 0)
+        return errno == EAGAIN ? 0 : -errno;
+    return n == sizeof info ? (I)info.ssi_signo : -EIO;
+}
+
+I fhs_shutdown_close(I token) {
+    if (shutdown_fd < 0 || token != (I)shutdown_fd + 1)
+        return -EBADF;
+    int rc = close(shutdown_fd) ? -errno : 0;
+    shutdown_fd = -1;
+    return sigprocmask(SIG_UNBLOCK, &added, NULL) ? -errno : rc;
+}
+
 I fhs_spawn(I argc, I addr) {
     char **args = (char **)addr;
     if (argc < 1 || !*args[0])
         return -EINVAL;
     pid_t pid;
-    int e = posix_spawnp(&pid, args[0], NULL, NULL, args, environ);
+    // Do not let a parent's watcher disable termination in an ordinary child.
+    posix_spawnattr_t attr;
+    int e = posix_spawnattr_init(&attr);
+    if (e)
+        return -e;
+    if (shutdown_fd >= 0) {
+        sigset_t mask;
+        if (sigprocmask(SIG_BLOCK, NULL, &mask))
+            e = errno;
+        else {
+            if (sigismember(&added, SIGINT))
+                sigdelset(&mask, SIGINT);
+            if (sigismember(&added, SIGTERM))
+                sigdelset(&mask, SIGTERM);
+            e = posix_spawnattr_setsigmask(&attr, &mask);
+            if (!e)
+                e = posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSIGMASK);
+        }
+    }
+    if (!e)
+        e = posix_spawnp(&pid, args[0], NULL, &attr, args, environ);
+    posix_spawnattr_destroy(&attr);
     return e ? -e : pid;
 }
+
+// The write end closes on successful exec. Keep the child path allocation
+// free and report setup/exec errno to the parent before returning a handle.
+I fhs_spawn_supervised(I argc, I addr) {
+    char **args = (char **)addr;
+    if (argc < 1 || !*args[0])
+        return -EINVAL;
+    int pipefd[2];
+    if (pipe2(pipefd, O_CLOEXEC))
+        return -errno;
+    pid_t parent = getpid();
+    pid_t pid = fork();
+    int error = errno;
+    if (!pid) {
+        close(pipefd[0]);
+        struct sigaction action = {.sa_handler = SIG_DFL};
+        sigemptyset(&action.sa_mask);
+        sigset_t set;
+        sigemptyset(&set);
+        sigaddset(&set, SIGTERM);
+        sigaddset(&set, SIGINT);
+        if (sigaction(SIGTERM, &action, NULL) || sigaction(SIGINT, &action, NULL) ||
+            sigprocmask(SIG_UNBLOCK, &set, NULL) ||
+            prctl(PR_SET_PDEATHSIG, SIGTERM, 0, 0, 0))
+            error = errno;
+        else if (getppid() != parent)
+            _exit(127); // Parent died before the kernel was armed.
+        else {
+            execve(args[0], args, environ);
+            error = errno;
+        }
+        while (write(pipefd[1], &error, sizeof error) < 0 && errno == EINTR) {
+        }
+        _exit(127);
+    }
+    close(pipefd[1]);
+    if (pid < 0) {
+        close(pipefd[0]);
+        return -error;
+    }
+    ssize_t n;
+    do {
+        n = read(pipefd[0], &error, sizeof error);
+    } while (n < 0 && errno == EINTR);
+    if (n < 0 || (n > 0 && n != sizeof error)) {
+        error = n < 0 ? errno : EIO;
+        kill(pid, SIGKILL);
+    }
+    close(pipefd[0]);
+    if (n == 0)
+        return pid;
+    while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) {
+    }
+    return -error;
+}
+
+I fhs_mkdir(const char *path, I mode) {
+    if (mode < 0 || mode > 0777)
+        return -EINVAL;
+    return mkdir(path, mode) ? -errno : 0;
+}
+I fhs_unlink(const char *path) { return unlink(path) ? -errno : 0; }
+
 I fhs_signal(I pid, I sig) {
     if (pid <= 0 || pid > INT32_MAX || sig < 1 || sig > 64)
         return -EINVAL;

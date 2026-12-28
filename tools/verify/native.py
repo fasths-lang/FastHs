@@ -440,7 +440,7 @@ def delta(op, args):
 # internals are outside the certificate. Import identity comes from the
 # linked image or its map, never just from a user function's name.
 SYSTEM = set(("mmap munmap read write close lseek open pread fstat _exit __errno_location fork "
-              "execve waitpid memcpy memset memmove").split())
+              "execve waitpid memcpy memset memmove memcmp").split())
 # System.Time and Network.Socket use these POSIX imports on both platforms.
 # They have no application callback. As with read/write, the ordinary
 # profile charges library internals to the external reserve.

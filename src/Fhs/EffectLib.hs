@@ -50,7 +50,10 @@ libraryContract g
   | matches g "Data.ByteString.Char8.readFile" = 2
   | matches g "Data.ByteString.Lazy.Char8.readFile" = 2
   | matches g "System.Posix.tryLock" || matches g "System.Posix.unlock" ||
-    matches g "System.Posix.replaceFile" = 2
+    matches g "System.Posix.replaceFile" || matches g "System.Posix.mkdir" ||
+    matches g "System.Posix.unlink" = 2
+  | matches g "System.Posix.watchShutdown" || matches g "System.Posix.pollShutdown" ||
+    matches g "System.Posix.closeShutdown" = 32
   | matches g "System.DurableLog.open" || matches g "System.DurableLog.next" ||
     matches g "System.DurableLog.append" || matches g "System.DurableLog.count" ||
     matches g "System.DurableLog.rewind" || matches g "System.DurableLog.close" = 2
@@ -102,7 +105,8 @@ libraryContract g
   | matches g "FastPrelude.system" || matches g "FastPrelude.exitWith" = 32
   | matches g "System.Exit.exitWith" || matches g "System.Exit.exitSuccess" ||
     matches g "System.Exit.exitFailure" = 32
-  | matches g "System.Process.spawn" || matches g "System.Process.poll" ||
+  | matches g "System.Process.spawn" || matches g "System.Process.spawnSupervised" ||
+    matches g "System.Process.poll" ||
     matches g "System.Process.wait" || matches g "System.Process.waitTimeout" ||
     matches g "System.Process.signal" || matches g "System.Process.terminate" = 32
   | matches g "System.CPU.current" || matches g "System.CPU.pin" ||

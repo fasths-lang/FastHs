@@ -1,10 +1,11 @@
 -- Shell-free Linux child management. Only the owner may reap or signal.
 module System.Process
-  ( Child, Status(..), spawn, poll, wait, waitTimeout, signal, terminate, validSignal ) where
+  ( Child, Status(..), spawn, spawnSupervised, poll, wait, waitTimeout, signal, terminate, validSignal ) where
 
 import qualified Foreign.Native as N
 
 foreign import ccall "fhs_spawn" cSpawn :: Int -> Int -> IO Int
+foreign import ccall "fhs_spawn_supervised" cSpawnSupervised :: Int -> Int -> IO Int
 foreign import ccall "fhs_wait" cWait :: Int -> Int -> IO Int
 foreign import ccall "fhs_signal" cSignal :: Int -> Int -> IO Int
 
@@ -14,6 +15,12 @@ data Status = Running | Exited Int | Signalled Int | WaitError Int deriving (Eq)
 spawn :: String -> [String] -> IO (Either Int Child)
 spawn program args = do
   pid <- N.withArgs (program:args) cSpawn
+  N.openCell Child pid
+
+-- Explicit executable path. Linux sends SIGTERM when the creating thread dies.
+spawnSupervised :: String -> [String] -> IO (Either Int Child)
+spawnSupervised program args = do
+  pid <- N.withArgs (program:args) cSpawnSupervised
   N.openCell Child pid
 
 status :: Child -> Int -> IO Status

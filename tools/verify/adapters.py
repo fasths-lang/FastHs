@@ -12,7 +12,7 @@ DIGEST = {
     "subscription.c": "2a2b972521803a0be0d6cd962cf41737f5039d33cd893cc4811ee32f642d570f",
     "websocket.c": "2639024a90c770d7d331718e0f7d2b9218cb575e6cc5507ca64e1c41b41f2d1c",
     "reactor.c": "35e1917e989468df44a51f054460984f37595c374fefb013c35b094775e62e2a",
-    "linux.c": "9d1630e82562c543216ba21335134e312711e5507412e5262b0380eb75e6e590",
+    "linux.c": "b9f4df1abe9f36ec2afca06c1c25b6a7022c258e66b02ee8a384b1fb8014b361",
     "postgres.c": "b3f2aa433a58f1214fb2881acb94ed12a6a28121cab51b1908477be16c67fd45",
     "redis.c": "702d24a1bdf79bf6dab8c3dad1c9b192bfaf59f364c7d1dec1b0ba5cfddff8fe",
     "sqlite.c": "2ff84edaa5a8b8c80a786022e4507be063724814b46c503f32e12d5eb7c972c9",
@@ -26,7 +26,9 @@ IMPORTS = {
     "reactor.c": "calloc free epoll_create1 eventfd epoll_ctl epoll_wait",
     "linux.c": """asprintf dirname fchmod fdatasync free fsync kill malloc mkostemp mlockall
         munlockall poll posix_spawnp recv rename sched_getaffinity sched_getcpu sched_setaffinity
-        send strdup syscall unlink htons inet_pton getsockopt""",
+        send strdup syscall unlink htons inet_pton getsockopt mkdir pipe2 getpid getppid prctl
+        sigaction sigemptyset sigaddset sigdelset sigismember sigprocmask signalfd posix_spawnattr_init
+        posix_spawnattr_setsigmask posix_spawnattr_setflags posix_spawnattr_destroy""",
     "worker.c": """calloc free malloc send pthread_cond_destroy pthread_cond_init pthread_cond_signal
         pthread_cond_wait pthread_create pthread_join pthread_mutex_destroy pthread_mutex_init
         pthread_mutex_lock pthread_mutex_unlock""",
