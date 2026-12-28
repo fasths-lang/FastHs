@@ -64,8 +64,9 @@ class LinkedTargets(unittest.TestCase):
                 trace(*body)
 
     def test_macho_intel_sse_operand_checks(self):
-        for op in ("pcmpeqq", "addsubpd", "haddpd", "pmuldq", "psadbw", "cmpunordpd", "packusdw"):
-            for operands in ("xmm0,xmm3", "xmm11,XMMWORD PTR [rip+0x5ae2]"):
+        for op in ("pcmpeqq", "addsubpd", "haddpd", "pmuldq", "psadbw", "cmpunordpd",
+                   "packusdw", "packsswb", "packssdw"):
+            for operands in ("xmm0,xmm0", "xmm0,xmm3", "xmm11,XMMWORD PTR [rip+0x5ae2]"):
                 with self.subTest(op=op, operands=operands):
                     self.assertEqual(native.delta(op, operands), 0)
             for operands in ("rsp,xmm0", "xmm16,xmm1", "xmm3,ymm5", "xmm0,DWORD PTR [rsp]"):

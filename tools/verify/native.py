@@ -308,7 +308,8 @@ def evex_kernel(op, args):
 SSE_XMM = r"xmm(?:[0-9]|1[0-5])"
 SSE_SOURCE = rf"(?:{SSE_XMM}|XMMWORD PTR {VECTOR_ADDRESS})"
 SSE_GPR = r"(?:e(?:[abcd]x|[ds]i|bp)|r(?:[89]|1[0-5])d)"
-SSE_PAIR = {"pcmpeqq", "addsubpd", "haddpd", "pmuldq", "psadbw", "cmpunordpd", "packusdw"}
+SSE_PAIR = {"pcmpeqq", "addsubpd", "haddpd", "pmuldq", "psadbw", "cmpunordpd",
+            "packusdw", "packsswb", "packssdw"}
 STACK_ALIGNMENT_PADDING = {
     "rsp,-0x20": 31, "rsp,0xffffffffffffffe0": 31,
     "rsp,-0x40": 63, "rsp,0xffffffffffffffc0": 63,
@@ -373,7 +374,7 @@ def delta(op, args):
     if op in {"vminsd", "vmaxsd",
               "cvtdq2pd", "minpd", "maxpd", "movhlps", "vsqrtsd", "vpinsrq", "vpinsrd", "sqrtpd",
               "cmpeqpd", "cmplepd", "cmpltpd", "cmpnltpd", "cmpnlepd", "pcmpgtb",
-              "cmpneqpd", "pinsrw", "packssdw"} and re.fullmatch(
+              "cmpneqpd", "pinsrw"} and re.fullmatch(
             r"xmm(?:[0-9]|1[0-5]),.+", args):
         return 0
     # AVX2 byte shuffles, packed arithmetic and FP64 contraction.
