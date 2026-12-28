@@ -13,6 +13,10 @@ import threading
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "tools/verify"), str(ROOT / "build/verify-python")]
+import z3
+from contracts import expression
+
 DRIVER = ROOT / "tools/verify/driver.py"
 EXT = ".exe" if os.name == "nt" else ""
 FHS = Path(os.environ.get("FHS", ROOT / "bin" / ("fhs" + EXT))).resolve()
@@ -250,6 +254,26 @@ entry:
                 self.run_json([sys.executable, "-I", "-B", DRIVER, "--source", self.src,
                                "--ir", self.ir, "--json", "--ir-only", "--"], status)
         self.assertFalse(self.app.exists())
+
+    def test_rotation_contract_cost_and_semantics(self):
+        x, n = z3.BitVecs("arg0 arg1", 64)
+        result = z3.LShR(x, n & 63) | (x << ((0 - n) & 63))
+        law = "result == ror(x,n) == rol(x,-n) == (lshr(x,n) | (x << -n))"
+        # Use a deterministic work limit instead of timing the CI machine.
+        solver = z3.SolverFor("QF_BV")
+        solver.set(rlimit=100_000)
+        solver.add(z3.Not(expression(law, dict(x=x, n=n, result=result), [])))
+        self.assertEqual(solver.check(), z3.unsat)
+
+        # Cross-check both operators against Z3's built-ins with a fixed
+        # distance. The upper 58 bits stay symbolic, including the sign bit.
+        high = z3.BitVec("high", 58)
+        for count in range(64):
+            distance = z3.Concat(high, z3.BitVecVal(count, 6))
+            env = dict(x=x, n=distance, left=z3.RotateLeft(x, count), right=z3.RotateRight(x, count))
+            oracle = z3.SolverFor("QF_BV")
+            oracle.add(z3.Not(expression("rol(x,n) == left and ror(x,n) == right", env, [])))
+            self.assertEqual(oracle.check(), z3.unsat, count)
 
     def test_integer_and_bit_contracts(self):
         self.src.write_text(PROGRAM + """

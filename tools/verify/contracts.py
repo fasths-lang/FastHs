@@ -22,11 +22,18 @@ COMPARE = {ast.Eq: operator.eq, ast.NotEq: operator.ne, ast.Gt: operator.gt,
            ast.Lt: operator.lt, ast.GtE: operator.ge, ast.LtE: operator.le}
 
 
+def rotate_right(x, count):
+    # For 64-bit words, -count mod 64 is the complementary distance.
+    # At distance zero both halves are x. Mask before shifting so even
+    # negative counts use only six bits in the solver's shift network.
+    return z3.LShR(x, count & 63) | (x << (-count & 63))
+
+
 FUNCTIONS = {
     "min": lambda x, y: z3.If(x < y, x, y), "max": lambda x, y: z3.If(x > y, x, y),
     "ult": z3.ULT, "ule": z3.ULE, "ugt": z3.UGT, "uge": z3.UGE,
     "lshr": lambda x, y: z3.LShR(x, y & 63),
-    "rol": z3.RotateLeft, "ror": z3.RotateRight,
+    "rol": lambda x, y: rotate_right(x, -y), "ror": rotate_right,
     "umulHigh": lambda x, y: z3.Extract(127, 64, z3.ZeroExt(64, x) * z3.ZeroExt(64, y)),
     "quot": operator.truediv, "rem": z3.SRem, "uquot": z3.UDiv, "urem": z3.URem,
 }
