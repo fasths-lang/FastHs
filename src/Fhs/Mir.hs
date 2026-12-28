@@ -176,7 +176,7 @@ data LoopMode
 
 lowerProgram :: FProg -> MProg
 lowerProgram (FProg layouts funs mainFn exps) =
-  MProg layouts (map (lowerFun layouts) funs) mainFn exps
+  MProg layouts (map lowerFun funs) mainFn exps
 
 hasTailSelfCall :: Str -> FExp -> Bool
 hasTailSelfCall self e =
@@ -229,12 +229,13 @@ checkConsLoop self layIdx e =
     FRegion _ _ -> (False, False)
     _ -> (False, not (mentionsCall self e))
 
-lowerFun :: [Layout] -> FFun -> MFun
-lowerFun layouts (FFun name fparams ret inReg fbody) =
+lowerFun :: FFun -> MFun
+lowerFun (FFun name fparams ret inReg fbody) =
   let params = map (\(n, t) -> MVar n t (if isScalarMTy t then SParamVal else SParamRef)) fparams
       allScalar = all (\p -> isScalarMTy (mvTy p)) params
-      allTailOk = all (\p -> isScalarMTy (mvTy p) || mtySize layouts (mvTy p) <= 64) params
-      canTail = allTailOk && hasTailSelfCall name fbody
+      -- SSlot temporaries snapshot all incoming aggregates before any loop
+      -- variable changes. The frame check accounts for both sets of slots.
+      canTail = hasTailSelfCall name fbody
       consLay =
         if not canTail && allScalar && inReg then
           case ret of

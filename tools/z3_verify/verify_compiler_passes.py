@@ -2090,7 +2090,62 @@ probe_affineRange d lo hi = faultOutcome d (affineRange lo hi)
         bind_controls(ledger, auditor, p_name, ir_alg_none, ir_a, fn_suffix, list(map(bv64, values)), cases)
 
 
+def verify_wide_tail(ledger, auditor):
+    """Swap two 136-byte arguments. A live use after the call keeps the reference recursive."""
+    source = """module Wide where
+data W = W Int Int Int Int Int Int Int Int Int Int Int Int Int Int Int Int Int
+
+turn :: Int -> W -> W -> Int
+turn n x y =
+  if n == 0 then case x of
+    W a _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ b -> a - b
+  else turn (n-1) y x{suffix}
+
+probe :: Int -> Int -> Int -> Int
+probe n a b = turn n (W a 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 b)
+                     (W b 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 a)
+
+main :: IO ()
+main = do
+  n <- readInt
+  printInt (probe n 1 2)
+"""
+    a, b, n = z3.BitVecs("wide_a wide_b wide_n", 64)
+    outputs = []
+    for label, suffix in (("WideCall", " + 0"), ("WideLoop", "")):
+        ir, mir = compile_ir(source.format(suffix=suffix), name="Wide",
+                             flags=("-O2", "--mir-passes=none"), dump_mir=True)
+        auditor.record_ir(label, ir, verify_ir_safety(ir, require_main=True))
+        body = mir.split("_Wide_turn(", 1)[1].split("\n}", 1)[0]
+        require(("continue" in body) == (not suffix) and
+                ("_Wide_turn(" in body) == bool(suffix), "wrong wide tail shape")
+        ex = SymbolicExecutor(parse_module(ir), max_loop_iters=5)
+        ok, value, cut, _ = execute(ex, "Wide_probe", [n, a, b])
+        outputs.append((ok, value, cut))
+    (ok1, x, cut1), (ok2, y, cut2) = outputs
+    ledger.prove_valid("Fhs.Mir", "wide_tail_slots_vs_call",
+                       z3.Implies(z3.And(n >= 0, n <= 3),
+                                  z3.And(ok1, ok2, z3.Not(cut1), z3.Not(cut2),
+                                         x == y, y == z3.If(n & 1 == 0, a - b, b - a))),
+                       kind="translation_validation")
+    # One parallel assignment, for arbitrary byte offsets in two aggregates.
+    # After snapshotting both sources, each disjoint destination can be
+    # written independently. Without the second snapshot a swap loses a.
+    memory = z3.Array("slot", z3.IntSort(), z3.BitVecSort(8))
+    size, i = z3.Ints("width byte")
+    left, right = memory[i], memory[size + i]
+    first = z3.Store(memory, i, right)
+    second = z3.Store(first, size + i, left)
+    valid = z3.And(size > 0, i >= 0, i < size)
+    ledger.prove_valid("Fhs.Mir", "aggregate_parallel_copy",
+                       z3.Implies(valid, z3.And(second[i] == right, second[size+i] == left)),
+                       logic=None, kind="inductive")
+    ledger.prove_sat("Fhs.Mir", "sequential_overwrite_mutant",
+                     z3.And(valid, size > 64, first[i] != left), logic=None)
+
+
 def run_all(ledger: ProofLedger, auditor: CoverageAuditor):
+    verify_wide_tail(ledger, auditor)
     prove_local_rewrites(ledger)
     prove_mir_bounds(ledger, auditor)
     prove_mir_memory(ledger, auditor)
