@@ -110,28 +110,34 @@ notMember k m = not (member k m)
 findWithDefault :: Ord k => v -> k -> Map k v -> v
 findWithDefault def k m = case lookup k m of { Just v -> v; Nothing -> def }
 
+-- A path holds the untouched child and the direction we descended.
+-- Rebuild from the closest ancestor outwards, sharing all other subtrees.
+data Path k v = Top | FromLeft k v (Map k v) (Path k v) | FromRight k v (Map k v) (Path k v)
+
+rebuild :: Map k v -> Path k v -> Map k v
+rebuild m Top = m
+rebuild m (FromLeft k v r up) = rebuild (balance k v m r) up
+rebuild m (FromRight k v l up) = rebuild (balance k v l m) up
+
 insert :: Ord k => k -> v -> Map k v -> Map k v
-insert k v Tip = singleton k v
-insert k v (Bin _ _ kx x l r) =
-  case compare k kx of
-    LT -> balance kx x (insert k v l) r
-    GT -> balance kx x l (insert k v r)
-    EQ -> mkBin k v l r
+insert = insertWith (\new _ -> new)
 
 insertWith :: Ord k => (v -> v -> v) -> k -> v -> Map k v -> Map k v
-insertWith _ k v Tip = singleton k v
-insertWith f k v (Bin _ _ kx x l r) =
-  case compare k kx of
-    LT -> balance kx x (insertWith f k v l) r
-    GT -> balance kx x l (insertWith f k v r)
-    EQ -> mkBin k (f v x) l r
+insertWith f k v m =
+  let go Tip path = rebuild (singleton k v) path
+      go (Bin _ _ x a l r) path =
+        case compare k x of
+          LT -> go l (FromLeft x a r path)
+          GT -> go r (FromRight x a l path)
+          EQ -> rebuild (mkBin k (f v a) l r) path
+  in go m Top
 
 deleteMinView :: Map k v -> (k, v, Map k v)
-deleteMinView Tip = panic "Data.Map.deleteMinView: empty"
-deleteMinView (Bin _ _ k v Tip r) = (k, v, r)
-deleteMinView (Bin _ _ k v l r) =
-  let (mk, mv, l') = deleteMinView l
-  in (mk, mv, balance k v l' r)
+deleteMinView m =
+  let go Tip _ = panic "Data.Map.deleteMinView: empty"
+      go (Bin _ _ k v Tip r) path = (k, v, rebuild r path)
+      go (Bin _ _ k v l r) path = go l (FromLeft k v r path)
+  in go m Top
 
 glue :: Map k v -> Map k v -> Map k v
 glue Tip r = r
@@ -141,30 +147,22 @@ glue l r =
   in balance mk mv l r'
 
 delete :: Ord k => k -> Map k v -> Map k v
-delete _ Tip = Tip
-delete k (Bin _ _ kx x l r) =
-  case compare k kx of
-    LT -> balance kx x (delete k l) r
-    GT -> balance kx x l (delete k r)
-    EQ -> glue l r
+delete = update (\_ -> Nothing)
 
 adjust :: Ord k => (v -> v) -> k -> Map k v -> Map k v
-adjust _ _ Tip = Tip
-adjust f k (Bin h s kx x l r) =
-  case compare k kx of
-    LT -> Bin h s kx x (adjust f k l) r
-    GT -> Bin h s kx x l (adjust f k r)
-    EQ -> Bin h s kx (f x) l r
+adjust f = update (\x -> Just (f x))
 
 update :: Ord k => (v -> Maybe v) -> k -> Map k v -> Map k v
-update _ _ Tip = Tip
-update f k (Bin _ _ kx x l r) =
-  case compare k kx of
-    LT -> balance kx x (update f k l) r
-    GT -> balance kx x l (update f k r)
-    EQ -> case f x of
-            Just v' -> mkBin kx v' l r
-            Nothing -> glue l r
+update f k m =
+  let go Tip _ = m
+      go (Bin _ _ x a l r) path =
+        case compare k x of
+          LT -> go l (FromLeft x a r path)
+          GT -> go r (FromRight x a l path)
+          EQ -> case f a of
+            Just b -> rebuild (mkBin x b l r) path
+            Nothing -> rebuild (glue l r) path
+  in go m Top
 
 alter :: Ord k => (Maybe v -> Maybe v) -> k -> Map k v -> Map k v
 alter f k m =
@@ -178,15 +176,24 @@ fromList = foldl (\m (k, v) -> insert k v m) empty
 fromListWith :: Ord k => (v -> v -> v) -> [(k, v)] -> Map k v
 fromListWith f = foldl (\m (k, v) -> insertWith f k v m) empty
 
+-- Traverse one spine at a time. The saved node supplies its other child.
+foldTree :: Bool -> (a -> k -> v -> a) -> a -> Map k v -> a
+foldTree ascending f z m =
+  let go tree stack acc =
+        case tree of
+          Tip -> case stack of
+            [] -> acc
+            (k,v,next):rest -> go next rest (f acc k v)
+          Bin _ _ k v l r ->
+            if ascending then go l ((k,v,r):stack) acc
+            else go r ((k,v,l):stack) acc
+  in go m [] z
+
 foldrWithKey :: (k -> v -> a -> a) -> a -> Map k v -> a
-foldrWithKey _ z Tip = z
-foldrWithKey f z (Bin _ _ k v l r) =
-  foldrWithKey f (f k v (foldrWithKey f z r)) l
+foldrWithKey f = foldTree False (\acc k v -> f k v acc)
 
 foldlWithKey :: (a -> k -> v -> a) -> a -> Map k v -> a
-foldlWithKey _ z Tip = z
-foldlWithKey f z (Bin _ _ k v l r) =
-  foldlWithKey f (f (foldlWithKey f z l) k v) r
+foldlWithKey = foldTree True
 
 toAscList :: Map k v -> [(k, v)]
 toAscList = foldrWithKey (\k v acc -> (k, v) : acc) []
@@ -204,12 +211,23 @@ elems :: Map k v -> [v]
 elems = foldrWithKey (\_ v acc -> v : acc) []
 
 map :: (a -> b) -> Map k a -> Map k b
-map _ Tip = Tip
-map f (Bin h s k v l r) = Bin h s k (f v) (map f l) (map f r)
+map f = mapWithKey (\_ v -> f v)
+
+data MapJob k a b = Descend (Map k a) | Build Int Int k b
 
 mapWithKey :: (k -> a -> b) -> Map k a -> Map k b
-mapWithKey _ Tip = Tip
-mapWithKey f (Bin h s k v l r) = Bin h s k (f k v) (mapWithKey f l) (mapWithKey f r)
+mapWithKey f m =
+  let go [] done = case done of
+        [result] -> result
+        _ -> panic "Data.Map.mapWithKey: invalid result"
+      go (job:jobs) done = case job of
+        Descend node -> case node of
+          Tip -> go jobs (Tip:done)
+          Bin h s k v l r -> go (Descend l:Descend r:Build h s k (f k v):jobs) done
+        Build h s k v -> case done of
+          r:l:rest -> go jobs (Bin h s k v l r:rest)
+          _ -> panic "Data.Map.mapWithKey: missing children"
+  in go [Descend m] []
 
 filterWithKey :: Ord k => (k -> v -> Bool) -> Map k v -> Map k v
 filterWithKey p m =
@@ -221,16 +239,18 @@ filter p = filterWithKey (\_ v -> p v)
 -- Unlike balance after one deletion, linking trees from a split can
 -- encounter an arbitrary height difference. Descend the taller spine first.
 link :: k -> v -> Map k v -> Map k v -> Map k v
-link k v l r =
-  if height l > height r + 1 then
-    case l of
-      Bin _ _ x a ll lr -> balance x a ll (link k v lr r)
-      Tip -> mkBin k v l r
-  else if height r > height l + 1 then
-    case r of
-      Bin _ _ x a rl rr -> balance x a (link k v l rl) rr
-      Tip -> mkBin k v l r
-  else mkBin k v l r
+link k v left right =
+  let go l r path =
+        if height l > height r + 1 then
+          case l of
+            Bin _ _ x a ll lr -> go lr r (FromRight x a ll path)
+            Tip -> rebuild (mkBin k v l r) path
+        else if height r > height l + 1 then
+          case r of
+            Bin _ _ x a rl rr -> go l rl (FromLeft x a rr path)
+            Tip -> rebuild (mkBin k v l r) path
+        else rebuild (mkBin k v l r) path
+  in go left right Top
 
 linkTrees :: Map k v -> Map k v -> Map k v
 linkTrees Tip r = r
@@ -240,26 +260,54 @@ linkTrees l r =
   in link k v l rest
 
 splitEntry :: Ord k => k -> Map k a -> (Map k a, Maybe (k, a), Map k a)
-splitEntry _ Tip = (Tip, Nothing, Tip)
-splitEntry k (Bin _ _ x v l r) =
-  case compare k x of
-    EQ -> (l, Just (x, v), r)
-    LT -> let (a, mid, b) = splitEntry k l in (a, mid, link x v b r)
-    GT -> let (a, mid, b) = splitEntry k r in (link x v l a, mid, b)
+splitEntry k m =
+  let finish l mid r Top = (l,mid,r)
+      finish l mid r (FromLeft x v b up) = finish l mid (link x v r b) up
+      finish l mid r (FromRight x v a up) = finish (link x v a l) mid r up
+      go Tip path = finish Tip Nothing Tip path
+      go (Bin _ _ x v l r) path =
+        case compare k x of
+          EQ -> finish l (Just (x,v)) r path
+          LT -> go l (FromLeft x v r path)
+          GT -> go r (FromRight x v l path)
+  in go m Top
 
--- Traverse intersections in ascending order. Preserve left keys for
--- union, and the previous insertWith convention for unionWith.
+-- Each split schedules its left traversal, the combining callback and
+-- the right traversal in that order. Join sees the right result on top.
+data Merge k a b c
+  = Visit (Map k a) (Map k b)
+  | Combine k a (Maybe (k,b)) (Map k a) (Map k b)
+  | Join (Maybe (k,c))
+
+mergeTrees :: Ord k => (Map k a -> Map k c) -> (Map k b -> Map k c)
+           -> (k -> a -> Maybe (k,b) -> Maybe (k,c)) -> Map k a -> Map k b -> Map k c
+mergeTrees left right both x y =
+  let go [] done = case done of
+        [result] -> result
+        _ -> panic "Data.Map.mergeTrees: invalid result"
+      go (job:jobs) done = case job of
+        Visit tree other -> case tree of
+          Tip -> go jobs (right other:done)
+          Bin _ _ k v l r ->
+            if null other then go jobs (left tree:done)
+            else let (a,mid,b) = splitEntry k other
+                 in go (Visit l a:Combine k v mid r b:jobs) done
+        Combine k v mid r b -> go (Visit r b:Join (both k v mid):jobs) done
+        Join entry -> case done of
+          r:l:rest ->
+            let tree = case entry of
+                  Just (k,v) -> link k v l r
+                  Nothing -> linkTrees l r
+            in go jobs (tree:rest)
+          _ -> panic "Data.Map.mergeTrees: missing children"
+  in go [Visit x y] []
+
+-- Preserve left keys for union and the insertWith convention for unionWith.
 unionBy :: Ord k => Bool -> (v -> v -> v) -> Map k v -> Map k v -> Map k v
-unionBy _ _ Tip r = r
-unionBy _ _ l Tip = l
-unionBy replace f (Bin _ _ k v l r) other =
-  let (a, mid, b) = splitEntry k other
-      left = unionBy replace f l a
-      (key, value) = case mid of
-                       Just (k2, v2) -> (if replace then k2 else k, f v v2)
-                       Nothing -> (k, v)
-      right = unionBy replace f r b
-  in link key value left right
+unionBy replace f =
+  let choose k v Nothing = Just (k,v)
+      choose k v (Just (k2,v2)) = Just (if replace then k2 else k,f v v2)
+  in mergeTrees id id choose
 
 union :: Ord k => Map k v -> Map k v -> Map k v
 union = unionBy False (\x _ -> x)
@@ -271,26 +319,18 @@ unions :: Ord k => [Map k v] -> Map k v
 unions = foldl union empty
 
 intersectionWith :: Ord k => (a -> b -> c) -> Map k a -> Map k b -> Map k c
-intersectionWith _ Tip _ = Tip
-intersectionWith _ _ Tip = Tip
-intersectionWith f (Bin _ _ k v l r) other =
-  let (a, mid, b) = splitEntry k other
-      left = intersectionWith f l a
-  in case mid of
-       Just (_, v2) -> link k (f v v2) left (intersectionWith f r b)
-       Nothing -> linkTrees left (intersectionWith f r b)
+intersectionWith f =
+  let choose _ _ Nothing = Nothing
+      choose k v (Just (_,w)) = Just (k,f v w)
+  in mergeTrees (\_ -> Tip) (\_ -> Tip) choose
 
 intersection :: Ord k => Map k a -> Map k b -> Map k a
 intersection = intersectionWith (\a _ -> a)
 
 difference :: Ord k => Map k a -> Map k b -> Map k a
-difference Tip _ = Tip
-difference l Tip = l
-difference m (Bin _ _ k _ l r) =
-  let (a, _, b) = splitEntry k m
-      left = difference a l
-      right = difference b r
-  in if size left + size right == size m then m else linkTrees left right
+difference x y =
+  let result = mergeTrees (\_ -> Tip) id (\_ _ _ -> Nothing) y x
+  in if size result == size x then x else result
 
 instance (Eq k, Eq v) => Eq (Map k v) where
   m1 == m2 = size m1 == size m2 && toAscList m1 == toAscList m2

@@ -402,7 +402,51 @@ def prove_types_syntax_and_frontend(ledger: ProofLedger, auditor: CoverageAudito
                        z3.And(sz_t >= 1, sz_u >= 1, sz_t == 1 + sz_t + sz_u), logic=None)
 
 
+def prove_derived_worklist(ledger, auditor):
+    """Inductive step for a list field followed by a parent continuation."""
+    source = """module EqProbe where
+data Expr = Leaf Int | Group [Expr] Int deriving Eq
+main :: IO ()
+main = withRegion 65536 $ do
+  x <- readInt
+  y <- readInt
+  printInt (if Group [Leaf x] y == Group [Leaf y] x then 1 else 0)
+"""
+    ir, mir = compile_ir(source, name="EqProbe", flags=("-O2",), dump_mir=True)
+    auditor.record_ir("EqProbe", ir, verify_ir_safety(ir, require_main=True))
+    require("FastPrelude_derivedEq" in mir and "FastPrelude.DerivedEqTask" in mir,
+            "recursive Eq did not schedule comparisons")
+    # Model each pending comparison by its first outcome. A panic or a
+    # mismatch must suppress every later field, including sibling tasks.
+    ok, bad, panic = [z3.BitVecVal(i, 2) for i in range(3)]
+    child, siblings, fields, outer = z3.BitVecs("child siblings fields outer", 2)
+
+    def then(a, b):
+        return z3.If(a == ok, b, a)
+
+    original = then(then(then(child, siblings), fields), outer)
+    stack = then(child, then(siblings, then(fields, outer)))
+    ledger.prove_valid("Fhs.Derive", "resume_parent_after_children", original == stack,
+                       kind="inductive")
+    ledger.prove_valid("Fhs.Derive", "different_children_lengths",
+                       then(bad, then(fields, outer)) == bad)
+    ledger.prove_sat("Fhs.Derive", "early_parent_mutant",
+                     z3.And(child == bad, fields == panic, then(fields, child) != stack))
+    # Unscaling the remainder needs only the single-limb loop. Each
+    # step preserves quotient/remainder and cannot overflow signed Int.
+    d, r, limb = z3.Ints("divisor carry limb")
+    base = 10**9
+    part = r * base + limb
+    ledger.prove_valid("FastPrelude", "single_limb_division_step",
+                       z3.Implies(z3.And(0 < d, d < base, 0 <= r, r < d, 0 <= limb, limb < base),
+                                  z3.And(part < 2**63, 0 <= part / d, part / d < base,
+                                         part % d >= 0, part % d < d,
+                                         (part / d) * d + part % d == part)),
+                       kind="inductive", logic=None)
+
+
 def run_all(ledger: ProofLedger, auditor: CoverageAuditor):
+    prove_derived_worklist(ledger, auditor)
     prove_util_and_version(ledger, auditor)
     prove_intmap_and_strmap(ledger, auditor)
     prove_types_syntax_and_frontend(ledger, auditor)

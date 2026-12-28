@@ -532,6 +532,12 @@ instance Applicative Maybe where
 instance Monad Maybe where
   Nothing >>= _ = Nothing
   Just x  >>= f = f x
+  listMapM f xs =
+    let go [] acc = Just (reverse acc)
+        go (x:rest) acc = case f x of
+          Nothing -> Nothing
+          Just y -> go rest (y:acc)
+    in go xs []
 
 instance MonadFail Maybe where
   fail _ = Nothing
@@ -582,6 +588,12 @@ instance Applicative (Either e) where
 instance Monad (Either e) where
   Left e  >>= _ = Left e
   Right x >>= f = f x
+  listMapM f xs =
+    let go [] acc = Right (reverse acc)
+        go (x:rest) acc = case f x of
+          Left e -> Left e
+          Right y -> go rest (y:acc)
+    in go xs []
 
 instance Semigroup (Either a b) where
   Left _ <> b = b
@@ -1416,21 +1428,25 @@ shiftAddLimb rCur d =
            go i b = if i >= nr then b else go (i + 1) (primListPoke b (i + 1) (primPackedAt rCur i))
        in go 0 buf0
 
+-- The normalization factor also fits in one limb. Dividing it out
+-- directly avoids re-entering long division with a pending return.
+divModLimb :: [Int] -> Int -> ([Int], [Int])
+divModLimb num d =
+  let n = abs (primListSpan num)
+      go i r b =
+        if i < 0 then (trimPacked b n, if r == 0 then [] else singleLimb r)
+        else
+          let cur = r * limbBase + primPackedAt num i
+          in go (i - 1) (rem cur d) (primListPoke b i (quot cur d))
+  in go (n - 1) 0 (primListAlloc n)
+
 divModNat :: [Int] -> [Int] -> ([Int], [Int])
 divModNat num den =
   let nd = abs (primListSpan den)
       nn = abs (primListSpan num)
   in if nd == 0 then panic "Integer: divide by zero"
      else if nn == 0 then ([], [])
-     else if nd == 1 then
-       let d = primPackedAt den 0
-           qbuf = primListAlloc nn
-           go i r b =
-             if i < 0 then (trimPacked b nn, if r == 0 then [] else singleLimb r)
-             else
-               let cur = r * limbBase + primPackedAt num i
-               in go (i - 1) (rem cur d) (primListPoke b i (quot cur d))
-       in go (nn - 1) 0 qbuf
+     else if nd == 1 then divModLimb num (primPackedAt den 0)
      else case cmpNat num den of
        LT -> ([], num)
        EQ -> (singleLimb 1, [])
@@ -1459,7 +1475,7 @@ divModNat num den =
                     in refineDown qEst r1
              step i rCur qb =
                if i < 0 then
-                 let rFin = if scale == 1 || null rCur then rCur else fst (divModNat rCur (singleLimb scale))
+                 let rFin = if scale == 1 || null rCur then rCur else fst (divModLimb rCur scale)
                  in (trimPacked qb nnS, rFin)
                else
                  let r1 = shiftAddLimb rCur (primPackedAt numS i)
@@ -1844,6 +1860,30 @@ instance Show Str where
              else if code < 256 then strFromChars ['\\', 'x', hex (quot code 16), hex (rem code 16), '\\', '&']
              else strConcat ["\\", showInt code, "\\&"]
     in strToChars (strConcat ("\"" : map escape (strToChars s) ++ ["\""])) ++ rest
+
+-- A derived comparison resumes at the first unchecked field. Keeping
+-- the parent and the field index preserves left-to-right short circuiting
+-- even when an ordinary field follows a recursive one.
+data DerivedEqTask a = CheckFields Int a a | CheckChildren [a] [a]
+
+derivedEq :: (Int -> a -> a -> [DerivedEqTask a] -> Maybe [DerivedEqTask a]) -> a -> a -> Bool
+derivedEq step x y =
+  let walk [] = True
+      walk (job:rest) = case job of
+        CheckFields i a b ->
+          case step i a b rest of
+            Nothing -> False
+            Just jobs -> walk jobs
+        CheckChildren xs ys -> case xs of
+          [] -> if null ys then walk rest else False
+          a:as -> case ys of
+            [] -> False
+            b:bs ->
+              let more = if null as && null bs then rest else CheckChildren as bs : rest
+              in case step 0 a b more of
+                   Nothing -> False
+                   Just jobs -> walk jobs
+  in walk [CheckFields 0 x y]
 
 instance Eq a => Eq [a] where
   (==) xs ys =

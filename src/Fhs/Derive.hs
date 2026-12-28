@@ -283,6 +283,50 @@ separated :: a -> [a] -> [a]
 separated _ [] = []
 separated sep (x:xs) = x : concatMap (\y -> [sep, y]) xs
 
+-- A direct final self field is already a tail call. For branching trees
+-- and lists of children, emit a first-order worker for each group of
+-- fields up to the next descent. Only the exact instance head can be
+-- put on this homogeneous work list.
+recursiveEq :: TypeEnv -> Ty -> SLoc -> [ConDecl] -> Maybe Decl
+recursiveEq te self loc cs =
+  let kind (_,t) =
+        let ft = expandTy loc te (ptypeToTy t)
+        in if tyEq ft self then 1 else if tyEq ft (TCon tyConList [self]) then 2 else 0
+      needs [] = False
+      needs (f:fs) = kind f == 2 || (kind f == 1 && not (null fs)) || needs fs
+      var = local loc
+      con nm = ECon loc (preludeName nm)
+      app nm = foldl (EApp loc) (con nm)
+      cons h t = EApp loc (EApp loc (ECon loc (QName Nothing ":")) h) t
+      ok jobs = app "Just" [jobs]
+      bad = con "Nothing"
+      worker ps body = DEqn loc "$eqStep" ps (Rhs loc [GuardedRhs loc [] body] [])
+      row (ConDecl l c fs _ _) =
+        let left = fieldNames "$a" fs
+            right = fieldNames "$b" fs
+            pat name ns = PAs l name (PCon l (splitCanonQName c) (map (PVar l) ns))
+            args i = [PInt l i,pat "$left" left,pat "$right" right,PVar l "$rest"]
+            rest = var "$rest"
+            fields _ [] = (ok rest,[])
+            fields i ((f,(a,b)):more) =
+              if kind f == 0 then
+                let (next,rows) = fields (i+1) more
+                in (EIf l (call l "==" [var a,var b]) next bad,rows)
+              else
+                let child = if kind f == 1 then app "CheckFields" [EInt l 0,var a,var b]
+                            else app "CheckChildren" [var a,var b]
+                    resume = app "CheckFields" [EInt l (i+1),var "$left",var "$right"]
+                in if null more then (ok (cons child rest),[])
+                   else (ok (cons child (cons resume rest)),stages (i+1) more)
+            stages i items = let (body,rows) = fields i items in worker (args i) body : rows
+        in stages 0 (zip fs (zip left right))
+      fallback = worker (replicate 4 (PWild loc)) bad
+  in if any (\(ConDecl _ _ fs _ _) -> needs fs) cs then
+       Just (stockMethod loc "==" [PVar loc "$x",PVar loc "$y"]
+         (ELet loc (concatMap row cs ++ [fallback])
+           (call loc "derivedEq" [var "$eqStep",var "$x",var "$y"])))
+     else Nothing
+
 -- Field obligations are reduced together after all instance heads are known.
 type DerivedInstance = (Decl, [Ty])
 
@@ -294,7 +338,13 @@ deriveType useShowS te loc dctx ty vs cs ds =
         let st = stockClass l q
             obs = case st of { StockMarker -> []; _ -> fields }
             ictx = case st of { StockMarker -> []; _ -> dctx }
-        in (DInstance l ictx q [hd] (stockMembers useShowS st l ty cs), obs)
+            ordinary = stockMembers useShowS st l ty cs
+            members = case st of
+              StockEq -> case recursiveEq te (ptypeToTy hd) l cs of
+                Just eq -> [eq]
+                Nothing -> ordinary
+              _ -> ordinary
+        in (DInstance l ictx q [hd] members, obs)
       needsTag (_, q) = case stockClass loc q of
         StockEnum -> True
         StockOrd -> length cs > 1
