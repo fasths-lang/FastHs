@@ -2144,8 +2144,62 @@ main = do
                      z3.And(valid, size > 64, first[i] != left), logic=None)
 
 
+def verify_io_tails(ledger, auditor):
+    """Compare specialized bind with a direct recursive definition on a bounded trace."""
+    src = r"""module Bind where
+setup :: (Int, Int -> Int)
+setup = (42, \x -> x + 1)
+
+project :: Int -> Int
+project x = let (a, f) = setup in f (a + x)
+
+step :: Int -> Int -> IO Int
+step n x =
+  if n <= 0 then return x
+  else do
+    y <- return (x+n)
+    if y < 0 then return y else step (n-1) y
+
+main :: IO ()
+main = do
+  n <- readInt
+  x <- step n (project n)
+  printInt x
+"""
+    ir, mir = compile_ir(src, name="Bind", flags=("-O2", "--mir-passes=none"), dump_mir=True)
+    auditor.record_ir("BindTail", ir, verify_ir_safety(ir, require_main=True))
+    require("continue" in mir.split("_Bind_step(", 1)[1].split("\n}", 1)[0],
+            "bind recursion did not lower to a loop")
+    ex = SymbolicExecutor(parse_module(ir), max_loop_iters=5)
+    x, n = z3.BitVecs("bind_x bind_n", 64)
+    ok, result, cut, _ = execute(ex, "Bind_project", [x])
+    ledger.prove_valid("Fhs.Spec", "local_function_tuple_projection",
+                       z3.And(ok, z3.Not(cut), result == x + 43))
+    ok, result, cut, _ = execute(ex, "Bind_step", [n, x, z3.BitVecVal(0, 8)])
+
+    def reference(i, value, fuel):
+        if not fuel:
+            return value
+        y = value + i
+        return z3.If(i <= 0, value, z3.If(y < 0, y, reference(i - 1, y, fuel - 1)))
+
+    ledger.prove_valid("Fhs.Spec", "io_bind_tail_early_exit",
+                       z3.Implies(n <= 3, z3.And(ok, z3.Not(cut), result == reference(n, x, 3))),
+                       kind="translation_validation")
+    # The action has already run. With a pending error its continuation
+    # must never execute. Check both the observable state and result.
+    err = z3.Bool("pending_io_error")
+    state, effect, value = z3.BitVecs("after_action effect continuation", 64)
+    expected = z3.Concat(z3.If(err, state, state + effect), z3.If(err, bv64(0), value))
+    expanded = z3.If(err, z3.Concat(state, bv64(0)), z3.Concat(state + effect, value))
+    ledger.prove_valid("Fhs.Spec", "bind_preserves_pending_error", expanded == expected)
+    ledger.prove_sat("Fhs.Spec", "unconditional_continuation_mutant",
+                     z3.And(err, z3.Concat(state + effect, value) != expected))
+
+
 def run_all(ledger: ProofLedger, auditor: CoverageAuditor):
     verify_wide_tail(ledger, auditor)
+    verify_io_tails(ledger, auditor)
     prove_local_rewrites(ledger)
     prove_mir_bounds(ledger, auditor)
     prove_mir_memory(ledger, auditor)

@@ -77,6 +77,9 @@ go s = do
 main :: IO ()
 main = go 0
 """
+# Retain the negative control after bind chains become loops. This
+# continuation still has an observable write after the recursive action.
+READ_NONTAIL = READ.replace(" + h)\n", " + h)\n    printInt x\n")
 EXPORT = """identity :: Int -> Int
 identity x = x
 foreign export ccall "scalar" identity :: Int -> Int
@@ -535,7 +538,7 @@ class Publication(unittest.TestCase):
             self.assertEqual(bad["property"], "native_stack")
             self.assertEqual(bad["call_path"][0], "fast_main")
             self.assertIn("grow", bad["call_path"][-1])
-        bad = self.build(READ, "-O0", status="unsupported")
+        bad = self.build(READ_NONTAIL, "-O0", status="unsupported")
         self.assertIn("recursive native call", bad["reason"])
         self.assertIn("tail call", self.app.with_suffix(".ll").read_text())
 
@@ -737,10 +740,12 @@ main = withRegion 4096 $ do
         typed = READ.replace("IO ()", "Effect [Console] ()")
         reports = []
         for src in (READ, typed):
-            bad = self.build(src, "-O0", status="unsupported")
+            non_tail = READ_NONTAIL if src == READ else READ_NONTAIL.replace("IO ()", "Effect [Console] ()")
+            bad = self.build(non_tail, "-O0", status="unsupported")
             self.assertIn("recursive native call", bad["reason"])
+            debug = self.build(src, "-O0")["native_stack"]
             stack = self.build(src, "-O2")["native_stack"]
-            reports.append((bad["call_path"], stack["entries"], stack["candidate_sha256"]))
+            reports.append((bad["call_path"], debug["entries"], stack["entries"], stack["candidate_sha256"]))
         self.assertEqual(reports[0], reports[1])
         rows = 100000
         data = b"1 2 3 4 5 6 7 8 9\n" * rows + b"0\n"

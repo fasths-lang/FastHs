@@ -429,6 +429,55 @@ elimDeadIoErr mainFn exps funs =
     let funs1 = map (\(FFun nm ps ret ir b) -> FFun nm ps ret ir (elimIoErrExp smEmpty b)) funs
     in pruneReachableFuns mainFn exps funs1
 
+-- Recover tail edges hidden by specialized IO bind workers. Only expand
+-- single-use helpers, whose fresh parameters and locals cannot collide.
+-- A region, the action of a bind and other non-tail contexts stay intact.
+inlineIOTails :: Memo -> [FFun] -> [FFun]
+inlineIOTails (Memo buckets _) funs =
+  let count m name = smInsert name (not (smMember name m)) m
+      once = foldl (\m fn -> foldl count m (fexpCalls (ffBody fn) [])) smEmpty funs
+      classify m (SpecKey _ _ h _, name) =
+        case smLookup name once of
+          Just True -> case h of
+            HGlobal g _ | strEq g "FastPrelude.>>=$inst$FastPrelude.IO" ||
+                          strEq g "FastPrelude.>>$inst$FastPrelude.IO" -> smInsert name True m
+            HLam lg _ _ _ | null (lgNames lg) -> smInsert name False m
+            _ -> m
+          _ -> m
+      helpers = foldl (foldl classify) smEmpty (smVals buckets)
+      table = smFromList [(ffName f, f) | f <- funs, smMember (ffName f) helpers]
+      rewrite fn | smMember (ffName fn) helpers = fn
+      rewrite fn@(FFun name ps ret reg body) =
+        let visit depth e =
+              case e of
+                FCall target args ->
+                  if strEq target name then (depth > 0,e)
+                  else case smLookup target helpers of
+                    Just bind | depth < 64 && (bind || depth > 0) ->
+                      case smLookup target table of
+                        Just (FFun _ params _ r b) | r == reg ->
+                          let (found,b1) = visit (depth+1) b
+                          in if found then (True,wrapFLets (zip params (map FAtom args)) b1)
+                             else (False,e)
+                        _ -> (False,e)
+                    _ -> (False,e)
+                FLet v rhs b -> let (ok,b1) = visit depth b in (ok,FLet v rhs b1)
+                FIf c t f ->
+                  let (a,t1) = visit depth t
+                      (b,f1) = visit depth f
+                  in (a || b,FIf c t1 f1)
+                FCase x alts def ->
+                  let branch (tag,vs,b) = let (ok,b1) = visit depth b in (ok,(tag,vs,b1))
+                      results = map branch alts
+                      (ok,d) = case def of
+                        Just b -> let (found,b1) = visit depth b in (found,Just b1)
+                        Nothing -> (False,Nothing)
+                  in (ok || any fst results,FCase x (map snd results) d)
+                _ -> (False,e)
+            (changed,b) = visit 0 body
+        in if changed then FFun name ps ret reg b else fn
+  in map rewrite funs
+
 -- Retain the existing specialization keys just until the MIR checks.
 -- Source bounds are associated by exact identity, never by guessing the
 -- meaning of a (possibly colliding) sanitized LLVM symbol.
@@ -442,7 +491,8 @@ specializeProgramEntry fusion cprog mainId =
       (mainFn, st1) = specEntry mainId st0
       (exps, st2)   = specExports (tblForeignExports (cpTables cprog)) st1
       funs          = elimDeadIoErr mainFn exps (reverse (spFuns st2))
-  in (FProg (spLayouts st2) funs mainFn exps, spMemo st2)
+      live = pruneReachableFuns mainFn exps (inlineIOTails (spMemo st2) funs)
+  in (FProg (spLayouts st2) live mainFn exps, spMemo st2)
 
 specEntry :: Str -> SpecState -> (Str, SpecState)
 specEntry mainId st =
@@ -851,6 +901,32 @@ globalHead tbl loc nm args ty =
        Just p  -> HPrim p ty loc
        Nothing -> HGlobal g ts
 
+-- An immediately matched tuple has no first-order representation to
+-- allocate. Evaluate its fields once, in constructor argument order, and
+-- keep functions in the specialization environment. A use of the whole
+-- tuple, or a producer with a dynamic choice, still takes the checked path.
+localTuple :: Env -> Str -> Exp -> Exp -> [Val] -> SpecState -> Maybe (FExp, SpecState)
+localTuple env x rhs body vs st =
+  case eNode body of
+    CCase (Exp _ _ (CVar y)) sc [(c,fields,b)] Nothing
+      | strEq x y && getTupleArity c == Just (length fields) &&
+        any (\(_,t) -> isRepFunTy (tblTypeEnv (spTables st)) t) fields &&
+        countFreeVar x b == 0 && countFreeVar sc b == 0 ->
+        let (source,s) = case eNode rhs of
+              CGlobal g ts ->
+                let s1 = ensureGlobalCore g st
+                    (Scheme vars _ _,e) = getGlobalCore (spCore s1) g
+                in (substTysExp (zip vars ts) e,s1)
+              _ -> (rhs,st)
+        in case flattenCApp source of
+             (Exp _ _ (CCon con _),args) | strEq c con && length args == length fields ->
+               let (vals,binds,s1) = transArgs env args s
+                   env1 = Env (zip (map fst fields) vals ++ envVars env) (envOuterTys env) (envInRegion env)
+                   (out,s2) = transApp env1 b vs s1
+               in Just (wrapFLets binds out,s2)
+             _ -> Nothing
+    _ -> Nothing
+
 transApp :: Env -> Exp -> [Val] -> SpecState -> (FExp, SpecState)
 transApp env e0@(Exp ty loc node) vs st =
   let inReg = envInRegion env
@@ -910,9 +986,12 @@ transApp env e0@(Exp ty loc node) vs st =
          case (if envInRegion env && spListFusion st then tryInlineLinearListLet st env x e b else Nothing) of
            Just b' -> transApp env b' vs st
            Nothing ->
-             let (v, binds, st1) = transVal env e st
-                 (res, st2)      = transApp (extendEnv x v env) b vs st1
-             in (wrapFLets binds res, st2)
+             case localTuple env x e b vs st of
+               Just answer -> answer
+               Nothing ->
+                 let (v, binds, st1) = transVal env e st
+                     (res, st2)      = transApp (extendEnv x v env) b vs st1
+                 in (wrapFLets binds res, st2)
        CLetPoly uid x tvs e b ->
          let capVars = freeVarsExp e
              cap     = map (\v -> (v, lookupEnv loc v env)) (nubStr capVars)
