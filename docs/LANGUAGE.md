@@ -87,6 +87,28 @@ This program prints `42`. Starting from `main`, the compiler specializes `twice`
 - The compiler type-checks all implementations and emits LLVM definitions only for reachable methods. An empty import such as `import M ()` brings the module's instances into the program.
 - A call with no matching instance produces `no instance for`. If two instance heads for the same class can match the same type, the compiler reports `overlapping instances for`. [HKT & Monad example](../tests/ok/hkt_monad.hs) · [Missing instance example](../tests/err/class.hs) · [Overlapping instances example](../tests/err/class_overlap.hs)
 
+#### Checking a proposition without specifying its arity
+
+In [David Turner's SASL example (slides 11 and 21)](https://www.bcs.org/media/5142/facs2019.pdf#page=11), a runtime test asks whether the current value is already a Boolean. If so, that value is the answer. Otherwise the checker tries both possible first arguments. In FastHs the type of the remaining proposition selects the operation.
+
+```haskell
+class Taut a where
+  taut :: a -> Bool
+
+instance Taut Bool where
+  taut b = b
+
+instance Taut a => Taut (Bool -> a) where
+  taut f = taut (f True) && taut (f False)
+
+eitherTrue :: Bool -> Bool -> Bool
+eitherTrue p q = p || q
+```
+
+For `taut eitherTrue`, the compiler resolves `Taut (Bool -> Bool -> Bool)` using the function instance with `a = Bool -> Bool`. Each partial application, such as `eitherTrue False`, still needs one argument. Resolving `Taut (Bool -> Bool)` uses the same instance with `a = Bool`. Now `Taut Bool` returns each result directly. All three choices are static, even when the proposition captures runtime data.
+
+The first three assignments succeed. The last, `(False, False)`, gives the counterexample. Specialization removes the runtime type test, but each argument still offers two choices, so the traversal can visit all `2^n` assignments. Try [the complete example](../tests/ok/taut.hs) or [the runtime truth-table and resource checks](../tests/taut.py).
+
 ### Deriving instances
 
 ```haskell

@@ -1472,6 +1472,8 @@ def suite(tmp):
     check("mandatory Z3 verification and contract controls", True)
     checked([sys.executable, TESTS / "resource_gate.py"], env=dict(ENV, FHS=str(FHS)), timeout=180)
     check("static resource contract controls", True)
+    checked([sys.executable, TESTS / "taut.py"], env=dict(ENV, FHS=str(FHS)), timeout=90)
+    check("Turner truth tables and pure check3 budget", True)
     checked([sys.executable, TESTS / "native_targets.py"], timeout=60)
     checked([sys.executable, TESTS / "ordered_float.py"], env=dict(ENV, FHS=str(FHS)), timeout=120)
     check("ordered floating-point reductions on supported targets", True)
@@ -1559,7 +1561,7 @@ def program_checks(tmp, all_mir):
     for group in ("ok", "rt"):
         srcs = sorted(list((TESTS / group).glob("*.hs")) + list((TESTS / group).glob("*.lhs")))
         for src in srcs:
-            for opt in ("O0", "O2"):
+            for opt in (("O0", "O1", "O2") if src.stem == "taut" else ("O0", "O2")):
                 try:
                     program(src, opt, tmp, all_mir)
                 except (OSError, RuntimeError, subprocess.TimeoutExpired) as e:
