@@ -22,6 +22,20 @@ COMPARE = {ast.Eq: operator.eq, ast.NotEq: operator.ne, ast.Gt: operator.gt,
            ast.Lt: operator.lt, ast.GtE: operator.ge, ast.LtE: operator.le}
 
 
+# Cover the export wrapper and two return paths. A deeper decision tree
+# keeps ordinary equality at the leaves, bounding expansion to eight checks.
+RESULT_SPLIT_DEPTH = 3
+
+
+def result_equals(value, expected, depth=RESULT_SPLIT_DEPTH):
+    """Expose matching arithmetic on return paths before bit-vector lowering."""
+    if depth == 0 or not z3.is_app_of(value, z3.Z3_OP_ITE):
+        return value == expected
+    guard, yes, no = value.children()
+    return z3.And(z3.Implies(guard, result_equals(yes, expected, depth - 1)),
+                  z3.Implies(z3.Not(guard), result_equals(no, expected, depth - 1)))
+
+
 def rotate_right(x, count):
     # For 64-bit words, -count mod 64 is the complementary distance.
     # At distance zero both halves are x. Mask before shifting so even
@@ -88,7 +102,12 @@ def expression(text, env, obligations):
                 right = translate(other)
                 require(type(op) in COMPARE and left.sort() == right.sort() and
                         (z3.is_bv(left) or isinstance(op, (ast.Eq, ast.NotEq))), text)
-                checks.append(COMPARE[type(op)](left, right))
+                if isinstance(op, ast.Eq) and left is env.get("result"):
+                    checks.append(result_equals(left, right))
+                elif isinstance(op, ast.Eq) and right is env.get("result"):
+                    checks.append(result_equals(right, left))
+                else:
+                    checks.append(COMPARE[type(op)](left, right))
                 guards.append(checks[-1])
                 left = right
             del guards[-len(checks):]

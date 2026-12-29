@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools/verify"), str(ROOT / "build/verify-python")]
 import z3
 from contracts import expression
+from executor import Executor
+from ir import functions
 
 DRIVER = ROOT / "tools/verify/driver.py"
 EXT = ".exe" if os.name == "nt" else ""
@@ -354,6 +356,41 @@ entry:
             oracle = z3.SolverFor("QF_BV")
             oracle.add(z3.Not(expression("rol(x,n) == left and ror(x,n) == right", env, [])))
             self.assertEqual(oracle.check(), z3.unsat, count)
+
+    def test_signed_division_contract_work_budget(self):
+        # Use the emitted control flow, including both the -1 and normal remainder paths.
+        self.compile("proven", "verify")
+        x, y = z3.BitVecs("arg0 arg1", 64)
+        returns, result = Executor(functions(self.ir.read_text())).call("ratio", [x, y])
+        inputs = dict(x=x, y=y, result=result)
+        domain = expression("y != 0 and (x != -9223372036854775808 or y != -1)", inputs, [])
+        for law in ("result == quot(x,y) + rem(x,y)", "quot(x,y) + rem(x,y) == result"):
+            with self.subTest(law=law):
+                solver = z3.SolverFor("QF_BV")
+                solver.set(rlimit=100_000)
+                solver.add(z3.And(domain, returns, z3.Not(expression(law, inputs, []))))
+                self.assertEqual(solver.check(), z3.unsat)
+
+        # Wrong results on each return path and the two traps must still fail.
+        for x0, y0, post in [(37, -1, "result == -36"), (37, 4, "result == 9"),
+                             (37, 0, "True"), (-(1 << 63), -1, "True")]:
+            with self.subTest(x=x0, y=y0):
+                self.write(dict(entry="ratio", inputs=["x", "y"],
+                                requires=f"x == {x0} and y == {y0}", ensures=post))
+                report = self.compile("counterexample", "verify")
+                self.assertEqual(report["inputs"], {"x": x0, "y": y0})
+                self.assertEqual(report["property"], "returns without a trap" if post == "True" else post)
+
+    def test_guarded_equality_matches_word_equality(self):
+        # Independent symbolic leaves cover both branches and the unsplit tail.
+        a, b, c, d = z3.Bools("a b c d")
+        x, y, z, u, v, expected = z3.BitVecs("x y z u v expected", 64)
+        value = z3.If(a, z3.If(b, x, y), z3.If(c, z, z3.If(d, u, z3.If(b, v, x))))
+        for law in ("result == expected", "expected == result"):
+            modeled = expression(law, dict(result=value, expected=expected), [])
+            oracle = z3.SolverFor("QF_BV")
+            oracle.add(modeled != (value == expected))
+            self.assertEqual(oracle.check(), z3.unsat, law)
 
     def test_integer_and_bit_contracts(self):
         self.src.write_text(PROGRAM + """
