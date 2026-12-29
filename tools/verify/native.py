@@ -514,6 +514,12 @@ def trace(functions, sizes, entry, allowed=None, runtime=(), scheduler=(), kerne
         locations = {addr: i for i, (addr, _) in enumerate(code)}
         if kind == images.WINDOWS:
             code = windows_probes(code, sizes[name])
+        # A final BL to a local noreturn wrapper can precede Mach-O zero fill.
+        # Keep the words in the CFG so any branch into them still fails.
+        terminal_call_end = len(code)
+        if arm:
+            while terminal_call_end and code[terminal_call_end - 1][1] == "udf #0x0":
+                terminal_call_end -= 1
         # Optimized code also uses the ABI frame register as an ordinary
         # local. Track it only when the function restores SP from it.
         uses_base = any(re.match(r"(?:sub\s+sp, x29,|mov\s+rsp,rbp|lea\s+rsp,\[rbp)", ins)
@@ -607,11 +613,10 @@ def trace(functions, sizes, entry, allowed=None, runtime=(), scheduler=(), kerne
                         (calls if op == "call" else jumps).add(target)
                     if op == "call" and target in NORETURN:
                         continue
-                    if op == "call" and target in calls and (i + 1 == len(code) or
+                    if op == "call" and target in calls and (i + 1 == terminal_call_end or
                             (kind == images.WINDOWS and code[i + 1][1] == "int3")):
-                        # Apple Clang can end with BL to a noreturn wrapper.
-                        # Win64 Clang can append INT3. Require the entire
-                        # tail closure to be nonreturning in either case.
+                        # Suppress only this fallthrough edge, subject to the
+                        # nonreturn check on the entire tail closure below.
                         must_stop.append((name, target))
                         continue
                 if op == "jmp":

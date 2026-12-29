@@ -239,7 +239,11 @@ def decode(kind, listing, table, text, sizes):
         op = parts[0]
         args = parts[1].strip() if len(parts) == 2 else ""
         if arm:
-            if op in ("bl", "blr", "b", "br"):
+            if op == "udf" and args in ("#0", "#0x0"):
+                if data != bytes(4):
+                    raise Inconclusive("nonzero encoding for arm64 udf #0 at " + hex(addr))
+                args = "#0x0"
+            elif op in ("bl", "blr", "b", "br"):
                 op = "call" if op in ("bl", "blr") else "jmp"
             elif op.startswith("b.") or op in ("cbz", "cbnz", "tbz", "tbnz"):
                 # Both successors are always explored.

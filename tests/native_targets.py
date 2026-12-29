@@ -326,6 +326,52 @@ class LinkedTargets(unittest.TestCase):
             with self.assertRaises(Inconclusive):
                 check(kind, bad)
 
+    def test_arm64_terminal_call_before_macho_zero_fill(self):
+        # Model the optimized stack_stdlib.hs path through a local panic wrapper.
+        listing = """100 <_fast_main>:
+100: 94000003 bl 0x10c <_wrapper>
+104: 00000000 udf #0x0
+108: 00000000 udf #0
+10c <_wrapper>:
+10c: 94000001 bl 0x110 <_fast_rt_panic_str>
+110 <_fast_rt_panic_str>:
+110: d4200020 brk #0x1"""
+        text = (0x100, bytes.fromhex("03000094 00000000 00000000 01000094 200020d4"))
+        sizes = {"fast_main": 16, "wrapper": 16, "fast_rt_panic_str": 0}
+        code = images.decode(images.MAC_ARM, listing, "", text, sizes)
+        graph = native.trace(code, sizes, "fast_main", kind=images.MAC_ARM)
+        self.assertEqual(graph["calls"]["fast_main"], ["wrapper"])
+        summary = native.summarize(graph, "fast_main")
+        self.assertEqual(summary["call_depth"], 3)
+        proof = Proof({}, 5000)
+        stack.certify(proof, "fast_main", summary,
+                      dict(max_stack=native.MAX_STACK, max_call_depth=native.MAX_CALL_DEPTH))
+        self.assertEqual([q["result"] for q in proof.queries], ["unsat", "unsat"])
+
+    def test_arm64_zero_fill_requires_zero_encoding(self):
+        listing = "100 <_f>:\n100: 00000001 udf #0x0"
+        text = (0x100, bytes.fromhex("01000000"))
+        with self.assertRaisesRegex(Inconclusive, "nonzero encoding"):
+            images.decode(images.MAC_ARM, listing, "", text, {"f": 0})
+
+    def test_arm64_zero_fill_requires_nonreturning_tail_closure(self):
+        code = {"f": [(0, "call 10 <g>"), (4, "udf #0x0")],
+                "g": [(16, "jmp 20 <h>")], "h": [(32, "brk #0x1")]}
+        sizes = dict.fromkeys(code, 0)
+        self.assertEqual(native.trace(code, sizes, "f", kind=images.MAC_ARM)["calls"]["f"], ["g"])
+        for callee in ("g", "h"):
+            returning = {**code, callee: [(code[callee][0][0], "ret")]}
+            with self.subTest(callee=callee), self.assertRaisesRegex(Inconclusive, "fallthrough"):
+                native.trace(returning, sizes, "f", kind=images.MAC_ARM)
+
+    def test_arm64_udf_must_remain_unreachable(self):
+        call, zero = "call 20 <g>", "udf #0x0"
+        for body in ([zero], ["jne 8 <?>", call, zero], ["jne c <?>", call, zero, zero],
+                     [call, zero, "ret"], [call, "udf #0x1"], [call, zero, "udf #0x1"]):
+            code = {"f": [(4*i, ins) for i, ins in enumerate(body)], "g": [(32, "brk #0x1")]}
+            with self.subTest(body=body), self.assertRaisesRegex(Inconclusive, "udf"):
+                native.trace(code, {"f": 0, "g": 0}, "f", kind=images.MAC_ARM)
+
     def test_x86_alignment_padding_cannot_be_executed(self):
         listing = """0000000000000010 <_f>:
 10: c3      ret
