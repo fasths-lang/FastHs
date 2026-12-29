@@ -119,6 +119,14 @@ def compiled(ledger, auditor):
 
 def models(ledger):
     """Inductive steps and mathematical bounds, independent of LLVM execution."""
+    # The Linux ownership adapter widens unsigned uid_t to the signed FastHs Int.
+    # Check every pair, including high-bit IDs. The OS supplies both values.
+    effective, owner = z3.BitVecs("linux_euid linux_owner", 32)
+    uid = z3.ZeroExt(32, effective)
+    ledger.prove_valid("Linux", "infra_model_effective_uid",
+                       z3.And(uid >= 0, (uid == z3.ZeroExt(32, owner)) == (effective == owner)),
+                       detail="Linux uid_t widening and equality in the ownership fixture")
+
     def prove(module, name, hypotheses, result, note):
         ledger.prove_valid(module, "infra_model_" + name, z3.Implies(z3.And(*hypotheses), result),
                            logic=None, detail="Model. " + note)

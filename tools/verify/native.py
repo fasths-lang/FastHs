@@ -446,7 +446,9 @@ SYSTEM = set(("mmap munmap read write close lseek open pread fstat _exit __errno
 # profile charges library internals to the external reserve.
 POSIX_IO = {"clock_gettime", "connect", "socket", "listen", "accept", "setsockopt",
             "bind", "send", "recv", "shutdown", "getaddrinfo", "freeaddrinfo"}
-LINUX_SYSTEM = POSIX_IO | {"memfd_create", "ftruncate", "fcntl", "flock", "msync", "usleep"}
+# Linux geteuid() is a scalar libc query without an application callback. As
+# with fstat, the external implementation is charged to the host reserve.
+LINUX_SYSTEM = POSIX_IO | {"memfd_create", "ftruncate", "fcntl", "flock", "msync", "usleep", "geteuid"}
 THREAD_SYSTEM = set(("__sched_cpucount getenv nanosleep pthread_attr_destroy pthread_attr_init "
                      "pthread_attr_setstacksize pthread_cond_destroy pthread_cond_init "
                      "pthread_cond_signal pthread_cond_wait pthread_create pthread_join "

@@ -132,7 +132,7 @@ class LinkedTargets(unittest.TestCase):
             fn = {"f": [(1, f"call 20 <{symbol}>"), (2, "ret")]}
             return native.trace(fn, {"f": 8}, "f", **options)
 
-        for name in ("memfd_create", "ftruncate", "flock", "fcntl", "msync", "clock_gettime"):
+        for name in ("memfd_create", "ftruncate", "flock", "fcntl", "msync", "clock_gettime", "geteuid"):
             symbol = name + "@plt"
             self.assertEqual(trace(symbol)["external_calls"], [symbol])
             with self.assertRaises(Inconclusive):
@@ -150,6 +150,9 @@ class LinkedTargets(unittest.TestCase):
                 trace(symbol, kind=images.WINDOWS)
         with self.assertRaises(Inconclusive):
             trace("qsort@plt")
+        for unreviewed in ("getegid@plt", "geteuid_extra@plt", "my_geteuid@plt"):
+            with self.assertRaises(Inconclusive):
+                trace(unreviewed)
 
     def test_hosts_and_retention(self):
         for system, arch, triple, prefix in (

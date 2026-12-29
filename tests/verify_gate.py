@@ -99,6 +99,43 @@ main = answer >>= printInt
                 self.assertIn("separate process", report["reason"])
                 self.assertFalse(self.app.exists())
 
+    @unittest.skipUnless(sys.platform == "linux", "Linux effective file owner")
+    def test_effective_uid_for_private_file(self):
+        self.src.write_text('''module Main where
+foreign import ccall "process_uid" processUid :: IO Int
+foreign import ccall "owner_matches" ownerMatches :: Int -> IO Int
+main :: IO ()
+main = do
+  uid <- processUid
+  mine <- ownerMatches uid
+  other <- ownerMatches (uid + 1)
+  if mine == 1 && other == 0 then printInt uid else exitWith 1
+''')
+        adapter = self.tmp / "uid.c"
+        adapter.write_text("""#include <fcntl.h>
+#include <stdint.h>
+#include <sys/stat.h>
+#include <unistd.h>
+int64_t process_uid(void) { return (int64_t)geteuid(); }
+int64_t owner_matches(int64_t uid) {
+    int fd = open("private", O_RDONLY | O_NOFOLLOW);
+    if (fd < 0) return -1;
+    struct stat st;
+    int ok = fstat(fd, &st) == 0;
+    close(fd);
+    return ok ? (int64_t)st.st_uid == uid : -1;
+}
+""")
+        (self.tmp / "private").touch(mode=0o600)
+        report = self.compile("proven", "-O2", "-Wall", adapter)
+        self.assertIn("geteuid@plt", report["native_stack"]["entries"]["fast_main"]["external_calls"])
+        self.assertEqual(int(subprocess.check_output([self.app], cwd=self.tmp)), os.geteuid())
+        self.app.unlink()
+        adapter.write_text(adapter.read_text().replace("geteuid()", "getegid()"))
+        denied = self.compile("unsupported", "-O2", adapter)
+        self.assertIn("getegid@plt", denied["reason"])
+        self.assertFalse(self.app.exists())
+
     def test_inline_step_induction_and_counterexamples(self):
         program = PROGRAM + ('step :: Int -> Int\nstep x = x + 1\n'
                              'foreign export ccall "step" step :: Int -> Int\n')
