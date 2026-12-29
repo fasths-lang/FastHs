@@ -208,8 +208,28 @@ The [production profile](../qa/README.md) uses `--safe` to exclude raw pointer m
 
 - Supports Haskell 2010 module export lists (`module M (x, T, T(..), T(C, f), module N) where`), **mutually recursive (cyclic) module imports**, explicit import lists (`import M (...)`), `hiding` lists (`import M hiding (...)`), `qualified` imports, `as` aliases, and Literate Haskell (`.lhs`) modules.
 - Every module implicitly imports `FastPrelude` unless it declares `import qualified Prelude()`, explicitly imports `Prelude`, or explicitly imports `FastPrelude`.
-- Supports **Haskell 2010 FFI (Ch. 8)**: `foreign import ccall` (static C functions, `&symbol` global/function addresses, and `"dynamic"` `FunPtr` calls), `foreign export ccall` (C-callable Haskell exports), CLI linking of `.c`/`.o`/`.a`/`.so`/`.dylib` files and `-l`/`-L`/`-Wl,` flags, and all 14 `Foreign.*` modules backed by FastHs regions with zero `malloc` and zero GC.
+- The Haskell 2010 FFI includes `foreign import ccall` (static functions, `&symbol` addresses and `"dynamic"` calls through `FunPtr`), `foreign export ccall` and the 14 `Foreign.*` modules. FastHs uses regions for its own allocations. Native code can have separate memory requirements.
 - `lib/Prelude.hs` and `lib/` provide **all 31/31 Haskell 2010 Standard Library modules** (`Control.Monad`, `Data.Array`, `Data.Bits`, `Data.Char`, `Data.Complex`, `Data.Int`, `Data.Ix`, `Data.List`, `Data.Maybe`, `Data.Ratio`, `Data.Word`, `Foreign`, `Foreign.C`, `Foreign.C.{Error,String,Types}`, `Foreign.ForeignPtr`, `Foreign.Marshal`, `Foreign.Marshal.{Alloc,Array,Error,Utils}`, `Foreign.Ptr`, `Foreign.StablePtr`, `Foreign.Storable`, `Numeric`, `Prelude`, `System.Environment`, `System.Exit`, `System.IO`, `System.IO.Error`) plus modern `base-4.13`/`mtl` compatibility modules, enabling direct compilation of real Hackage libraries (`dlist`, `filepath`, `transformers`, `parsec`).
+
+#### Verified Linux link inputs
+
+The CLI parses `.c`, `.o`, `.a`, `.so`, `.dylib`, `-l`, `-L` and `-Wl,` arguments. Publishing an executable also requires [native stack evidence](../tools/verify/resources.py) for every reachable entry. In the ordinary Linux profile, pass a C adapter as source so the verifier can inspect its compiled frames and transfers. Only reviewed system calls and libraries are allowed across the external boundary. For example, the [SQLite adapter](../native/sqlite.c) requires the matching reviewed source and `-lsqlite3`. See the [exact adapter and library pairs](../tools/verify/adapters.py). Bundled runtimes such as KUDA have separate checks. Closed resource contracts and parallel programs impose additional restrictions.
+
+Try this minimal adapter in an empty directory with `fhs` on PATH.
+
+```sh
+printf '%s\n' '#include <stdint.h>' 'int64_t answer(void) { return 42; }' > answer.c
+cat > Main.hs <<'EOF'
+module Main where
+foreign import ccall "answer" answer :: IO Int
+main :: IO ()
+main = answer >>= printInt
+EOF
+fhs -O2 Main.hs answer.c -o ok && ./ok  # prints 42
+fhs -O2 Main.hs answer.c -lstdc++ -o refused  # exits 2
+```
+
+Generic prebuilt objects, archives, shared libraries, search paths and arbitrary linker flags lack the required evidence. The second command can leave LLVM IR but publishes no executable. Run opaque vendor SDKs in a separate process and communicate over an explicit protocol.
 
 ## 2. Explicitly Rejected Features & Strict / No-GC Boundary
 

@@ -76,7 +76,8 @@ def settings(command, ir, closed):
         elif not closed and arg.endswith(".c"):
             extra.append(Path(arg).resolve(strict=True))
         else:
-            raise Refused("unsupported", "no native stack evidence for link input " + arg,
+            raise Refused("unsupported", "no native stack evidence for link input " + arg
+                          + ". Use a supported source adapter or run opaque libraries in a separate process.",
                           property="native_stack")
     require(not (parallel and extra), "unmodelled parallel FFI callbacks")
     require(not bundled or not (extra or libraries), "unmodelled KUDA link inputs")

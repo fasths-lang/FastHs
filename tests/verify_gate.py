@@ -78,6 +78,27 @@ class Verification(unittest.TestCase):
     def compile(self, expected, *args, env=ENV):
         return self.run_json([FHS, *args, "--json", self.src, "-o", self.app], expected, env)
 
+    @unittest.skipUnless(sys.platform == "linux", "Linux native link inputs")
+    def test_verified_source_and_rejected_link_inputs(self):
+        self.src.write_text('''module Main where
+foreign import ccall "answer" answer :: IO Int
+main :: IO ()
+main = answer >>= printInt
+''')
+        source = self.tmp / "answer.c"
+        source.write_text("#include <stdint.h>\nint64_t answer(void) { return 42; }\n")
+        self.compile("proven", "-O2", source)
+        self.assertEqual(subprocess.check_output([self.app]).strip(), b"42")
+        self.app.unlink()
+        (self.tmp / "lib").mkdir()
+        for extra in ("-Llib", "-lstdc++", "-Wl,--as-needed", "vendor.o", "vendor.a",
+                      "vendor.so", "vendor.dylib"):
+            with self.subTest(extra=extra):
+                report = self.compile("unsupported", "-O2", source, extra)
+                self.assertIn("no native stack evidence for link input " + extra, report["reason"])
+                self.assertIn("separate process", report["reason"])
+                self.assertFalse(self.app.exists())
+
     def test_inline_step_induction_and_counterexamples(self):
         program = PROGRAM + ('step :: Int -> Int\nstep x = x + 1\n'
                              'foreign export ccall "step" step :: Int -> Int\n')
