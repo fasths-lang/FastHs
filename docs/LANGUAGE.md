@@ -200,6 +200,10 @@ Use fully applied `Effect` types in signatures and type synonyms. Nominal type p
 - `Ref a` is a mutable cell in a region. Rule R10 requires its element type to be region-free for `newRef`, `readRef` and `writeRef`.
 - `Ptr`, `FunPtr`, `IntPtr`, `WordPtr` and `StablePtr` are conservatively excluded from both `withRegion` results and `Ref` contents. This restriction follows newtype wrappers and the fields of unboxed ADTs.
 
+Import `System.Region (remainingRegionBytes)` to read the current region's logical capacity from the IO owner. Each `remainingRegionBytes :: IO Int` call returns the bytes from the next 8-byte-aligned allocation position to the active limit. The measurement itself consumes no region space. An empty 9-byte region reports 9. Outside a region, or when no space remains after alignment, it returns 0. A nested region reports its own capacity. On exit, the parent's previous capacity is visible again.
+
+This snapshot reserves no memory and cannot guarantee that later work will fit. Budget for padding, intermediate allocations and nested scopes. The existing capacity, depth and lifetime checks still apply. The binding uses the ordinary sequenced FFI and is unavailable to parallel workers and in the `--safe` profile. See the [executable example](../tests/region_bytes.hs).
+
 In ordinary mode, converting a pointer to an `Int` erases its provenance. A saved number cannot extend an allocation's lifetime. The caller must keep addresses from `Foreign.Marshal.Alloc` within the owning region and ensure that any foreign code respects each buffer's bounds, alignment and lifetime.
 
 The [production profile](../qa/README.md) uses `--safe` to exclude raw pointer modules, user-defined primitives and foreign imports. Only exports whose C arguments and return value lower to `i64` and whose result is outside `IO` are eligible. The compiler also checks reachable effects. Explicit resource budgets require separate entry-point analysis.
@@ -258,7 +262,7 @@ These diagnostics apply at every optimization level. A `~pat` pattern is accepte
 
 ## 3. `FastPrelude` & Standard Library Modules
 
-The [library](../lib/) contains **242 modules** including [FastPrelude](../lib/FastPrelude.hs). The module names listed above describe the compatibility surface. Look at the module exports for the supported subset. FastHs uses strict evaluation. Native adapters can allocate external memory and depend on operating system facilities.
+The [library](../lib/) contains **243 modules** including [FastPrelude](../lib/FastPrelude.hs). The module names listed above describe the compatibility surface. Look at the module exports for the supported subset. FastHs uses strict evaluation. Native adapters can allocate external memory and depend on operating system facilities.
 
 | Area | Entry points |
 |---|---|

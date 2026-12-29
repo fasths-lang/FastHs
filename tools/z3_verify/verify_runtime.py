@@ -96,6 +96,71 @@ def prove_cached_decimal(ledger):
                                              bits%2**frac == (sig+inc)%2**frac)), logic=None)
 
 
+def prove_remaining_region_bytes(ledger: ProofLedger):
+    """Model the live cursor, including an unaligned clamped end in the slow path."""
+    cursor, limit = z3.BitVecs("owner_cursor owner_limit", 64)
+    live = z3.Bool("owner_has_region")
+    valid = z3.And(z3.ULE(cursor, limit), limit >= 0)
+    aligned = (cursor + 7) & bv64(-8)
+    available = z3.If(z3.And(live, z3.ULT(aligned, limit)), limit - aligned, bv64(0))
+
+    # Independent subtraction model. PTRDIFF_MAX bounds the logical pool.
+    span, padding = limit - cursor, (-cursor) & 7
+    expected = z3.If(z3.And(live, z3.UGT(span, padding)), span - padding, bv64(0))
+    ledger.prove_valid("rt/fastrt.c", "owner_aligned_headroom",
+                       z3.Implies(valid, z3.And(available == expected, available >= 0,
+                                              z3.ULE(available, span), z3.UGE(aligned, cursor))))
+
+    # Every cursor, request and accepted payload end is bounded by PTRDIFF_MAX.
+    # Establish non-wrapping round-up before reasoning about composition in LIA.
+    ledger.prove_valid("rt/fastrt.c", "owner_align_up_exact",
+                       z3.Implies(cursor >= 0, z3.And(
+                           z3.UGE(cursor + 7, cursor),
+                           aligned == z3.UDiv(cursor + 7, 8) * 8,
+                           z3.ULE(cursor, aligned), z3.ULE(aligned, cursor + 7))))
+
+    def align(n):
+        return ((n + 7) / 8) * 8
+
+    def remaining(n, limit):
+        return z3.If(align(n) < limit, limit - align(n), 0)
+
+    pos, end, size = z3.Ints("owner_pos owner_end owner_size")
+    start = align(pos)
+    room = end - start
+    payload = z3.If(size == 0, 8, size)
+    fits = z3.And(0 <= pos, pos <= end, end <= 2**63 - 1, size >= 0, payload <= room)
+    # The inline path charges the rounded size. The slow path can consume
+    # an unaligned final payload, in which case the cursor stops at the limit.
+    rounded = align(payload)
+    next_start = align(start + payload)
+    next_cursor = z3.If(next_start <= end, next_start, end)
+    after = remaining(next_cursor, end)
+    ledger.prove_valid("rt/fastrt.c", "owner_headroom_after_allocation",
+                       z3.Implies(fits, z3.And(
+                           start + payload <= end, next_start == start + rounded,
+                           start < next_cursor, next_cursor <= end,
+                           after == z3.If(rounded <= room, room - rounded, 0),
+                           0 <= after, after < room)), logic="QF_LIA")
+
+    # Model successful withRegion entry and exit. Inline allocations can put
+    # the live cursor ahead of the saved position. The child owns a distinct
+    # frame, so sync_region_ptrs must restore the synchronized parent cursor.
+    saved, cap, used = z3.Ints("owner_saved child_capacity child_used")
+    synced = z3.If(pos > saved, pos, saved)
+    base = align(synced)
+    child_end = base + cap
+    entered = z3.And(0 <= saved, saved <= pos, pos <= end, end <= 2**63 - 1,
+                     base <= end, 0 <= cap, cap <= end - base, 0 <= used, used <= cap)
+    restored = z3.If(align(synced) <= end, align(synced), end)
+    ledger.prove_valid("System.Region", "remaining_bytes_across_nested_scope",
+                       z3.Implies(entered, z3.And(
+                           remaining(base, child_end) == cap,
+                           remaining(base + used, child_end) == remaining(used, cap),
+                           remaining(restored, end) == remaining(pos, end))),
+                       logic="QF_LIA", detail="Logical capacity before, inside and after nesting")
+
+
 def prove_runtime_suite(ledger: ProofLedger, auditor: CoverageAuditor):
     """Pin the source set and check local bit-vector and arithmetic models."""
 
@@ -104,6 +169,7 @@ def prove_runtime_suite(ledger: ProofLedger, auditor: CoverageAuditor):
     digest = stack.runtime_hash(ROOT / "rt")
     require(digest == stack.RUNTIME, "runtime differs from reviewed tools/verify/stack.py sources")
     auditor.runtime_hash = digest
+    prove_remaining_region_bytes(ledger)
 
     # 1. rt/fastrt.c:
     # (a) 8-byte SWAR decimal digit detection & 3-stage merge (lines 739-744) over ALL 2^64 8-byte words!

@@ -431,13 +431,19 @@ static void sync_region_ptrs(void) {
 }
 
 /* Regions and bump allocator */
-/* The logical limit may exceed committed memory on Windows. The compiler
-   uses this size for a nested check that returns no region-backed value. */
+/* The logical limit may exceed committed memory on Windows. Read the live
+   cursor because inlined allocations can advance it ahead of r->pos. */
 int64_t fast_rt_region_available(void) {
     if (fast_rt_region_depth <= 0) return 0;
     FastRegion *r = &reg_stack[fast_rt_region_depth - 1];
     size_t next = ((size_t)(fast_rt_cur_ptr - fast_pool) + 7u) & ~(size_t)7u;
     return next < r->limit ? (int64_t)(r->limit - next) : 0;
+}
+
+/* System.Region uses the ordinary sequenced FFI path. Keep fast_rt_ names
+   reserved and export only a scalar under the public binding. */
+int64_t fhs_remaining_region_bytes(void) {
+    return fast_rt_region_available();
 }
 
 /* Keep this guard inside the two region operations even in the production

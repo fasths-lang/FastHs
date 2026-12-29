@@ -136,6 +136,28 @@ int64_t owner_matches(int64_t uid) {
         self.assertIn("getegid@plt", denied["reason"])
         self.assertFalse(self.app.exists())
 
+    def test_remaining_region_bytes(self):
+        self.src.write_bytes((ROOT / "tests/region_bytes.hs").read_bytes())
+        restricted = subprocess.run([FHS, "--safe", "-S", self.src, "-o", self.ir],
+                                    env=ENV, cwd=self.tmp, capture_output=True)
+        self.assertEqual(restricted.returncode, 1)
+        self.assertIn(b"unverified foreign imports", restricted.stderr)
+        for level in ("-O0", "-O2"):
+            with self.subTest(level=level):
+                report = self.compile("proven", level, "-Wall")
+                self.assertEqual(report["native_stack"]["entries"]["fast_main"]["status"], "proven")
+                ir = self.ir.read_text()
+                for call in ("call ptr @fh_alloc(", "call void @fast_rt_str_alloc(",
+                             "call i64 @fhs_remaining_region_bytes("):
+                    self.assertIn(call, ir)
+                for size in (1, 7, 8, 9, 17, 2048):
+                    result = subprocess.check_output([self.app], input=f"{size}\n".encode())
+                    self.assertEqual(result.strip(), b"1")
+                self.assertEqual(subprocess.run([self.app], input=b"0\n").returncode, 6)
+                overflow = subprocess.run([self.app], input=b"2049\n", capture_output=True)
+                self.assertEqual(overflow.returncode, 1)
+                self.assertIn(b"region capacity exceeded", overflow.stderr)
+
     def test_inline_step_induction_and_counterexamples(self):
         program = PROGRAM + ('step :: Int -> Int\nstep x = x + 1\n'
                              'foreign export ccall "step" step :: Int -> Int\n')

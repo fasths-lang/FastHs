@@ -21,7 +21,7 @@ from ranges import intervals
 ROOT = Path(__file__).resolve().parents[2]
 # The native analysis excludes panic and empty-flush edges using the reviewed
 # C implementation. Changing that implementation requires reviewing these edges.
-RUNTIME_SHA256 = "22ba02e6f72d925b85c323131116b0b04a5b885302edee285eab0412822bb262"
+RUNTIME_SHA256 = "39708dd82f1c6d9fa92fafa9d1bcebe7194aa3e8de77f0c80b06722d44d46f40"
 
 
 def run(command, cwd=None):

@@ -12,7 +12,7 @@ from proof import Refused, require
 # switch together. Application code cannot inherit these runtime facts.
 SOURCES = ("fastrt.c", "float.inc", "list.inc", "sha2.inc", "binary.inc", "simd.inc", "linear.inc", "media.inc", "columns.inc", "wide.inc", "io.inc",
            "stack.S", "windows.inc", "fileview.inc", "parallel.c", "parallel_cpu.inc")
-RUNTIME = "243ffd0b18c008c1d4e2ce6375d9e90f1a1f0545850f73a40172f15d86f4764b"
+RUNTIME = "99251c83b1de965f26a58cba6bbc1aa18ee3adb56c7952055a268ecfb63bb823"
 
 
 def runtime_hash(directory):
