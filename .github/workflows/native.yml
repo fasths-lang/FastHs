@@ -1,8 +1,6 @@
 name: Native bootstrap and tests
 on:
-  push:
-  pull_request:
-  workflow_dispatch:
+  workflow_call:
     inputs:
       apple_silicon_only:
         description: Run only the Apple Silicon native job
@@ -23,11 +21,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/preview"
           . "$RUNNER_TEMP/preview/bin/activate"
           python -m pip install markdown-it-py==3.0.0 Pygments==2.17.2
-          python tools/render_guides.py --check
-          python tests/test_preview_docs.py
-          bash tests/ci_macos_llvm.sh
-          python tests/test_playground.py Snapshot
-          python bench/rattle/score.py bench/rattle/race-20261220/a.json --pair bench/rattle/race-20261220/b.json
+          bash tools/ubuntu_ci.sh docs
   native:
     strategy:
       fail-fast: false

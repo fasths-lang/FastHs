@@ -1,8 +1,9 @@
 # Paired FastHs performance checks
 
-The [CI workflow](../../.github/workflows/performance.yml) builds three Git
-archives on one Linux x86-64 runner. It compares the candidate separately
-with the PR base (previous tip on pushes, parent on scheduled runs) and
+The [local commit checks](../../qa/README.md#local-commit-checks) and the
+[manual release workflow](../../.github/workflows/p0.yml) build three Git
+archives on one Linux x86-64 host. They compare the candidate separately
+with its first parent (the current HEAD for staged changes) and
 [v0.5.0-rc.1](https://github.com/fasths-lang/FastHs/tree/v0.5.0-rc.1),
 pinned to `dadbe4a12ef33b0098d1c3939a12079088f193d4`. A long series of
 small slowdowns can show up against the anchor even if none reaches the
@@ -29,8 +30,8 @@ make perf-full
 |---|---:|---|
 | `test-perf` | synthetic | Test the harness with Python alone |
 | `perf-smoke` | 5 | Exercise all collectors with fewer blocks and no timing verdict |
-| `perf` | 12 | PR and main branch checks |
-| `perf-full` | 50 | Nightly and manual checks, including odd sizes |
+| `perf` | 12 | Local pre-commit checks |
+| `perf-full` | 50 | Manual release checks, including odd sizes |
 
 The [matrix](workloads.py) has 25 workloads at two sizes across nine
 programs. It covers arithmetic, Collatz, MIR simplifications, lists, bounds,

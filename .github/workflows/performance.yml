@@ -1,20 +1,10 @@
 name: Paired compiler performance
 
 on:
-  pull_request:
-  push:
-    branches: [main]
-  schedule:
-    - cron: '27 3 * * *'
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      suite:
-        description: Performance matrix
-        type: choice
-        options: [pr, full, smoke]
-        default: pr
       enforce:
-        description: Fail on performance regressions after calibration (pr or full)
+        description: Fail on performance regressions after calibration
         type: boolean
         default: false
 
@@ -28,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Install measurement and verification tools
@@ -39,15 +29,14 @@ jobs:
           make verify-deps
       - name: Test the harness and compare three fresh builds
         env:
-          PERF_BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
-          SUITE: ${{ inputs.suite || (github.event_name == 'schedule' && 'full' || 'pr') }}
+          PERF_BASE: HEAD^
           ENFORCE: ${{ inputs.enforce }}
         run: |
           make test-perf
           ulimit -s unlimited
           options=()
           if [[ "$ENFORCE" == true ]]; then options+=(--enforce); fi
-          python3 -B -u -m bench.perf --suite "$SUITE" "${options[@]}"
+          python3 -B -u -m bench.perf --suite full "${options[@]}"
       - name: Publish all comparisons
         if: always() && hashFiles('build/performance/summary.md') != ''
         run: cat build/performance/summary.md >> "$GITHUB_STEP_SUMMARY"
