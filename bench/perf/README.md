@@ -53,7 +53,13 @@ candidate benchmark sources, Clang and LLVM 18.1.3, Valgrind 3.22.0, the
 same verifier dependency specification and one pinned logical CPU during
 sampling. The report identifies the host, libc, runner image when available,
 tool versions, compilers, source hashes, IR, binaries and inputs.
-The runtime uses `FASTHS_SIMD=baseline` and `FASTHS_HW=off`.
+Timed applications and allocation probes receive only `LC_ALL=C`,
+`FASTHS_SIMD=baseline` and `FASTHS_HW=off`. The Cachegrind launcher also
+accepts `VALGRIND_LIB` for a relocated tool. User rc files and
+`VALGRIND_OPTS` are disabled for that probe. This keeps the loader and
+runtime from scanning a different number of CI variables on each host.
+Differences in system libraries and tool installations can still affect
+whole-process counts. Use the paired ratios for decisions.
 Applications use `-O2 -march=x86-64 --json` with a recursion limit of 64
 for Fibonacci. Before any performance verdict the harness requires matching
 source, IR and binary hashes, stack and call-depth proofs, and all expected
