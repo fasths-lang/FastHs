@@ -61,7 +61,19 @@ DEMAND_PROPERTIES = {
                             "insufficient_capacity_mutant", "different_bound_mutant",
                             "unpermuted_access_mutant", "different_list_mutant"),
     }.items() for name in names
-} | {("Fhs.Util", "ascii_sanitize_identity", "unbounded")}
+} | {
+    ("Fhs.Util", "ascii_sanitize_identity", "unbounded"),
+    ("Fhs.MirMemory", "buffer_path_bound", "unbounded"),
+    ("Fhs.MirMemory", "buffer_debt_step", "inductive"),
+    ("Fhs.MirMemory", "buffer_discard_debt", "negative_mutant"),
+    ("Fhs.MirMemory", "borrowed_prefix_unchanged", "inductive"),
+    ("Fhs.MirMemory", "overwrite_stale_prefix", "negative_mutant"),
+    ("Fhs.LLVM", "buffer_append_slot", "unbounded"),
+    ("Fhs.LLVM", "buffer_cons_slot", "unbounded"),
+    ("Fhs.LLVM", "TV_return_linked", "translation_validation"),
+    ("Fhs.LLVM", "TV_return_packed", "translation_validation"),
+    ("Fhs.LLVM", "reused_linked_slot", "negative_mutant"),
+}
 RESOURCE_PROPERTIES = {
     ("Main", "io_requires_independent_grant", "unbounded"),
     ("Fhs.MirMemory", "pure_default_no_reservation", "unbounded"),

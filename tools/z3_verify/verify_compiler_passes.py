@@ -18,6 +18,7 @@ from coverage_audit import CoverageAuditor, llvm_verify
 from ir_safety import parse_module, verify_ir_safety
 from symexec import F32, F64, ProofLedger, RNE, SymbolicExecutor
 from translation import bind_controls
+from return_buffers import verify_return_buffers
 
 INT64_MIN = -(1 << 63)
 INT64_MAX = (1 << 63) - 1
@@ -2406,6 +2407,7 @@ def run_all(ledger: ProofLedger, auditor: CoverageAuditor):
     prove_mir_bounds(ledger, auditor)
     prove_mir_memory(ledger, auditor)
     verify_demand(ledger, auditor)
+    verify_return_buffers(ledger, auditor)
     verify_resource_defaults(ledger, auditor)
     prove_mir_algebra(ledger, auditor)
     prove_mir_opt_and_check_and_functions(ledger, auditor)

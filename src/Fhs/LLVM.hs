@@ -20,7 +20,7 @@ data LoopInfo = LoopInfo Bool (Maybe (Str,Str)) [(Int,Int)] Memory
 -- Calling conventions, requested budget, cyclic SCCs and caller SCC.
 -- A caller outside a recursive component has index -1.
 -- Map the operands of each verified row and panel loop to its ABI.
-data CallPlan = CallPlan (StrMap ()) Int (StrMap Int) Int (StrMap [Int],StrMap [Int])
+data CallPlan = CallPlan (StrMap ()) Int (StrMap Int) Int (StrMap [Int],StrMap [Int]) Returns ReturnBuffer (StrMap ())
 
 data EmitState = EmitState
   [Layout]
@@ -67,7 +67,7 @@ esCalls :: EmitState -> CallPlan
 esCalls (EmitState _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ plan) = plan
 
 esFastCc :: EmitState -> StrMap ()
-esFastCc st = let CallPlan fc _ _ _ _ = esCalls st in fc
+esFastCc st = let CallPlan fc _ _ _ _ _ _ _ = esCalls st in fc
 
 esMemory :: EmitState -> Memory
 esMemory (EmitState _ _ _ _ _ _ _ _ _ _ _ _ _ (LoopInfo _ _ _ mem) _ _ _ _) = mem
@@ -76,10 +76,12 @@ emitTagType :: EmitState -> Layout -> Str
 emitTagType st = let Memory passes _ _ _ = esMemory st in tagType passes
 
 setCurFun :: MFun -> MTy -> StrMap () -> StrMap Str -> EmitState -> EmitState
-setCurFun f ret slots ssa (EmitState ls _ _ nl mm ml sm sl slm sld cm cl _ (LoopInfo on hd tags mem) _ _ _ (CallPlan fc depth groups _ rows)) =
-  let info = LoopInfo on hd tags (functionMemory ls f mem)
+setCurFun f ret slots ssa (EmitState ls _ _ nl mm ml sm sl slm sld cm cl _ (LoopInfo on hd tags mem) _ _ _ (CallPlan fc depth groups _ rows buffers _ _)) =
+  let current = functionMemory ls f mem
+      info = LoopInfo on hd tags current
       caller = case smLookup (mfName f) groups of { Just i -> i; Nothing -> -1 }
-  in EmitState ls ret 0 nl mm ml sm sl slm sld cm cl False info slots ssa "entry" (CallPlan fc depth groups caller rows)
+      plan = case smLookup (mfName f) buffers of { Just b -> b; Nothing -> Observer }
+  in EmitState ls ret 0 nl mm ml sm sl slm sld cm cl False info slots ssa "entry" (CallPlan fc depth groups caller rows buffers plan (directElements f current plan))
 
 setTerminated :: Bool -> EmitState -> EmitState
 setTerminated t (EmitState ls r nt nl mm ml sm sl slm sld cm cl _ lh slots ssa lbl fc) =
@@ -427,8 +429,8 @@ emitForeignExport fd extend fastCc (FExport cname hsFn retD argDs isIO) = do
 
 -- Compute SCCs after MIR optimization. A tail loop is not a call, and
 -- the parallel scheduler enters its worker through a separate ABI.
-recursionGroups :: [MFun] -> StrMap Int
-recursionGroups funs =
+callComponents :: [MFun] -> (StrMap Int,[MFun])
+callComponents funs =
   let rows = zipIdx funs
       names = imFromList (map (\(i,f) -> (i,mfName f)) rows)
       indices = smFromList (map (\(i,f) -> (mfName f,i)) rows)
@@ -447,7 +449,12 @@ recursionGroups funs =
         Nothing -> die "internal error: missing recursion group member"
       add m (_,AcyclicSCC _) = m
       add m (k,CyclicSCC is) = foldl (member k) m is
-  in foldl add smEmpty (zipIdx (stronglyConnCompInt (length funs) graph))
+      parts = stronglyConnCompInt (length funs) graph
+      functions = imFromList rows
+      acyclic i = case imLookup i functions of
+        Just f -> f
+        _ -> die "internal error: missing call graph member"
+  in (foldl add smEmpty (zipIdx parts),[acyclic i | AcyclicSCC i <- parts])
 
 -- Return the reachable foreign calls for platform and optional library linking.
 emitLLVMToFile :: [Str] -> Int -> Int -> Int -> Str -> Str -> MProg -> IO (StrMap ())
@@ -493,19 +500,24 @@ emitLLVMToFd passes limit depth width rtDir fd (MProg layouts funs mainFn export
   mapM_ (\(i, ly) -> hPutStrLn fd (emitLayoutDef passes layouts i ly)) (zipIdx layouts)
   hPutStrLn fd ""
   let fastCc = foldl (\m fn -> if not (null (mfParams fn)) then smInsert (mfName fn) () m else m) smEmpty funs
-      info = LoopInfo (width > 0 && elemStr "loops" passes) Nothing [] (initMemory passes limit layouts funs)
-      groups = if depth == 0 then smEmpty else recursionGroups funs
+      memory = initMemory passes limit layouts funs
+      info = LoopInfo (width > 0 && elemStr "loops" passes) Nothing [] memory
+      demand = elemStr "demand" passes
+      (cyclic,ordered) = if depth == 0 && not demand then (smEmpty,[]) else callComponents funs
+      groups = if depth == 0 then smEmpty else cyclic
+      sites = parallelSites funs
+      public = mainFn : ([g | FExport _ g _ _ _ <- exports] ++ map snd sites)
+      buffers = if demand then returnBuffers layouts memory public ordered else smEmpty
       rows = if elemStr "bounds" passes
              then smFromList [(mfName f, order) | f <- funs, Just order <- [rowOrder f]]
              else smEmpty
       panels = if smSize rows == 0 then smEmpty
                else smFromList [(mfName f, order) | f <- funs, Just order <- [panelOrder rows f]]
-      plan = CallPlan fastCc depth groups (-1) (rows,panels)
+      plan = CallPlan fastCc depth groups (-1) (rows,panels) buffers Observer smEmpty
       st0 = EmitState layouts MUnit 0 0 smEmpty [] smEmpty [] smEmpty [] smEmpty [] False info smEmpty smEmpty "entry" plan
   when (smSize groups > 0) $ hPutStrLn fd (emitBytesDef "@.rec.limit" "recursion limit exceeded")
-  let sites = parallelSites funs
-      -- KUDA's CPU matrix kernel also uses the scoped worker pool.
-      needsPool = not (null sites) || smMember "fast_kuda_begin" calls
+  -- KUDA's CPU matrix kernel also uses the scoped worker pool.
+  let needsPool = not (null sites) || smMember "fast_kuda_begin" calls
   when (any (\(mode, _) -> parReadsWindows mode) sites) $
     hPutStrLn fd "declare ptr @fast_rt_window_data(ptr, i64, ptr, i64)"
   when needsPool $ hPutStrLn fd "declare void @fast_rt_parallel_shutdown()"
@@ -1092,9 +1104,10 @@ emitFun passes fd f@(MFun name params ret _ body) st0 = do
       isValRet = returnByVal ls ret
       retStr = if isValRet then llTy ret else "void"
       args   = map (paramArg ls) params
-      pStrs  = if isValRet then args else "ptr noalias %out":args
+      normal = if isValRet then args else "ptr noalias %out":args
+      pStrs = case resultBuffer of { Writer _ _ _ _ _ -> "ptr %list.dst":normal; _ -> normal }
       ccStr  = callCcStr (esFastCc st0) name
-      CallPlan _ depth _ caller _ = esCalls st1
+      CallPlan _ depth _ caller _ _ resultBuffer items = esCalls st1
       guarded = caller >= 0
       inlStr = if guarded then "noinline " else if isTinyNonRecFun name body then "inlinehint " else ""
       target = if guarded then strAppend name ".recur" else name
@@ -1111,12 +1124,20 @@ emitFun passes fd f@(MFun name params ret _ body) st0 = do
         emitLn fd (strConcat ["%ref_",sanitizeId name," = alloca i64, align 8"])
       storage (PackedPlacement name n) = when (n > 0) $
         emitLn fd (strConcat ["%packed_",sanitizeId name," = alloca [",showInt (quot n 8)," x i64], align 8"])
+  case resultBuffer of
+    Owner n _ -> do
+      emitLn fd (strConcat ["%list.dst = alloca [",showInt n," x i8], align 8 ; caller list buffer"])
+      emitLn fd "store i64 0, ptr %list.dst, align 8"
+      emitLn fd "%list.limit = getelementptr inbounds i8, ptr %list.dst, i64 8"
+      emitLn fd (strConcat ["store i64 ",showInt n,", ptr %list.limit, align 8"])
+    _ -> return ()
   mapM_ storage (smVals plans)
   mapM_ (\p -> if passByVal ls (mvTy p) && (not (isScalarMTy (mvTy p)) || smMember (mvName p) slots) then
                  emitLn fd (strConcat ["%slot_", sanitizeId (mvName p), " = alloca ", llTy (mvTy p)])
                else return ()) params
   let locals = collectLocals body
   let allocate v = case smLookup (mvName v) plans of
+        _ | smMember (mvName v) items -> return ()
         Just (RecordPlacement _ _) -> return ()
         _ -> when (not (isScalarMTy (mvTy v)) || smMember (mvName v) slots) $
                emitLn fd (strConcat ["%slot_",sanitizeId (mvName v), " = alloca ", llTy (mvTy v)])
@@ -1148,23 +1169,31 @@ argUsesLocalSlot _  _ = False
 
 -- Sibling calls get the same remaining depth. Only a call within the
 -- current cyclic component consumes the caller's budget.
-directCall :: EmitState -> Str -> [Str] -> (Str,[Str])
-directCall st callee args =
-  let CallPlan _ _ groups caller _ = esCalls st
+usesBuffer :: EmitState -> MVar -> Bool
+usesBuffer st dst =
+  let CallPlan _ _ _ _ _ _ plan _ = esCalls st
+  in any (\(site,_) -> strEq site (mvName dst)) (bufferSites plan)
+
+directCall :: EmitState -> MVar -> Str -> [Str] -> (Str,[Str])
+directCall st dst callee ordinary =
+  let CallPlan _ _ groups caller _ buffers _ _ = esCalls st
+      args = case smLookup callee buffers of
+        Just (Writer _ _ _ _ _) -> (if usesBuffer st dst then "ptr %list.dst" else "ptr null") : ordinary
+        _ -> ordinary
   in if caller < 0 then (callee,args)
      else case smLookup callee groups of
        Just k | k == caller -> (strAppend callee ".recur","i32 %rec.next":args)
        _ -> (callee,args)
 
-emitTailCall :: Int -> Str -> [Operand] -> EmitState -> IO EmitState
-emitTailCall fd callee ops st = do
+emitTailCall :: Int -> MVar -> Str -> [Operand] -> EmitState -> IO EmitState
+emitTailCall fd dst callee ops st = do
   (argStrs, st1) <- emitCallArgs fd ops st
   let retTy = esCurRet st1
       ls    = esLayouts st1
       ccStr = callCcStr (esFastCc st1) callee
-      callPfx = if any (argUsesLocalSlot ls) ops then strAppend "call " ccStr else strAppend "tail call " ccStr
+      callPfx = if usesBuffer st dst || any (argUsesLocalSlot ls) ops then strAppend "call " ccStr else strAppend "tail call " ccStr
       byVal = returnByVal ls retTy
-      (target,actual) = directCall st1 callee (if byVal then argStrs else "ptr %out" : argStrs)
+      (target,actual) = directCall st1 dst callee (if byVal then argStrs else "ptr %out" : argStrs)
   if byVal then do
     let (t, st2) = freshTmp st1
     emitLn fd (strConcat [t, " = ", callPfx, llTy retTy, " @", target, "(", strJoin ", " actual, ")"])
@@ -1189,8 +1218,24 @@ nestedDestination st part layout fields =
        [k] | all (\(j,x) -> j == k || returnByVal ls (operandMTy x)) (zipIdx fields) -> Just k
        _ -> Nothing
 
+directElement :: EmitState -> MVar -> Bool
+directElement st v =
+  let CallPlan _ _ _ _ _ _ _ items = esCalls st
+  in smMember (mvName v) items
+
 emitStmts :: Int -> [MStmt] -> EmitState -> IO EmitState
 emitStmts _  []     st = return st
+emitStmts fd (SSet v (RCon i tag fields):SSet dst (RPrim "fast.listSnoc" [OInt 0,OVar xs,_]):ss) st
+  | not (esTerminated st) && directElement st v = do
+      (slot,st1) <- appendSlot fd dst xs (mvTy v) "0" st
+      emitLn fd "; direct list element"
+      st2 <- emitStoreFields fd slot i tag fields st1
+      emitStmts fd ss st2
+emitStmts fd (SSet v (RCon i tag fields):SSet dst (RAlloc j _ [_,xs]):ss) st
+  | not (esTerminated st) && directElement st v = do
+      emitLn fd "; direct list element"
+      st1 <- emitCons fd dst j (\ptr -> emitStoreFields fd ptr i tag fields) xs st
+      emitStmts fd ss st1
 emitStmts fd (s@(SSet child (RCall callee args)):rest@[SSet dst (RCon layout 0 fields),SReturn (OVar rv)]) st
   | not (esTerminated st) && mvarEq dst rv =
     case nestedDestination st child layout fields of
@@ -1198,7 +1243,7 @@ emitStmts fd (s@(SSet child (RCall callee args)):rest@[SSet dst (RCon layout 0 f
         (ops, st1) <- emitCallArgs fd args st
         let sty = conStructTy (esLayouts st) layout 0
             (slot,st2) = freshTmp st1
-            (fn,actual) = directCall st callee (strAppend "ptr " slot : ops)
+            (fn,actual) = directCall st child callee (strAppend "ptr " slot : ops)
             cc = callCcStr (esFastCc st) callee
             other = filter (\(index,_) -> index /= k) (zipIdx fields)
         emitLn fd (strConcat [slot," = getelementptr inbounds ",sty,", ptr %out, i32 0, i32 ",showInt k," ; direct result"])
@@ -1212,7 +1257,7 @@ emitStmts fd (s@(SSet child (RCall callee args)):rest@[SSet dst (RCon layout 0 f
         emitStmts fd rest st1
 emitStmts fd (SSet dst (RCall callee ops) : SReturn (OVar rv) : _) st
   | not (esTerminated st) && strEq (mvName dst) (mvName rv) =
-      emitTailCall fd callee ops st
+      emitTailCall fd dst callee ops st
 emitStmts fd (SSet dst (RCon layIdx tag ops) : SReturn (OVar rv) : _) st
   | not (esTerminated st) && strEq (mvName dst) (mvName rv) && not (returnByVal (esLayouts st) (esCurRet st)) = do
       st1 <- emitStoreFields fd "%out" layIdx tag ops st
@@ -1421,7 +1466,7 @@ emitPartitionGuard fd body st =
 emitRowGuard :: Int -> [MStmt] -> EmitState -> IO EmitState
 emitRowGuard fd body st =
   let Memory passes _ _ _ = esMemory st
-      CallPlan _ _ _ _ (rows,panels) = esCalls st
+      CallPlan _ _ _ _ (rows,panels) _ _ _ = esCalls st
   in case (if elemStr "bounds" passes then rowMaddArgs body else Nothing) of
        Nothing -> case panelArgs rows body of
          Just (p,args) | isSlotVar st p -> do
@@ -1656,18 +1701,23 @@ listElemTy st i =
     Just et -> et
     Nothing -> die "internal error: invalid list layout"
 
+emitCons :: Int -> MVar -> Int -> (Str -> EmitState -> IO EmitState) -> Operand -> EmitState -> IO EmitState
+emitCons fd dst i writeHead xs st = do
+  let ty = strAppend "%L" (showInt i)
+      (cell, st1) = freshTmp st
+      (tailPtr, st2) = freshTmp st1
+      build = if usesBuffer st dst then "@fh_cons_into(ptr %list.dst, i64 " else "@fh_alloc(i64 "
+  emitLn fd (strConcat [cell, " = call ptr ",build, llvmStride ty, ")"])
+  st3 <- writeHead cell st2
+  emitLn fd (strConcat [tailPtr, " = getelementptr inbounds ", ty, ", ptr ", cell, ", i32 0, i32 1"])
+  st4 <- emitStoreAnyOp fd (operandMTy xs) xs tailPtr st3
+  storeInstr fd dst (strConcat ["insertvalue %fast.list zeroinitializer, ptr ", cell, ", 0"]) st4
+
 emitSet :: Int -> MVar -> MRhs -> EmitState -> IO EmitState
 emitSet fd dst@(MVar _ (MList _) _) (RConstCell _ _) st =
   bindVal fd dst "zeroinitializer" st
 emitSet fd dst@(MVar _ (MList i) _) (RAlloc _ _ [x, xs]) st = do
-  let ty = strAppend "%L" (showInt i)
-      (cell, st1) = freshTmp st
-      (tailPtr, st2) = freshTmp st1
-  emitLn fd (strConcat [cell, " = call ptr @fh_alloc(i64 ", llvmStride ty, ")"])
-  st3 <- emitStoreAnyOp fd (operandMTy x) x cell st2
-  emitLn fd (strConcat [tailPtr, " = getelementptr inbounds ", ty, ", ptr ", cell, ", i32 0, i32 1"])
-  st4 <- emitStoreAnyOp fd (operandMTy xs) xs tailPtr st3
-  storeInstr fd dst (strConcat ["insertvalue %fast.list zeroinitializer, ptr ", cell, ", 0"]) st4
+  emitCons fd dst i (emitStoreAnyOp fd (operandMTy x) x) xs st
 emitSet fd dst (RTag op) st | (case operandMTy op of { MList _ -> True; _ -> False }) = do
   (xs, st1) <- loadScalar fd op st
   let (base, st2) = freshTmp st1
@@ -1713,7 +1763,7 @@ emitSet fd dst rhs st =
       let ls = esLayouts st1
           ccStr = callCcStr (esFastCc st1) callee
           byVal = returnByVal ls (mvTy dst)
-          (target,actual) = directCall st1 callee (if byVal then argStrs else strAppend "ptr " (varPtr dst):argStrs)
+          (target,actual) = directCall st1 dst callee (if byVal then argStrs else strAppend "ptr " (varPtr dst):argStrs)
       if isScalarMTy (mvTy dst) then
         storeInstr fd dst (strConcat ["call ", ccStr, llTy (mvTy dst), " @", target, "(", strJoin ", " actual, ")"]) st1
       else if byVal then do
@@ -1989,6 +2039,14 @@ packedArguments fd xs st = do
   emitLn fd (strConcat [span, " = ashr i64 ", encoded, ", 1"])
   return (strConcat ["ptr ",base,", i64 ",span],st4)
 
+appendSlot :: Int -> MVar -> MVar -> MTy -> Str -> EmitState -> IO (Str, EmitState)
+appendSlot fd dst xs ty cap st = do
+  let (slot, st1) = freshTmp st
+      grow = if usesBuffer st dst then "@fh_list_into(ptr %list.dst, ptr " else "@fh_list_snoc(ptr "
+  emitLn fd (strConcat [slot," = call ptr ",grow,varPtr dst,", ptr ",varPtr xs,
+                        ", i64 ",llvmStride (llTy ty),", i64 ",cap,")"])
+  return (slot, st1)
+
 emitRtPrim :: Int -> MVar -> Str -> [Operand] -> EmitState -> IO EmitState
 emitRtPrim fd dst p [a,b] st | strEq p "fast.binarySame" = do
   (x, _, st1) <- loadStrParts fd a st
@@ -2014,8 +2072,7 @@ emitRtPrim fd dst p [hint, xsOp, x] st | strEq p "fast.listSnoc" = do
   let stride = llvmStride (llTy (operandMTy x))
   case xsOp of
     OVar xs -> do
-      let (slot, st2) = freshTmp st1
-      emitLn fd (strConcat [slot, " = call ptr @fh_list_snoc(ptr ", varPtr dst, ", ptr ", varPtr xs, ", i64 ", stride, ", i64 ", cap, ")"])
+      (slot, st2) <- appendSlot fd dst xs (operandMTy x) cap st1
       emitStoreAnyOp fd (operandMTy x) x slot st2
     _ -> do
       (vxs, st2) <- loadScalar fd xsOp st1

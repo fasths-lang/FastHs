@@ -382,7 +382,15 @@ packedPrefixes table (original@(MFun name ps ty reg body),defs,uses) =
             Just steps -> SRegion (OInt cap) dest steps
             _ -> s
       narrow s = s
-  in MFun name ps ty reg (mapBlocks (map narrow) body)
+      -- Expose the final append slot to the emitter. Only an exact
+      -- forwarding wrapper may disappear, with the same operands and
+      -- evaluation order. Recheck liveness after all later MIR passes.
+      expose (s@(SSet v (RCon _ _ _)):SSet dst (RCall g [OVar xs,OVar x]):ss)
+        | direct g && mvarEq v x && once v =
+          s : SSet dst (RPrim "fast.listSnoc" [OInt 0,OVar xs,OVar x]) : expose ss
+      expose (s:ss) = s : expose ss
+      expose [] = []
+  in MFun name ps ty reg (mapBlocks (expose . map narrow) body)
 
 -- A strict fold over an immutable list. Keep the first traversal's tag
 -- checks, head/tail projections and trap. The second may contribute only

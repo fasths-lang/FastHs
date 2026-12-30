@@ -40,6 +40,70 @@ uses three 24-byte headers and seven eight-byte integer slots. A smaller
 reservation might have trapped before the transformation. A list returned
 to a caller must still have storage that outlives its callee.
 
+## Lists built across calls
+
+A function that returns a list cannot put its nodes in its own stack frame.
+The caller that enters a region can lend part of its frame to several
+builders. This also works when a returned record contains the list.
+The caller keeps the original region reservation. Public entry points,
+exports, parallel workers and recursive components keep their existing ABI.
+
+The compiler walks acyclic calls from callees to callers. It sums writes
+along a sequence and takes the longer of two alternative branches. For each
+eligible region it chooses one element layout and one representation.
+The reservation includes two control words, a packed header when needed,
+and storage for the elements. Linked cells also need a tail. Packed arrays
+round the count up to a power of two. The remaining frame budget and a
+4 KiB private storage ceiling bound the request. If one element cannot fit,
+the compiler keeps ordinary allocation.
+
+Only a suffix free of cursor observations and unrelated allocations can
+use the buffer. A caller outside that suffix passes a null pointer. The
+compiler never carries the buffer through a loop edge or nested region.
+A selected writer passes the destination on to its own selected calls.
+The result remains a standard list view. A single-use record immediately
+consumed by a selected append or cons can be constructed field by field
+in the final slot. The compiler rechecks definitions and reads after MIR
+optimization and skips this shortcut when other placement plans exist.
+
+Linked nodes occupy distinct aligned slots. Packed growth requires the
+original base and the latest odd span. Older views keep their original
+length. Appending to a stale prefix, switching bases or exceeding the
+physical buffer retires it for the rest of the scope. The runtime keeps
+the live data and resumes ordinary list operations.
+
+The runtime also tracks the aligned bytes the original allocations would
+have used, including every doubling of a packed array. Each successful
+reservation must fit both the frame and the remaining region. Before any
+fallback, the runtime charges the accumulated bytes once, then retries
+the current operation through the ordinary allocator. This preserves
+capacity failures and the exact behavior of short, unaligned reservations.
+At a normal region exit the cursor is restored anyway. The analysis
+retains the original allocation effects for resource contracts.
+
+The [builder tests](../tests/demand/Builders.hs) compare four optimized
+configurations with a pass-disabled control. The Linux tracking build
+counts successful region allocations for the following inputs.
+
+| Input in mode, capacity, value order | Control | Default | Reason |
+|---|---:|---:|---|
+| `0 4096 3` | 4 | 0 | Five packed records, four array capacities |
+| `1 4096 3` | 4 | 0 | Three linked nodes and one prepended node |
+| `2 4096 3` | 5 | 3 | Branch from a retained prefix and continue both branches |
+| `3 4096 3` | 4 | 4 | The caller reads remaining capacity |
+| `4 4096 3` | 1 | 0 | Construct the record inside a linked node |
+| `5 4096 3` | 4 | 4 | Recursive producer |
+| `0 4096 0` | 5 | 0 | Nine packed records, two allocations with `--max-frame=384` |
+
+The [return buffer checks](../tools/z3_verify/return_buffers.py) compare
+LLVM emitted with and without the pass for [two programs](../tests/demand/BufferTV.hs).
+Clang simplifies the probes in a fixed 4096-byte region. Z3 checks the
+resulting scalar arithmetic for every 64-bit input against each other
+and a separate specification. The model covers the initial empty-list
+growth of a two-word element. Native tests exercise the full C growth
+path. A mutant that writes every linked node to one address must produce
+a counterexample.
+
 ## Train a profile locally
 
 Use a trusted single-process application, representative input and a Linux

@@ -1,5 +1,6 @@
 """IR witnesses, public-compiler regressions and executable negative controls."""
 from collections import Counter
+import json
 import os
 from pathlib import Path
 import re
@@ -10,6 +11,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT))
+from qa.runtime.instrument import instrument
 import aggregate_stats
 import pgo
 
@@ -88,6 +91,98 @@ class Demand(unittest.TestCase):
                     5 if x <= 0 else 2*x+5 if x < 3 else -5,
                     2*x+2, x+1, 6+sum(i+i*i for i in range(x, x+3)),
                     x-1 if x < 0 else x+2, 9*x+12])
+
+    def builders(self, *flags):
+        return self.build("Builders", "--recursion-limit=12", *flags)
+
+    def test_buffer_contracts_stay_conservative(self):
+        source = (ROOT / "tests/demand/BufferTV.hs").read_text()
+        path = self.tmp / "BufferTV.hs"
+        for fn in ("values", "linked", "push", "packed"):
+            path.write_text(source.replace(fn+" ::", "{-# NoAlloc #-}\n"+fn+" ::"))
+            for mode in ("none", "demand"):
+                result = subprocess.run([FHS, "-S", "-O2", "--mir-passes="+mode, path,
+                                         "-o", self.tmp / "reject.ll"], env=ENV,
+                                        text=True, capture_output=True, timeout=30)
+                self.assertNotEqual(result.returncode, 0, (fn, mode))
+                self.assertIn("BufferTV."+fn+" exceeds or cannot prove MaxRegion 0", result.stderr)
+
+    def test_returned_lists(self):
+        base, _, unoptimized = self.builders("--mir-passes=none")
+        self.assertNotIn("; caller list buffer", unoptimized.read_text())
+        variants = [self.builders(*flags) for flags in (
+            (), ("--mir-passes=demand",), ("--mir-passes=all",), ("--max-frame=384",))]
+        for app, _, path in variants:
+            ir = path.read_text()
+            self.assertEqual(ir.count("; caller list buffer"), 4)
+            self.assertEqual(ir.count("; direct list element"), 2)
+            self.assertIn("_Builders_series(ptr %list.dst,", ir)
+            self.assertIn("_Builders_series(ptr null,", ir)
+            self.assertNotIn("_Builders_chain(ptr %list.dst", ir)
+            self.assertIn("call ptr @fh_cons_into(ptr %list.dst,", ir)
+            self.assertIn("call ptr @fh_list_into(ptr %list.dst,", ir)
+            sizes = [int(n) for n in re.findall(r"%list.dst = alloca \[(\d+) x i8\]", ir)]
+            # The 9-item branch needs room for 16 elements. A smaller
+            # frame detaches during the last growth, retaining all 8.
+            if app == variants[-1][0]:
+                self.assertLessEqual(max(sizes), 384)
+            else:
+                self.assertEqual(sorted(sizes), [56, 112, 232, 424])
+
+        for x, n, bytes_used in [(-4, 3, 240), (0, 9, 864), (3, 5, 456)]:
+            def weight(values):
+                a, b, c, *rest = values
+                return a + 3*(b+1) + 5*(c+2) + sum(values) + len(rest)
+
+            normal = weight(list(range(x, x+n)))
+            prefix = [x, x+1, x+2]
+            forked = weight(prefix) + 3*weight(prefix + [x+4]) + 7*weight([x, x+3, x+5])
+            for mode, (expected, threshold) in enumerate([
+                    (normal, bytes_used), (11*x+11, 96), (forked, 432),
+                    (normal+4096-bytes_used, 0), (9*x+41, 40), (11*x, 96)]):
+                for cap in {0, 4096, threshold, max(0, threshold-1), threshold+1}:
+                    query = f"{mode}\n{cap}\n{x}"
+                    reference = run(base, query)
+                    if cap < threshold:
+                        self.assertEqual(reference[0], 1)
+                        self.assertIn("region capacity exceeded", reference[2])
+                    else:
+                        self.assertEqual(reference, (0, f"{expected}\n", ""))
+                    for app, _, _ in variants:
+                        self.assertEqual(run(app, query), reference, (app, mode, cap, x))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "offline Linux measurement")
+    def test_return_buffer_traffic(self):
+        cc = os.environ.get("CLANG", "clang")
+        obj = self.tmp / "tracked.o"
+        subprocess.run([cc, "-O1", "-fno-builtin", "-DFAST_RT_TRACK", "-DFAST_POOL_SIZE=1048576ULL",
+                        "-c", ROOT / "rt/fastrt.c", "-o", obj], check=True, timeout=60)
+        for flags, counts in [
+                (("--mir-passes=none",), [4, 4, 5, 4, 1, 4, 5]),
+                ((), [0, 0, 3, 4, 0, 4, 0]),
+                (("--max-frame=384",), [0, 0, 3, 4, 0, 4, 2])]:
+            _, _, path = self.builders(*flags)
+            ir = path.read_text()
+            read = "  %cur = load ptr, ptr @fast_rt_cur_ptr"
+            for invalid in (ir + read + "\n", ir.replace(read, "  store ptr null, ptr @fast_rt_cur_ptr"),
+                            ir.replace(read, read + "\n" + read)):
+                with self.assertRaisesRegex(ValueError, "cursor"):
+                    instrument(invalid)
+            tracked = path.with_suffix(".tracked.ll")
+            tracked.write_text(instrument(ir))
+            app = tracked.with_suffix("")
+            subprocess.run([cc, "-O2", "-Wno-override-module", tracked, obj, "-o", app],
+                           check=True, timeout=60)
+            for i, count in enumerate(counts):
+                query = f"{i if i < 6 else 0}\n4096\n{3 if i < 6 else 0}"
+                status, stdout, stderr = run(app, query)
+                self.assertEqual((status, stdout), (0, run(self.builders()[0], query)[1]))
+                self.assertTrue(stderr.startswith("FASTHS_METRICS "))
+                metrics = json.loads(stderr.split(" ", 1)[1])
+                self.assertEqual(metrics["allocations"], count, (flags, query))
+                self.assertEqual(metrics["errors"], 0)
+                if i in (2, 3, 6) and count:
+                    self.assertEqual(metrics["region_peak_bytes"], {2: 432, 3: 456, 6: 864}[i])
 
     def test_barriers(self):
         base, _, _ = self.build("Barriers", "--mir-passes=none")
