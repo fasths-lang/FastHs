@@ -2,6 +2,42 @@
 
 **Release status stays pending until every required result is present.** Use a clean, trusted checkout. The entry profile targets Linux x86-64 SysV. The native regression, ABI and seed matrix also requires Apple Silicon and Windows x64. The existing native workflow remains in place. No command here publishes anything.
 
+## Local commit checks
+
+Ordinary pushes, pull requests, tags and the clock do not start GitHub jobs.
+Install the hook once in each trusted Ubuntu 24.04 x86-64 clone. Keep the
+Python packages available to `python3` when committing.
+
+~~~sh
+sudo apt-get install build-essential binutils clang-18 llvm-18 libclang-rt-18-dev clang-19 llvm-19 libclang-rt-19-dev ghc nodejs time valgrind libc6-dbg python3-venv python3-pip python3-markdown-it python3-pygments
+make verify-deps
+make install-hooks
+# Stage your changes first.
+make ci-local
+~~~
+
+The last command is an optional rehearsal. A commit runs the checks again.
+The local installer preserves the previous pre-commit check and links the
+other existing executable hooks, including pre-push. It changes only this
+clone's hook directory. Git does not install hooks for other clones.
+
+The hook reads the staged tree and builds temporary local checkouts with
+a synthetic commit whose parent is HEAD. Unstaged edits stay in place. Four
+jobs run in parallel, so provision space for four builds and allow tens of
+minutes. The hook blocks the commit on a failed check, missing tool, timeout
+or changed tree. Logs and summaries remain under `build/local-ci/`. Synthetic
+commit IDs are for local validation only. Release evidence must use the
+actual release commit. A full history including the performance anchor is
+required. These checks run staged code, so review external contributions
+before staging them.
+
+| Job | Local checks |
+|---|---|
+| Documentation | Hook and trigger tests, guides, preview tests, Apple tool selection, playground snapshots and benchmark fixture |
+| Native | LLVM 18 bootstrap and tests, sanitizers, series, KUDA CPU, native benchmarks and Z3 coverage |
+| Proof | LLVM 19 PR profile, design examples and editor tests |
+| Performance | [Paired performance checks](../bench/perf/README.md) with 12 inputs, two references and the calibration policy |
+
 ## Run locally
 
 Use Python 3.9+, GNU Make, gzip, matching Clang/LLVM 19 including sanitizer runtimes, GNU binutils, GNU time and a 64-bit GHC. The Linux jobs use `opt`, `llvm-extract`, `clang`, `ghc` and `objdump` on PATH. Set `FASTHS_TIME` for GNU time outside /usr/bin. Every native build requires z3-solver 4.13.3.0 in the active Python environment or in `build/verify-python`. The nightly and release translation tests import it directly from the active Python environment. Release additionally requires a compatible Alive2 `alive-tv` on PATH or `ALIVE_TV`. Use a matching LLVM build with the exception support required by Alive2. A missing required tool blocks the corresponding job.
@@ -40,7 +76,15 @@ make qa-release QA_PARTS=build/parts
 make qa-accept QA_PARTS=build/parts
 ~~~
 
-A push to the public `hardening/p0-acceptance` branch runs the PR profile and the native matrix. A literal `[p0-corpus]` in the head commit message also starts the 64 Debian 13 shards. Each shard has three isolated workers and invokes GHC separately for each compatible program. The collector reconstructs ordered inputs, feature counts, normalized shapes and expected GHC observations from the pinned seed. It checks execution reports against those expectations and counts distinct source hashes across all shards. No reconstructed test counts as an execution. Each shard has to pass on its own.
+In Actions select **Release checks**, **Run workflow** and branch **main**.
+Choose one mode. A single dispatch runs all jobs for the selected mode on
+the same revision. Other branches and tags cannot start these jobs.
+
+- `preflight` is the default. It runs the native platform matrix, expanded Linux profile, native ABI checks and the full performance suite. A green preflight does not certify a release.
+- `release` includes preflight. Only after it passes can the 64 Debian 13 shards start. This consumes substantial runner time. Prepare the isolated acceptance runner and exact-commit soak evidence before dispatching.
+- `apple-silicon` repeats only the macOS native job for diagnosis.
+
+Each shard has three isolated workers and invokes GHC separately for each compatible program. The collector reconstructs ordered inputs, feature counts, normalized shapes and expected GHC observations from the pinned seed. It checks execution reports against those expectations and counts distinct source hashes across all shards. No reconstructed test counts as an execution. Each shard has to pass on its own.
 
 The `p0-matrix-*` artifact holds the collected job folders and `partial.json`. A successful hosted collection requires exactly 66 hosted jobs (64 shards and two native jobs). It still reports `pending` with Linux release and soak missing. Check the downloaded archive against the Actions artifact digest before importing its folders. Reproduce the partial result with `python3 qa/accept.py --parts build/collected --out build/partial.json` and expect exit 2. Compare commits, toolchain, seed and compiler hashes before collecting the other two jobs.
 

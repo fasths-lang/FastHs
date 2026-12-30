@@ -169,7 +169,16 @@ fmt-check: bin/fhsfmt
 bench: bin/fhs rt/fastrt.o
 	python3 bench/run.py
 
-.PHONY: test-perf perf perf-full perf-smoke
+.PHONY: install-hooks ci-local test-ci test-perf perf perf-full perf-smoke
+install-hooks:
+	bash tools/install_hooks.sh
+
+ci-local:
+	bash -o pipefail -c 'git show :tools/local_ci.py | python3 -IB -'
+
+test-ci:
+	python3 -B tests/local_ci.py
+
 test-perf:
 	python3 -B -m unittest bench.perf.test_perf
 

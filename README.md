@@ -137,6 +137,12 @@ A bounded stack says nothing about termination. Region capacity, foreign
 library internals and the compiler's own host stack have separate limits.
 Relinking the IR or changing a binary requires fresh verification.
 
+## Contributing
+
+On Ubuntu, [install the local commit checks](qa/README.md#local-commit-checks)
+with `make install-hooks` after provisioning the dependencies. GitHub Actions
+runs only when a maintainer requests release checks on `main`.
+
 ## Performance
 
 In [two archived single-core comparisons](bench/rattle/REPORT.md) on an
