@@ -1,5 +1,8 @@
 # FastHs performance comparison plan
 
+For the current compiler-to-compiler regression suite, see the
+[paired runner](perf/README.md). The peer comparison below has a separate matrix.
+
 **Status: proposed measurements.** This is the test plan for the public preview.
 The [historical results](../docs/BENCHMARKS.md) used different versions and
 methods. A link in the table identifies a starting implementation. It does

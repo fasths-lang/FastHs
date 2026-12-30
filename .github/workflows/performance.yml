@@ -1,0 +1,60 @@
+name: Paired compiler performance
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '27 3 * * *'
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Performance matrix
+        type: choice
+        options: [pr, full, smoke]
+        default: pr
+      enforce:
+        description: Fail on performance regressions after calibration (pr or full)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  paired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install measurement and verification tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 llvm-18 binutils valgrind libc6-dbg time
+          echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
+          make verify-deps
+      - name: Test the harness and compare three fresh builds
+        env:
+          PERF_BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
+          SUITE: ${{ inputs.suite || (github.event_name == 'schedule' && 'full' || 'pr') }}
+          ENFORCE: ${{ inputs.enforce }}
+        run: |
+          make test-perf
+          ulimit -s unlimited
+          options=()
+          if [[ "$ENFORCE" == true ]]; then options+=(--enforce); fi
+          python3 -B -u -m bench.perf --suite "$SUITE" "${options[@]}"
+      - name: Publish all comparisons
+        if: always() && hashFiles('build/performance/summary.md') != ''
+        run: cat build/performance/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-performance-${{ github.sha }}-${{ github.run_attempt }}
+          path: build/performance/
+          if-no-files-found: error
+          retention-days: 90
