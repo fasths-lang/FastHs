@@ -188,7 +188,9 @@ data PConstraint = PConstraint SLoc QName [PType]
 type Deriving = [(SLoc, QName)]
 
 data Decl
-  = DFixity SLoc Assoc Int [Str]
+  = DBudget SLoc Str Int
+  | DLegacyIO SLoc
+  | DFixity SLoc Assoc Int [Str]
   | DDefault SLoc [PType]
   | DType SLoc Str [Str] PType
   | DData SLoc [PConstraint] Str [Str] [ConDecl] Deriving
@@ -428,6 +430,8 @@ showConDecl (ConDecl _ c fs isRec _) =
     in strConcat [c, if null ts then "" else strAppend " " (strJoin " " (map showPType ts))]
 
 showDeclSummary :: Decl -> Str
+showDeclSummary (DBudget _ g n) = strConcat ["MaxRegion ", g, " ", showInt n]
+showDeclSummary (DLegacyIO _) = "deprecated IO"
 showDeclSummary (DFixity _ a p ops) =
   strConcat [showAssoc a, " ", showInt p, " ", strJoin ", " ops]
 showDeclSummary (DDefault _ ts) =

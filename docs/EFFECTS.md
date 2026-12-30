@@ -11,6 +11,21 @@ An effect signature records which operations an action may use. In [PrintFile](.
 bin/fhs -O2 examples/effects/PrintFile.hs -o build/print-file
 ~~~
 
+## Migrating from IO
+
+Unrestricted `IO` is deprecated. Compile an old module with `bin/fhs --allow-io Main.hs`
+while migrating it. This switch emits a warning. It applies to the compilation
+including imported source modules. The compiler's installed library can still
+implement the primitives behind an explicit row. An earlier include directory
+does not receive that privilege.
+
+Replace `main :: IO ()` with `main :: Effect [] ()` for an empty action,
+`Effect [Console] ()` for terminal output, or `Effect [Console, State] ()`
+for an action that also manipulates a local reference. The empty row still
+describes an action. Use [function budgets](RESOURCES.md#function-budgets)
+to constrain its Region usage. The IO switch leaves the pure function default
+and all explicit contracts intact.
+
 ## Composing rows
 
 `Effect [FileSystem, Console] a` admits both effects. A wrapper of type `Effect e a -> Effect [Console, e] a` adds console access to the caller's row. In a conditional the declared row must account for actions reachable through either branch. Narrow the interface by moving the action that needs the extra capability into its caller.

@@ -1104,6 +1104,8 @@ emitFun passes fd f@(MFun name params ret _ body) st0 = do
   let Memory _ _ _ plans = esMemory stEntry
       storage (Placement name n _ _) = when (n > 0) $
         emitLn fd (strConcat ["%box_",sanitizeId name," = alloca [",showInt n," x i8], align 8"])
+      storage (RefPlacement name) =
+        emitLn fd (strConcat ["%ref_",sanitizeId name," = alloca i64, align 8"])
       storage (PackedPlacement name n) = when (n > 0) $
         emitLn fd (strConcat ["%packed_",sanitizeId name," = alloca [",showInt (quot n 8)," x i64], align 8"])
   mapM_ storage (smVals plans)
@@ -1692,6 +1694,7 @@ emitSet fd dst rhs st =
           emitLn fd (strConcat [cell, " = call ptr @fh_alloc(i64 ", llvmStride allocTy, ")"])
           st2 <- emitStoreFields fd cell layIdx tag ops st1
           bindVal fd dst cell st2
+        Just (RefPlacement _) -> die "internal error: box has ref storage"
         Just (PackedPlacement _ _) -> die "internal error: box has packed storage"
         Just (Placement name _ patch skip) -> do
           let cell = strAppend "%box_" (sanitizeId name)
@@ -2612,10 +2615,17 @@ emitIoAndRefPrim fd dst p ops st =
       emitUnitCall fd dst fn (strConcat ["i64 ", vfd, ", i64 ", vv]) st2
     [valOp, _] | strEq p "fast.newRef" -> do
       let elemTy = operandMTy valOp
-          (ptr, st1) = freshTmp st
-      emitLn fd (strConcat [ptr, " = call ptr @fh_alloc(i64 ", llvmStride (llTy elemTy), ")"])
-      st2 <- emitStoreAnyOp fd elemTy valOp ptr st1
-      bindVal fd dst ptr st2
+          Memory _ _ _ plans = esMemory st
+          initialize ptr s = do
+            st2 <- emitStoreAnyOp fd elemTy valOp ptr s
+            bindVal fd dst ptr st2
+      case smLookup (mvName dst) plans of
+        Just (RefPlacement name) -> initialize (strAppend "%ref_" (sanitizeId name)) st
+        Nothing -> do
+          let (ptr, st1) = freshTmp st
+          emitLn fd (strConcat [ptr, " = call ptr @fh_alloc(i64 ", llvmStride (llTy elemTy), ")"])
+          initialize ptr st1
+        _ -> die "internal error: invalid ref storage"
     [refOp, _] | strEq p "fast.readRef" -> do
       (rp, st1) <- loadScalar fd refOp st
       storeInstr fd dst (strConcat ["load ", llTy (mvTy dst), ", ptr ", rp, wideAlign (mvTy dst)]) st1

@@ -6,7 +6,7 @@ step state event = state * 33 + event
 foreign export ccall "meter_step" step :: Int -> Int -> Int
 
 -- The inner region can use the remaining bytes after the first Int.
-record :: Int -> IO ()
+record :: Int -> Effect [State] ()
 record event = withRegion 32 $ do
   state <- newRef 0
   withRegion 24 $ do
@@ -15,5 +15,5 @@ record event = withRegion 32 $ do
     old <- readRef state
     writeRef state (step old n)
 
-main :: IO ()
+main :: Effect [State] ()
 main = record 42

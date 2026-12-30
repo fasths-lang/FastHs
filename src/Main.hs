@@ -17,6 +17,7 @@ import Fhs.Effects (checkBoundaries)
 import Fhs.Spec
 import Fhs.Mir
 import Fhs.MirCheck
+import Fhs.MirMemory (Budgets, checkBudgets)
 import Fhs.MirOpt
 import Fhs.MirBounds (indexedBounds)
 import Fhs.LLVM
@@ -44,7 +45,7 @@ defaultOpts :: Opts
 defaultOpts = Opts Nothing [] [] [] Nothing 2 False (NativeStack 65536 0) Nothing False False False False False False False ReplNone [] 268435456 Nothing False
 
 usage :: Str
-usage = "usage: fhs [verify|--incremental] [--json] [--contract=FILE] [--entry=EXPORT] [--require-contracts] [--z3-timeout-ms=N] [--resources] [--resource-contract=FILE] [--resource-entry=NAME] [--bounded] [--no-alloc] [--no-blocking] [--max-memory=N] [--max-static=N] [--max-stack=N] [--max-region=N] [--max-region-depth=N] [--max-call-depth=N] [--safe] [-iDIR]... [-DNAME[=VAL]]... [-lLIB]... [-LDIR]... [-o OUT] [-O0|-O1|-O2] [--no-list-fusion] [--reassociate-fp] [--mir-passes=none|all|PASS,...] [-march=native|x86-64|x86-64-v3|x86-64-v4] [-S] [-Wall] [--max-frame=N] [--recursion-limit=N] [--pool=BYTES] [--dump-tokens|--dump-ast|--dump-core|--dump-first|--dump-mir] [--selftest-mircheck] FILE.hs|FILE.lhs|Module [EXTRA.c|EXTRA.o]..."
+usage = "usage: fhs [verify|--incremental] [--allow-io] [--legacy-regions] [--json] [--contract=FILE] [--entry=EXPORT] [--require-contracts] [--z3-timeout-ms=N] [--resources] [--resource-contract=FILE] [--resource-entry=NAME] [--bounded] [--no-alloc] [--no-blocking] [--max-memory=N] [--max-static=N] [--max-stack=N] [--max-region=N] [--max-region-depth=N] [--max-call-depth=N] [--safe] [-iDIR]... [-DNAME[=VAL]]... [-lLIB]... [-LDIR]... [-o OUT] [-O0|-O1|-O2] [--no-list-fusion] [--reassociate-fp] [--mir-passes=none|all|PASS,...] [-march=native|x86-64|x86-64-v3|x86-64-v4] [-S] [-Wall] [--max-frame=N] [--recursion-limit=N] [--pool=BYTES] [--dump-tokens|--dump-ast|--dump-core|--dump-first|--dump-mir] [--selftest-mircheck] FILE.hs|FILE.lhs|Module [EXTRA.c|EXTRA.o]..."
 
 isLinkExtraFile :: Str -> Bool
 isLinkExtraFile s =
@@ -288,7 +289,8 @@ linkAndEmit flags source passes (NativeStack mf depth) host windows fastHsDir rt
 -- Options and the host are immutable throughout a session. Only parsed
 -- modules and checked MIR are retained. LLVM generation and linking always
 -- run, including the runtime, FFI inputs, target flags and toolchain.
-data Tuning = Tuning Bool Bool  -- list fusion, explicit floating reassociation
+-- List fusion, floating reassociation, deprecated IO, legacy region defaults.
+data Tuning = Tuning Bool Bool Bool Bool
 data Build = Build [Str] Opts [Str] Int Str Str (StrMap Str) [Str] Str Tuning
 
 -- Keep the row-checker's worklist and specialization metadata out of the
@@ -301,8 +303,39 @@ verifyRows prefix cp memo prog = do
       Left err -> die err
       Right () -> return ()
 
-checkedPipeline :: Bool -> Str -> Plan -> CoreProg -> Memo -> Opts -> [Str] -> MProg -> IO MProg
-checkedPipeline reassoc prefix indices cp memo (Opts mir _ _ _ _ lvl _ (NativeStack mf _) _ _ _ _ _ _ _ _ _ _ _ _ safe) passes input = do
+-- The prelude implements Effect using IO. An identically named module in
+-- a user's include directory has no installed-library privileges.
+sourcePolicies :: Bool -> Str -> [Module] -> ([Module],Budgets)
+sourcePolicies allow prefix mods =
+  let collect (clean,limits) (Module loc name exports imports decls) =
+        let installed = isTrustedLibrary prefix (qualName name "module") loc
+            add state@(ds,m) decl = case decl of
+              DLegacyIO l ->
+                if installed || allow then state
+                else dieLoc l "IO is deprecated. Use Effect [Console] or another explicit effect row, or compile with --allow-io."
+              DBudget l f n ->
+                let g = qualName name f
+                in if smMember g m then dieLoc l (strAppend "duplicate resource pragma on " g)
+                   else (ds,smInsert g (l,n) m)
+              _ -> (decl:ds,m)
+            (ds,next) = foldl add ([],limits) decls
+        in (Module loc name exports imports (reverse ds):clean,next)
+      (rev,budgets) = foldl collect ([],smEmpty) mods
+  in (reverse rev,budgets)
+
+checkLegacyTypes :: Bool -> Str -> [Module] -> CoreProg -> IO ()
+checkLegacyTypes allow prefix mods cp =
+  let installed = smFromList [(src,()) | Module l@(SLoc src _ _) m _ _ _ <- mods,
+                                         isTrustedLibrary prefix (qualName m "module") l]
+      visit (g,(l@(SLoc path _ _),_)) = case cpEffectSig cp g of
+        Just (Scheme _ _ ty) | not (smMember path installed) &&
+                               elemStr "FastPrelude.IO" (collectTConNames ty) ->
+          dieLoc l (strConcat [g," has deprecated unrestricted IO. Use an explicit Effect row or compile with --allow-io."])
+        _ -> return ()
+  in if allow then return () else mapM_ visit (smToList (tblFcns (cpTables cp)))
+
+checkedPipeline :: Bool -> Bool -> Budgets -> Str -> Plan -> CoreProg -> Memo -> Opts -> [Str] -> MProg -> IO MProg
+checkedPipeline reassoc legacy budgets prefix indices cp memo (Opts mir _ _ _ _ lvl _ (NativeStack mf _) _ _ _ _ _ _ _ _ _ _ _ _ safe) passes input = do
   verifyRows prefix cp memo input
   -- Use checked index contracts at -O2 or with explicit bounds.
   -- The closed resource profile retains its existing pass selection.
@@ -311,16 +344,23 @@ checkedPipeline reassoc prefix indices cp memo (Opts mir _ _ _ _ lvl _ (NativeSt
         Just ps -> elemStr "bounds" ps
   output <- runMirPipeline mf safe passes (reassoc && lvl >= 2) byIndex (indexedBounds indices cp memo) input
   if null passes then return () else verifyRows prefix cp memo output
+  -- Merging can erase a source identity. Check those inputs before
+  -- coalescing them as well as the emitted program.
+  when (elemStr "merge" passes || elemStr "mutual" passes) $
+    checkBudgets legacy budgets prefix cp memo passes mf input
+  checkBudgets legacy budgets prefix cp memo passes mf output
   return output
 
 frontEnd :: Build -> Str -> [Module] -> IO MProg
 frontEnd (Build _ options@(Opts _ _ _ _ _ _ _ _ _ _ _ dCore dFirst dMir wAll _ _ _ _ _ _)
-                passes _ fastHsDir _ _ _ _ (Tuning fusion reassoc)) mainMod mods = do
+                passes _ fastHsDir _ _ _ _ (Tuning fusion reassoc allow legacy)) mainMod sources = do
   let libPrefix = strAppend (pathJoin fastHsDir "lib") "/"
+      (mods,budgets) = sourcePolicies allow libPrefix sources
       (rmods,indices) = prepareDependent libPrefix (renameProgram mods)
       tbl   = checkBoundaries libPrefix rmods (buildTables rmods)
       cprog = checkDependent libPrefix indices (inferAllGlobals libPrefix tbl)
       mainId = qualName mainMod "main"
+  checkLegacyTypes allow libPrefix mods cprog
   -- Keep the expensive arguments inside the selected branch. Application
   -- is strict even when the resulting IO action would never be executed.
   if wAll then mapM_ ePutStrLn (checkPatternWarnings (tbl,indexFamilies indices) mainMod rmods) else return ()
@@ -334,7 +374,7 @@ frontEnd (Build _ options@(Opts _ _ _ _ _ _ _ _ _ _ _ dCore dFirst dMir wAll _ _
   else return ()
   let (fprog,memo) = specializeProgram fusion cprog mainMod
   if dFirst then putStr (showFProg fprog) else return ()
-  mprog <- checkedPipeline reassoc libPrefix indices cprog memo options passes (lowerProgram fprog)
+  mprog <- checkedPipeline reassoc legacy budgets libPrefix indices cprog memo options passes (lowerProgram fprog)
   if dMir then putStr (showMProg mprog) else return ()
   return mprog
 
@@ -411,7 +451,7 @@ validateSafe (Opts _ _ defs extras _ _ _ _ _ dTok dAst _ _ _ _ _ rMode _ _ _ _) 
     die "--safe rejects parser-only modes, CPP overrides and external link inputs"
 
 compilePipeline :: Tuning -> [Str] -> Bool -> Opts -> Str -> IO ()
-compilePipeline tuning@(Tuning fusion reassoc) flags incremental opts@(Opts mir incs defs extras out lvl onlyLL stack mPool dTok dAst dCore dFirst dMir wAll _ rMode rLoads rReg _ safe) input = do
+compilePipeline tuning@(Tuning fusion reassoc allow legacy) flags incremental opts@(Opts mir incs defs extras out lvl onlyLL stack mPool dTok dAst dCore dFirst dMir wAll _ rMode rLoads rReg _ safe) input = do
   when (not (null flags)) $ do
     when (onlyLL || dTok || dAst) $ die "verification needs full compilation without -S"
     when (elemStr "--json" flags && (dCore || dFirst || dMir || incremental)) $
@@ -432,7 +472,7 @@ compilePipeline tuning@(Tuning fusion reassoc) flags incremental opts@(Opts mir 
         Just ps -> ps
         Nothing | lvl < 2 -> []
         Nothing | closed -> "sink" : algebraNames
-        Nothing -> ["bounds","sink","escape","stack","regions"] ++ algebraNames
+        Nothing -> ["bounds","sink","escape","stack","reuse","update","regions"] ++ algebraNames
       cppDefs = initCppDefs (hostCppDefs host ++ defs)
   if dTok || dAst then do
     rawSrc0 <- readFile target
@@ -465,8 +505,9 @@ compilePipeline tuning@(Tuning fusion reassoc) flags incremental opts@(Opts mir 
             prog <- frontEnd build mainMod mods
             emitProgram build prog
       _ -> do
-        (mainMod, mods, loadedMods) <- loadProgramWithPreloads cppDefs (map path incs) fastHsDir (map path rLoads) target
-        let (renamed, expMap, scopes) = renameProgramWithScopes mods
+        (mainMod, sources, loadedMods) <- loadProgramWithPreloads cppDefs (map path incs) fastHsDir (map path rLoads) target
+        let (mods,budgets) = sourcePolicies allow libPrefix sources
+            (renamed, expMap, scopes) = renameProgramWithScopes mods
             (rmods,indices) = prepareDependent libPrefix renamed
             tbl = checkBoundaries libPrefix rmods (buildTables rmods)
         case rMode of
@@ -479,6 +520,7 @@ compilePipeline tuning@(Tuning fusion reassoc) flags incremental opts@(Opts mir 
           ReplCheck -> do
             let cprog = checkDependent libPrefix indices (inferAllGlobals libPrefix tbl)
                 _ = smSize (cpGlobals cprog)
+            checkLegacyTypes allow libPrefix mods cprog
             if wAll then mapM_ ePutStrLn (checkPatternWarnings ((cpTables cprog),indexFamilies indices) mainMod rmods) else return ()
           ReplType label -> do
             let cprog = checkDependent libPrefix indices (inferAllGlobals libPrefix tbl)
@@ -491,11 +533,12 @@ compilePipeline tuning@(Tuning fusion reassoc) flags incremental opts@(Opts mir 
             runReplBrowse (dependentDisplay indices renamed) m loadedMods expMap (cpSurface cprog) mainMod
           ReplEval -> do
             let cprog0 = checkDependent libPrefix indices (inferAllGlobals libPrefix tbl)
+            checkLegacyTypes allow libPrefix mods cprog0
             if wAll then mapM_ ePutStrLn (checkPatternWarnings ((cpTables cprog0),indexFamilies indices) mainMod rmods) else return ()
             let (cprog1, kindStr) = prepareReplEval rReg mainMod cprog0
                 (fprog,memo) = specializeProgramEntry fusion cprog1 (qualName mainMod "_fhsi_main_")
             let passes = passesFor safe
-            mprog <- checkedPipeline reassoc libPrefix indices cprog1 memo opts passes (lowerProgram fprog)
+            mprog <- checkedPipeline reassoc legacy budgets libPrefix indices cprog1 memo opts passes (lowerProgram fprog)
             binPath <- linkAndEmit flags target passes stack host windows fastHsDir rtDir lvl onlyLL mPool extras out mprog
             writeFile (strAppend binPath ".kind") kindStr
           ReplNone -> return ()
@@ -544,24 +587,33 @@ verifyOptions (a:p:rest) | strEq a "--entry" || strEq a "--contract" || elemStr 
   let (vs,args) = verifyOptions rest in (strConcat [a,"=",p]:vs,args)
 verifyOptions (a:rest) =
   let (vs,args) = verifyOptions rest
-  in if resourceFlag a || elemStr a ["--verify-only","--json","--require-contracts","--no-list-fusion","--reassociate-fp"] ||
+  in if resourceFlag a || elemStr a ["--verify-only","--json","--require-contracts","--no-list-fusion","--reassociate-fp","--allow-io","--legacy-regions"] ||
         strStartsWith "--contract=" a || strStartsWith "--entry=" a || strStartsWith "--z3-timeout-ms=" a
      then (a:vs,args)
      else (vs,a:args)
 
 runCompiler :: [Str] -> IO ()
 runCompiler argv = do
-  let (incremental,raw) = case argv of
+  -- Batch runners for the pre-transition corpus pass this exact flag pair
+  -- to each build. Never interpret arbitrary environment text as options.
+  compatibility <- getEnv "FASTHS_COMPAT_FLAGS"
+  let batch = case compatibility of
+        Just "--allow-io --legacy-regions" -> True
+        Just s | not (strNull s) -> die "invalid FASTHS_COMPAT_FLAGS"
+        _ -> False
+      (incremental,raw) = case argv of
         first:rest | strEq first "verify" -> (False,"--verify-only":rest)
         first:rest | strEq first "--incremental" -> (True,rest)
         _ -> (False,argv)
       (controls,args) = verifyOptions raw
       fusion = not (elemStr "--no-list-fusion" controls)
       tuning = Tuning fusion (elemStr "--reassociate-fp" controls)
-      flags = filter (\arg -> not (elemStr arg ["--no-list-fusion","--reassociate-fp"])) controls
+                      (batch || elemStr "--allow-io" controls) (batch || elemStr "--legacy-regions" controls)
+      flags = filter (\arg -> not (elemStr arg ["--no-list-fusion","--reassociate-fp","--allow-io","--legacy-regions"])) controls
       closed a = resourceFlag a && not (strStartsWith "--max-stack=" a || strStartsWith "--max-call-depth=" a)
       options = if any closed flags then "--safe":args else args
       opts@(Opts _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ selfTest _ _ _ tgt safe) = parseArgs options defaultOpts
+  when (elemStr "--allow-io" controls) $ ePutStrLn "warning: IO is deprecated. Migrate to explicit Effect rows."
   when (selfTest && not (null flags)) $ die "cannot verify a self-test"
   when (safe && selfTest) $ die "--safe requires ordinary compilation"
   if selfTest

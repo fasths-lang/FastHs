@@ -129,6 +129,34 @@ def closed_entries(data, program, proof, report, policies, pool):
     return root
 
 
+def summarize(data, report, closed, pool):
+    """Attach evidence for every linked entry without granting a closed profile."""
+    summaries = report["resource_summary"] = {}
+    parsed = contracts = None
+    ir = data.decode()
+    for name, frame in report["native_stack"]["entries"].items():
+        item = summaries[name] = dict(native_stack_bytes=frame["bytes"],
+                                      call_depth=frame["call_depth"])
+        if name in closed:
+            entry = closed[name]
+            item.update(status="proven", basis="closed",
+                        **{k: entry[k] for k in ("no_alloc", "region_bytes", "region_depth")})
+            continue
+        # This inference never supplies facts to a policy check. A rejected
+        # explicit contract is fatal before this reporting path is reached.
+        try:
+            if contracts is None:
+                contracts = json.loads((ROOT / "qa/ffi/contracts.json").read_bytes())
+                parsed = effects.functions(ir)
+            use, _, _, _ = effects.analyze(ir, name, contracts, pool=pool, parsed=parsed)
+        except (effects.Inconclusive, effects.Violation, RecursionError, OSError, json.JSONDecodeError) as error:
+            item.update(status="unknown", no_alloc=None, region_bytes=None,
+                        region_depth=None, reason=str(error)[:256])
+        else:
+            item.update(status="proven", basis="ir", no_alloc=not use.allocates,
+                        region_bytes=use.span, region_depth=use.depth)
+
+
 def check(args, command, data, program, proof, report, policies, limits, work, guarded=None, limit=None):
     kind, clang, level, pool, march, extra, defines, parallel, libraries, bundled = settings(
         command, args.ir, bool(policies))
@@ -266,6 +294,7 @@ def check(args, command, data, program, proof, report, policies, limits, work, g
         check_limit(entry, policy, "max_memory", item["memory_bytes"])
         item["status"] = "proven"
 
+    summarize(data, report, root["entries"], pool)
     if (private.read_bytes() != data or image.read_bytes() != contents or
             stack_gate.runtime_hash(rt.parent) != stack_gate.RUNTIME or
             hashlib.sha256(Path(args.source).read_bytes()).hexdigest() != report["source_sha256"] or

@@ -11,6 +11,7 @@ data TokKind
   | TkQSym Str Str
   | TkQConSym Str Str
   | TkInt Int
+  | TkBudget Int
   | TkBigInt Str
   | TkFloat Str
   | TkChar Int
@@ -70,6 +71,7 @@ tokKind (Token _ k) = k
 
 showTokKind :: TokKind -> Str
 showTokKind (TkVar s)       = strConcat ["Var(", s, ")"]
+showTokKind (TkBudget n) = strConcat ["MaxRegion(",showInt n,")"]
 showTokKind (TkCon s)       = strConcat ["Con(", s, ")"]
 showTokKind (TkSym s)       = strConcat ["Sym(", s, ")"]
 showTokKind (TkConSym s)    = strConcat ["ConSym(", s, ")"]
@@ -536,7 +538,31 @@ scanQualCon src n i col modPrefix =
        (if strNull modPrefix then TkCon seg else TkQCon modPrefix seg, j, col1)
 
 lexSource :: Str -> Str -> [Token]
-lexSource file src =
+lexSource = lexWithPolicies False
+
+-- Decode only outermost compiler pragmas. The scanner has already skipped
+-- strings, line comments and nested comments. Reject malformed budgets even
+-- in otherwise dead code. Limit arithmetic to the MIR proof domain.
+budgetToken :: SLoc -> Str -> [Token] -> [Token]
+budgetToken loc raw acc =
+  let n = strLen raw
+      space i = let c = strAt raw i in c == ' ' || c == '\t' || c == '\n' || c == '\r'
+      start i = if i < n && space i then start (i+1) else i
+      end i = if i < n && not (space i) then end (i+1) else i
+      tokens i = let j = start i
+                 in if j == n then [] else let k = end j in strSlice raw j (k-j) : tokens k
+      bad _ = dieLoc loc "expected {-# NoAlloc #-} or {-# MaxRegion N #-} with a nonnegative decimal byte limit"
+  in case tokens 0 of
+       ["NoAlloc","#"] -> Token loc (TkBudget 0) : acc
+       ["MaxRegion",s,"#"] ->
+         case (if strLen s <= 19 then parseIntStr s else Nothing) of
+           Just k | k >= 0 && k <= 1152921504606846976 && strEq s (showInt k) -> Token loc (TkBudget k) : acc
+           _ -> bad ()
+       tag:_ | elemStr tag ["NoAlloc","MaxRegion"] -> bad ()
+       _ -> acc
+
+lexWithPolicies :: Bool -> Str -> Str -> [Token]
+lexWithPolicies keep file src =
   let n = strLen src
       go i line col acc =
         if i >= n
@@ -553,7 +579,11 @@ lexSource file src =
                        then go (i + 1) (line + 1) 1 acc
                        else if c == '{' && i + 1 < n && strAt src (i + 1) == '-'
                             then case skipBlockComment file src n (i + 2) line (col + 2) 1 loc of
-                                   (i1, ln1, cl1) -> go i1 ln1 cl1 acc
+                                   (i1, ln1, cl1) ->
+                                     let next = if keep && i1-i >= 5 && strAt src (i+2) == '#'
+                                                then budgetToken loc (strSlice src (i+3) (i1-i-5)) acc
+                                                else acc
+                                     in go i1 ln1 cl1 next
                             else if c == '-' && i + 1 < n && strAt src (i + 1) == '-'
                                  then
                                    let j = scanSymEnd src n i

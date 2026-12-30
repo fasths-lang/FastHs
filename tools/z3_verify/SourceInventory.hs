@@ -58,7 +58,13 @@ run mode platform target = do
         _ -> [("linux_HOST_OS","1"),("__linux__","1")]
       dirs = if strEq mode "lib/" then ["tests/ok"] else ["src"]
   (root, mods, _) <- loadProgram False (initCppDefs defs) dirs "." target Uncached
-  let (renamed,_) = prepareDependent "lib/" (renameProgram mods)
+  -- The driver consumes these two markers before renaming. Neither one
+  -- declares a symbol. Keep every binding in the independent inventory.
+  let binding (DLegacyIO _) = False
+      binding (DBudget _ _ _) = False
+      binding _ = True
+      strip (Module l m es is ds) = Module l m es is (filter binding ds)
+      (renamed,_) = prepareDependent "lib/" (renameProgram (map strip mods))
       tbl = buildTables renamed
   if strEq mode "inventory" then inventory renamed tbl
   else demanded mode root tbl

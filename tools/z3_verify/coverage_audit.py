@@ -45,6 +45,16 @@ PASS_PROPERTIES = {
 }
 
 # Each obligation must have a successful direct solver record.
+RESOURCE_PROPERTIES = {
+    ("Main", "io_requires_independent_grant", "unbounded"),
+    ("Fhs.MirMemory", "pure_default_no_reservation", "unbounded"),
+    ("Fhs.MirMemory", "explicit_budget_dominates_compatibility", "unbounded"),
+    ("Fhs.MirMemory", "callee_reservation_closure", "inductive"),
+    ("Fhs.MirOpt", "cell_frame_fit", "unbounded"),
+    ("Fhs.LLVM", "local_cell_translation", "translation_validation"),
+    ("Fhs.LLVM", "missing_cell_write", "negative_mutant"),
+}
+
 DEPENDENT_PROPERTIES = {
     *(("Fhs.Dependent",f"field_power_{p}","bounded") for p in (2,3,5,7)),
     *(("Fhs.Dependent",name,"inductive") for name in ("field_pivot","field_congruence")),
@@ -671,6 +681,7 @@ class CoverageAuditor:
         missing_dependent = sorted(DEPENDENT_PROPERTIES - direct)
         checked = {(r.module, r.property, r.kind) for r in records if r.status == "proven" and
                    r.result == ("sat" if r.kind == "negative_mutant" else "unsat")}
+        missing_resources = sorted(RESOURCE_PROPERTIES - checked)
         missing_loops = sorted(LOOP_PROPERTIES - checked)
         missing_recursion = sorted(RECURSION_PROPERTIES - direct)
         missing_kuda = sorted(KUDA_PROPERTIES - direct)
@@ -699,11 +710,15 @@ class CoverageAuditor:
                     and self.runtime_hash is not None and not missing_rt
                     and len(set(MIR_PASSES)) == len(MIR_PASSES) and not missing_proof and not missing_tv
                     and not missing_dependent and not missing_loops and not missing_controls
+                    and not missing_resources
                     and not missing_effects and not missing_recursion and not missing_kuda
                     and killed == mutants and total("instructions") > 0
                     and total("unrecognized_opcodes") == 0 and all(r.status == "proven" for r in records))
         return {
             "all_100_percent": complete,
+            "resource_contracts": {"required": len(RESOURCE_PROPERTIES),
+                                   "proven": len(RESOURCE_PROPERTIES) - len(missing_resources),
+                                   "missing": missing_resources},
             "loop_optimizations": {"required": len(LOOP_PROPERTIES),
                                    "proven": len(LOOP_PROPERTIES) - len(missing_loops),
                                    "missing": missing_loops},

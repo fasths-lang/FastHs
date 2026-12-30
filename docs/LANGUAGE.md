@@ -188,9 +188,15 @@ With a known counter, [constant-coefficient linear recurrences](../tests/ok/depe
 
 `Effect [FileSystem, Console] a` permits file and console operations. The row is an unordered set. `Effect e a -> Effect [Console, e] a` preserves the input row and adds console access. A lowercase variable has kind `Row` and must occur last in a row literal. Labels are `Console`, `FileSystem`, `Network`, `Clock`, `Random`, `Process`, `Environment`, `Foreign` and `State`. The empty row still denotes an action. A `do` block joins all requirements, including those of callbacks. Functions accept smaller rows, with contravariance for arguments and invariance for ordinary data parameters. An unrestricted `IO` action cannot be narrowed, even to the set of all labels.
 
-Use fully applied `Effect` types in signatures and type synonyms. Nominal type parameters and instance selection cannot depend on rows. Use a complete action as a field or type argument. Constructing `World` and destructuring `IO` are forbidden in user code. Foreign calls need `IO` or a closed row including `Foreign`. Symbol addresses and exact reimports of local pure exports are checked separately. A `dynamic` import must match its `FunPtr` callback and cover every effectful local export because raw pointer casts can select any of them. See the [file example](../examples/effects/PrintFile.hs) and the [full rules and trust boundaries](EFFECTS.md).
+Use fully applied `Effect` types in signatures and type synonyms. Nominal type parameters and instance selection cannot depend on rows. Use a complete action as a field or type argument. Constructing `World` and destructuring `IO` are forbidden in user code. Foreign calls need a closed row including `Foreign` or the deprecated unrestricted `IO` enabled with `--allow-io`. Symbol addresses and exact reimports of local pure exports are checked separately. A `dynamic` import must match its `FunPtr` callback and cover every effectful local export because raw pointer casts can select any of them. See the [file example](../examples/effects/PrintFile.hs) and the [full rules and trust boundaries](EFFECTS.md).
 
 ### Explicit Regions (`withRegion`) & Mutable Cells (`Ref a`)
+
+A reachable top-level pure function in application source has an implicit
+`{-# NoAlloc #-}` contract. A function that needs Region storage can declare
+`{-# MaxRegion 4096 #-}` immediately before its signature or definition.
+The number is an upper bound in bytes. See [function budgets](RESOURCES.md#function-budgets)
+for inheritance through calls, optimization and migration.
 
 - `withRegion :: Int -> Effect e a -> Effect e a` carves a LIFO region of the requested byte capacity from the fixed-capacity pool and reclaims it in O(1) on exit (up to 256 nested regions; exceeding capacity triggers deterministic trap `region capacity exceeded`).
 - Static escape enforcement:

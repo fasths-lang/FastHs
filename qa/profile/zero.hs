@@ -6,7 +6,7 @@ step state event = state * 33 + event
 
 foreign export ccall "qa_step" step :: Int -> Int -> Int
 
-main :: IO ()
+main :: Effect [] ()
 main = return ()
 
 -- Saturating event counter. Callers supply a value in [0,1000000], one

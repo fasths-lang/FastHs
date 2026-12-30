@@ -146,7 +146,8 @@ class Job:
         if not self.step("bootstrap", build, self.bootstrap):
             return
         compiler = self.report["artifact_sha256"]
-        os.environ.update(FHS=str(FHS), FASTHS_DIR=str(ROOT))
+        os.environ.update(FHS=str(FHS), FASTHS_DIR=str(ROOT),
+                          FASTHS_COMPAT_FLAGS="--allow-io --legacy-regions")
         expanded = lvl in ("nightly", "release")
         if lvl not in ("shard", "soak"):
             self.step("regression", [PY, "-u", "tests/run.py"], result_counts,

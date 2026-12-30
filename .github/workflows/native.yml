@@ -8,6 +8,8 @@ on:
         default: false
 permissions:
   contents: read
+env:
+  FASTHS_COMPAT_FLAGS: "--allow-io --legacy-regions"
 
 jobs:
   documentation:

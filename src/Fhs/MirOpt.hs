@@ -72,7 +72,8 @@ optimizeMir limit passes reassoc (MProg layouts funs mainFn exports) =
       fs3 = if enabled "dce" then eliminateDead fs2 else fs2
       merged = if enabled "merge" then mergeFunctions external fs3 else fs3
       final = if enabled "mutual" then mutualLoops limit layouts merged else merged
-  in MProg layouts final mainFn exports
+      placed = if enabled "escape" && enabled "stack" then exposeCells limit layouts final else final
+  in MProg layouts placed mainFn exports
 
 rewriteBody :: ([MStmt] -> [MStmt]) -> MFun -> MFun
 rewriteBody f (MFun name ps ty region body) = MFun name ps ty region (f body)
@@ -685,6 +686,56 @@ inlineGeneratedFolds limit layouts fs =
        _ -> original
       change f = f
   in map change fs
+
+-- Expose the straight-line operations in a private Ref action hidden
+-- behind specialized bind workers. Substitute evaluated operands only.
+-- Keep the original region boundary, evaluate each RHS once in order,
+-- and never move an operation across a branch, trap or nested region.
+-- Placement still requires the independent fit and confinement checks.
+exposeCells :: Int -> [Layout] -> [MFun] -> [MFun]
+exposeCells limit ls fs =
+  let table = smFromList [(mfName f,f) | f <- fs, mfInRegion f]
+      prefix = "local_cell_"
+      scalar MInt = True
+      scalar MBool = True
+      scalar MUnit = True
+      scalar (MRef MInt) = True
+      scalar _ = False
+      resolve env (OVar v) = case smLookup (mvName v) env of
+        Just value -> value
+        Nothing -> die "internal error: unbound cell worker operand"
+      resolve env op = op
+      call g args state = case smLookup g table of
+        Just (MFun _ ps ret _ body) | scalar ret && all (\p -> scalar (mvTy p)) ps ->
+          expand (smFromList (zip (map mvName ps) args)) state body
+        _ -> Nothing
+      expand env (fuel,rev,hasCell) body =
+        if fuel == 0 then Nothing else case body of
+          [SReturn x] -> Just (resolve env x,(fuel-1,rev,hasCell))
+          SSet v rhs:rest | scalar (mvTy v) ->
+            let next value state = expand (smInsert (mvName v) value env) state rest
+                spent = (fuel-1,rev,hasCell)
+            in case mapInputs (resolve env) rhs of
+              RCall g xs -> case call g xs spent of
+                Just (value,state) -> next value state
+                _ -> Nothing
+              RAtom a -> next a spent
+              r@(RPrim p _) | totalPrim p || elemStr p ["fast.newRef","fast.readRef","fast.writeRef"] ->
+                let dst = MVar (strAppend prefix (showInt fuel)) (mvTy v) SReg
+                in next (OVar dst) (fuel-1,SSet dst r:rev,hasCell || strEq p "fast.newRef")
+              _ -> Nothing
+          _ -> Nothing
+      rewrite f@(MFun name ps ret reg [SRegion cap@(OInt n) dst [SSet v (RCall g xs)],SReturn result])
+        | n >= 8 && mvarEq dst v && mtyEq (mvTy v) MInt &&
+          not (any (\x -> strStartsWith prefix (mvName x)) (dst:ps)) =
+            case call g xs (48,[],False) of
+              Just (value,(_,rev,True)) ->
+                let body = reverse (SSet dst (RAtom value):rev)
+                    fn = MFun name ps ret reg [SRegion cap dst body,SReturn result]
+                in if funFrameBytes ls fn + 8 <= limit then fn else f
+              _ -> f
+      rewrite f = f
+  in map rewrite fs
 
 -- Only inline total scalar leaves that replace a call with at most one
 -- statement and introduce no locals. Loop sites have higher dynamic weight.

@@ -54,6 +54,29 @@ class Rosters(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "trusted inputs"):
                 verify()
 
+    def test_abi_build_certificate_tracks_image_and_entry_resources(self):
+        import json
+        from abi.check import validate_compile_report
+
+        frames = {name: dict(bytes=40, call_depth=1) for name in ("fast_main", "abi_test")}
+        report = dict(status="proven", binary_written=True, binary_sha256=HASH,
+                      native_stack=dict(status="proven", entries=frames),
+                      resource_summary=dict(
+                          fast_main=dict(native_stack_bytes=40, call_depth=1, status="unknown"),
+                          abi_test=dict(native_stack_bytes=40, call_depth=1, status="proven",
+                                        no_alloc=True, region_bytes=0)))
+        validate_compile_report(json.dumps(report), HASH, ["abi_test"])
+        for damage in (lambda r: r.update(binary_sha256=OTHER),
+                       lambda r: r["resource_summary"].pop("fast_main"),
+                       lambda r: r["resource_summary"]["abi_test"].update(no_alloc=False),
+                       lambda r: r["resource_summary"]["abi_test"].update(native_stack_bytes=0)):
+            invalid = copy.deepcopy(report)
+            damage(invalid)
+            with self.assertRaises(RuntimeError):
+                validate_compile_report(json.dumps(invalid), HASH, ["abi_test"])
+        with self.assertRaises(RuntimeError):
+            validate_compile_report(json.dumps(report) + " unexpected output", HASH, ["abi_test"])
+
     def test_abi_roster_and_observation_status(self):
         contract = e.ROOT / "qa/abi/probes.json"
         symbols = e.read(contract)

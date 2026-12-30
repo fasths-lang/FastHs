@@ -6,6 +6,7 @@ param([switch]$Check, [switch]$Test, [switch]$EnvironmentOnly)
 $ErrorActionPreference = 'Stop'
 $previousFastHsDir = $env:FASTHS_DIR
 $previousClang = $env:CLANG
+$previousCompat = $env:FASTHS_COMPAT_FLAGS
 
 function Find-VsVars64 {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
@@ -97,7 +98,7 @@ try {
     }
 
     if ($Check) {
-        & ./bin/fhs.exe -O1 -S "--pool=$pool" -isrc src/Main.hs -o build/fhs-stage3.ll
+        & ./bin/fhs.exe --allow-io --legacy-regions -O1 -S "--pool=$pool" -isrc src/Main.hs -o build/fhs-stage3.ll
         if ($LASTEXITCODE -ne 0) { throw "Stage 3 exited with $LASTEXITCODE" }
         foreach ($file in 'build\fhs0.ll', 'build\fhs-stage3.ll') {
             & fc.exe /b bin\fhs.ll $file > $null
@@ -107,6 +108,9 @@ try {
     }
     if ($Test) {
         & ./tests/kernels.ps1 -Clang $clang
+        & python tests/resource_defaults.py
+        if ($LASTEXITCODE -ne 0) { throw "Resource defaults failed" }
+        $env:FASTHS_COMPAT_FLAGS = '--allow-io --legacy-regions'
         foreach ($suite in 'dependent', 'dependent_differential', 'windows_bench') {
             & python "tests/$suite.py"
             if ($LASTEXITCODE -ne 0) { throw "$suite exited with $LASTEXITCODE" }
@@ -117,5 +121,6 @@ try {
 } finally {
     $env:FASTHS_DIR = $previousFastHsDir
     $env:CLANG = $previousClang
+    $env:FASTHS_COMPAT_FLAGS = $previousCompat
     Pop-Location
 }

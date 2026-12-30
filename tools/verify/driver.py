@@ -135,8 +135,14 @@ def main(argv):
         if args.verify_only or args.ir_only:
             print(f"Z3 {report['z3']} proven: allocator, region balance, integer guards, "
                   f"{report['contracts']} contract(s). No executable published.")
-            for entry, item in report.get("native_stack", {}).get("entries", {}).items():
-                print(f"{entry} proven stack {item['bytes']} bytes, live depth {item['call_depth']}.")
+        for entry, item in report.get("resource_summary", {}).items():
+            if item.get("basis") == "closed":
+                continue
+            region = (f"region <= {item['region_bytes']} bytes, zero allocation {item['no_alloc']}"
+                      if item["status"] == "proven" else f"region unknown ({item['reason']})")
+            print(f"{entry} proven stack {item['native_stack_bytes']} bytes, "
+                  f"live depth {item['call_depth']}, {region}.",
+                  file=sys.stdout if args.verify_only else sys.stderr)
         for entry, item in report.get("resources", {}).get("entries", {}).items():
             print(f"{entry} proven nonblocking, memory {item['memory_bytes']} bytes, "
                   f"stack {item['stack']['bytes']} bytes, region {item['region_bytes']} bytes, "

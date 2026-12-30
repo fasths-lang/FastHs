@@ -224,6 +224,62 @@ def prove_local_rewrites(ledger):
                                   z3.And(check == mathematical, start >= pos, start - pos < 8)), logic=None)
 
 
+def verify_resource_defaults(ledger, auditor):
+    # Keep absence of evidence separate from a zero bound. A positive limit
+    # cannot waive an unknown callee. A zero limit also forbids an empty
+    # reservation if the emitter retains the enter/exit pair.
+    legacy, annotated, pure, free, known, io, grant = z3.Bools(
+        "legacy annotated pure free known uses_io grant")
+    cap, cost, bytes_used = z3.Ints("cap cost bytes_used")
+    enforced = z3.Or(annotated, z3.And(pure, z3.Not(legacy)))
+    limit = z3.If(annotated, cap, 0)
+    fits = z3.Or(free, z3.And(limit > 0, known, cost <= limit))
+    accept = z3.And(z3.Implies(io, grant), z3.Implies(enforced, fits))
+    ledger.prove_valid("Main", "io_requires_independent_grant",
+                       z3.Implies(z3.And(accept, io), grant), logic=None)
+    ledger.prove_valid("Fhs.MirMemory", "pure_default_no_reservation",
+                       z3.Implies(z3.And(accept, pure, z3.Not(legacy), z3.Not(annotated)), free),
+                       logic=None)
+    ledger.prove_valid("Fhs.MirMemory", "explicit_budget_dominates_compatibility",
+                       z3.Implies(z3.And(accept, annotated, cap >= 0, bytes_used >= 0,
+                                         z3.Implies(free, bytes_used == 0),
+                                         z3.Implies(known, bytes_used <= cost)),
+                                  bytes_used <= cap), logic=None)
+    parent, child, seed, next_parent = z3.Bools("parent child seed next_parent")
+    ledger.prove_valid("Fhs.MirMemory", "callee_reservation_closure",
+                       z3.Implies(z3.And(z3.Or(parent, child, seed) == next_parent,
+                                         z3.Not(next_parent)),
+                                  z3.And(z3.Not(parent), z3.Not(child), z3.Not(seed))),
+                       kind="inductive")
+    frame, budget, region = z3.Ints("cell_frame frame_budget region_cap")
+    ledger.prove_valid("Fhs.MirOpt", "cell_frame_fit",
+                       z3.Implies(z3.And(frame >= 0, budget <= PROOF_LIMIT,
+                                         z3.If(4096 < budget-frame, 4096, budget-frame) >= 8,
+                                         region >= 8), z3.And(frame+8 <= budget, region-8 >= 0)),
+                       logic=None)
+
+    # Execute the real code on either side, not a hand-written RHS. Use the
+    # same symbolic i64 for both versions and test sensitivity to a lost store.
+    x = z3.BitVec("cell_input", 64)
+    args = [x, z3.BitVecVal(0, 8)]
+    results = []
+    for level in ("-O0", "-O2"):
+        ir, _ = compile_file_ir(ROOT / "tests/resources/cell.hs", flags=(level,))
+        auditor.record_ir("LocalCell" + level, ir, verify_ir_safety(ir, require_main=True))
+        require((" = alloca i64, align 8" in ir and "%ref_local_cell_" in ir) == (level == "-O2"),
+                "missing local cell optimization differential")
+        results.append(execute(SymbolicExecutor(parse_module(ir)), "Main_local", args))
+    ledger.prove_valid("Fhs.LLVM", "local_cell_translation",
+                       z3.And(compare_results(*results), results[1][1] == x+5),
+                       kind="translation_validation",
+                       detail="All i64 inputs, successful 8-byte reservation, exact LLVM O0 and O2.")
+    damaged, changes = re.subn(r"^  store i64 %t[0-9]+, ptr %ref_local_cell_.*$", "", ir, flags=re.M)
+    require(changes == 1, "expected one cell update")
+    mutant = execute(SymbolicExecutor(parse_module(damaged)), "Main_local", args)
+    ledger.prove_sat("Fhs.LLVM", "missing_cell_write",
+                     z3.And(mutant[0], z3.Not(mutant[2]), mutant[1] != results[0][1]))
+
+
 def prove_mir_memory(ledger: ProofLedger, auditor: CoverageAuditor):
     """Unbounded Z3 soundness proofs of Fhs.MirMemory (regions, escape, stack, reuse, update, tags)."""
     mod = "Fhs.MirMemory"
@@ -2203,6 +2259,7 @@ def run_all(ledger: ProofLedger, auditor: CoverageAuditor):
     prove_local_rewrites(ledger)
     prove_mir_bounds(ledger, auditor)
     prove_mir_memory(ledger, auditor)
+    verify_resource_defaults(ledger, auditor)
     prove_mir_algebra(ledger, auditor)
     prove_mir_opt_and_check_and_functions(ledger, auditor)
     prove_simd_and_spec(ledger, auditor)

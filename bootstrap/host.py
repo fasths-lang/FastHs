@@ -49,7 +49,7 @@ def build(name, pool):
             ir.write_bytes(gzip.decompress(Path("bootstrap/fhs.ll.gz").read_bytes()))
         else:
             compiler = "bin/fhs0" if name == "fhs" else "bin/fhs"
-            subprocess.run([compiler + suffix, level, "-S", "-isrc", source, "-o", ir],
+            subprocess.run([compiler + suffix, "--allow-io", "--legacy-regions", level, "-S", "-isrc", source, "-o", ir],
                            env=dict(os.environ, FASTHS_DIR="."), check=True)
         subprocess.run([sys.executable, "-I", "-B", "tools/verify/driver.py", "--source", source,
                         "--ir", ir, "--ir-only", "--"], check=True)

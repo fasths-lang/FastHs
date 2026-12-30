@@ -11,6 +11,9 @@ import subprocess
 import sys
 import time
 
+# Legacy probes use IO. The resource-default probes clear the compatibility
+# flags and check that both independent restrictions apply without opt-in.
+os.environ["FASTHS_COMPAT_FLAGS"] = "--allow-io --legacy-regions"
 ROOT = Path(__file__).resolve().parents[2]
 for p in (
     str(ROOT / "tools" / "z3_verify"),
@@ -68,7 +71,7 @@ def source_hashes():
     patterns = ("bootstrap/fhs.ll.gz", "src/**/*.hs", "lib/**/*.hs", "tools/z3_verify/*.py",
                 "tools/z3_verify/*.hs", "tools/verify/*.py", "tests/ok/*.hs", "tests/err/dependent_*", "tests/native/*.hs", "tests/backend/*.hs",
                 "tests/dependent.py", "tests/dependent_differential.py", "tests/zip_runtime.c", "examples/dependent/*.hs", "tests/z3_verify_gate.py",
-                "tests/effect*.py", "tests/stack_gate.py", "tests/native_targets.py",
+                "tests/effect*.py", "tests/resources/*.hs", "tests/resource_defaults.py", "tests/stack_gate.py", "tests/native_targets.py",
                 "tests/err/effect*.hs", "examples/effects/*.hs",
                 "rt/kuda/**/*.[chS]", "rt/kuda/**/*.cu", "rt/kuda/*.py", "rt/kuda/*.mk",
                 "tests/kuda*.py", "tests/kuda*.c", "tests/kuda.hs", "examples/llm/*.hs", "bench/fasths/kuda*.hs",
@@ -193,6 +196,8 @@ def run_verification(suites: set[str] | None = None, quiet: bool = False, eviden
         print(f"  Effect system obligations: {effects['proven']}/{effects['required']}")
         ku = audit["kuda_native_stack"]
         print(f"  KUDA host and device obligations: {ku['proven']}/{ku['required']}")
+        resources = audit["resource_contracts"]
+        print(f"  Resource budgets, translation and control: {resources['proven']}/{resources['required']}")
         loops = audit["loop_optimizations"]
         print(f"  Loop proofs, translations and controls: {loops['proven']}/{loops['required']}")
         recursion = audit["native_recursion"]
@@ -241,7 +246,7 @@ def main(argv=None) -> int:
     if args.audit and not report["all_100_percent"]:
         a = report["audit"]
         print("\nAUDIT FAILED — missing items:", file=sys.stderr)
-        for group in ("loop_optimizations", "dependent_types", "effects", "native_recursion", "kuda_native_stack"):
+        for group in ("resource_contracts", "loop_optimizations", "dependent_types", "effects", "native_recursion", "kuda_native_stack"):
             if a[group]["missing"]:
                 print(f"  {group}.missing:", a[group]["missing"], file=sys.stderr)
         for sec in ("compiler", "library"):

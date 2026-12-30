@@ -47,13 +47,19 @@ bin/fhs: bin/fhs0 $(SRCS) $(LIBS) rt/fastrt.c rt/fhs_winenv.c rt/float.inc rt/li
 
 bootstrap-check: bin/fhs
 	@mkdir -p build
-	ulimit -s unlimited 2>/dev/null || true; FASTHS_DIR=. bin/fhs -O1 -S --pool=$(POOL) -isrc src/Main.hs -o build/fhs-stage3.ll
+	ulimit -s unlimited 2>/dev/null || true; FASTHS_DIR=. bin/fhs --allow-io --legacy-regions -O1 -S --pool=$(POOL) -isrc src/Main.hs -o build/fhs-stage3.ll
 	cmp bin/fhs.ll build/fhs-stage3.ll
 	gzip -dc bootstrap/fhs.ll.gz | cmp - bin/fhs.ll
 	$(SHA256) bin/fhs.ll build/fhs-stage3.ll
 	@echo "bootstrap fixpoint OK"
 
+# Preserve the original language surface of historical fixtures. The
+# defaults suite drops these flags before invoking the public compiler.
+test bench perf: export FASTHS_COMPAT_FLAGS = --allow-io --legacy-regions
+test-% z3-% qa-% bench-% perf-%: export FASTHS_COMPAT_FLAGS = --allow-io --legacy-regions
+
 test: bin/fhs rt/fastrt.o rt/parallel.o bin/fhsi bin/fhsfmt bin/fhsls test-dependent
+	python3 -B tests/resource_defaults.py
 	ulimit -s unlimited 2>/dev/null || true; cd tests && FHS=../bin/fhs FASTHS_DIR=.. RT_C=../rt/fastrt.c sh run.sh
 
 .PHONY: test-dependent
@@ -190,7 +196,7 @@ perf perf-full perf-smoke: test-perf
 
 update-seed: bin/fhs
 	@mkdir -p build bootstrap
-	ulimit -s unlimited 2>/dev/null || true; FASTHS_DIR=. bin/fhs -O1 -S --pool=$(POOL) -isrc src/Main.hs -o build/fhs-stage3.ll
+	ulimit -s unlimited 2>/dev/null || true; FASTHS_DIR=. bin/fhs --allow-io --legacy-regions -O1 -S --pool=$(POOL) -isrc src/Main.hs -o build/fhs-stage3.ll
 	cmp bin/fhs.ll build/fhs-stage3.ll
 	gzip -9 -n -c bin/fhs.ll > bootstrap/fhs.ll.gz
 	$(SHA256) bin/fhs.ll build/fhs-stage3.ll bootstrap/fhs.ll.gz

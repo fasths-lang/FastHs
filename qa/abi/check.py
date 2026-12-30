@@ -25,8 +25,11 @@ def sha(path):
 
 
 def run(cmd, home=ROOT, data=b""):
-    return subprocess.run(cmd, env=dict(os.environ, FASTHS_DIR=str(home)),
-                          cwd=ROOT, input=data, capture_output=True, timeout=90)
+    env = dict(os.environ, FASTHS_DIR=str(home))
+    if cmd[0] == FHS:
+        # The recursive-newtype control and instrumented Marshal use legacy IO.
+        env["FASTHS_COMPAT_FLAGS"] = "--allow-io --legacy-regions"
+    return subprocess.run(cmd, env=env, cwd=ROOT, input=data, capture_output=True, timeout=90)
 
 
 def observe(report, name, proc, stdout=b"", stderr=b"", code=0, artifact=None):
@@ -41,13 +44,38 @@ def observe(report, name, proc, stdout=b"", stderr=b"", code=0, artifact=None):
     return ok
 
 
-def build(report, name, directory, level, sources, home=ROOT):
+def validate_compile_report(data, digest, exports):
+    """Require one JSON report for this binary and every expected public entry."""
+    try:
+        result = json.loads(data)
+        stack, summary = result["native_stack"], result["resource_summary"]
+        expected = {"fast_main", *exports}
+        if (result["status"] != "proven" or result["binary_written"] is not True
+                or result["binary_sha256"] != digest or stack["status"] != "proven"
+                or set(stack["entries"]) != expected or set(summary) != expected):
+            raise RuntimeError("ABI compiler certificate does not match the binary or public entries")
+        for name in expected:
+            entry, frame = summary[name], stack["entries"][name]
+            if (entry["native_stack_bytes"] != frame["bytes"] or entry["call_depth"] != frame["call_depth"]
+                    or (name in exports and (entry["status"] != "proven" or entry["no_alloc"] is not True
+                                             or entry["region_bytes"] != 0))):
+                raise RuntimeError(f"inconsistent ABI resource report for {name}")
+    except (ValueError, KeyError, TypeError) as error:
+        raise RuntimeError("invalid ABI compiler certificate") from error
+
+
+def build(report, name, directory, level, sources, home=ROOT, exports=()):
     binary = directory / (name + level + EXT)
-    proc = run([FHS, level, *sources, "-o", binary], home)
-    if not observe(report, name + level + "/compile", proc, artifact=binary):
+    proc = run([FHS, "--json", level, *sources, "-o", binary], home)
+    if proc.returncode or proc.stderr:
+        observe(report, name + level + "/compile", proc, artifact=binary)
         return None
     if not binary.is_file():
         raise RuntimeError(f"compiler returned success without {binary.name}")
+    digest = sha(binary)
+    validate_compile_report(proc.stdout, digest, exports)
+    report["checks"].append({"name": name + level + "/compile", "status": "dynamically_tested",
+                             "exit": proc.returncode, "artifact_sha256": digest})
     return binary
 
 
@@ -88,7 +116,8 @@ def probe(report, directory):
                 stderr=b"error: recursive newtype: Main.Bad\n", code=1)
         if invalid.exists():
             raise RuntimeError("recursive FFI type emitted an artifact")
-        binary = build(report, "abi", directory, level, [HERE / "Probe.hs", HERE / "probe.c"])
+        binary = build(report, "abi", directory, level, [HERE / "Probe.hs", HERE / "probe.c"],
+                       exports=contract["exports"])
         if binary:
             ir = (directory / ("abi" + level + ".ll")).read_text(encoding="utf-8")
             actual = signatures(ir, names, False)

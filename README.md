@@ -114,6 +114,11 @@ The verifier dependencies live in `build/verify-python`. Reinstall them after
 - **Storage has a scope.** `withRegion` reserves space from a bounded pool
   and releases it as a unit. Region objects still consume memory. The
   [resource profile](qa/profile/README.md) can check a kernel for zero allocation.
+  User-defined pure functions default to zero additional Region storage.
+  Use a [function budget](docs/RESOURCES.md#function-budgets) for bounded temporary data.
+- **Declare effects explicitly.** Use `Effect [Console] ()` for console output.
+  Unrestricted `IO` is deprecated and requires `--allow-io` at compilation.
+  The separate `--legacy-regions` switch is for migrating old allocating functions.
 - **Higher-order functions specialize at compile time.** Local bindings are
   monomorphic. Move polymorphic helpers to the top level.
 - **Types can describe effects and dimensions.** See a [file reader](examples/effects/PrintFile.hs)

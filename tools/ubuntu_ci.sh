@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Each lane runs in its own disposable checkout.
 set -euo pipefail
+# Historical fixtures select the previous language explicitly.
+export FASTHS_COMPAT_FLAGS="--allow-io --legacy-regions"
 export PATH="/usr/lib/llvm-18/bin:$PATH"
 case "$1" in
     docs)

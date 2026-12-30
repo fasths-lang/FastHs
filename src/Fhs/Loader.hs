@@ -115,10 +115,30 @@ parseCached trusted defs (Cache prev next hits) path = do
 
 parsePrepared :: Maybe Str -> Str -> Str -> IO Module
 parsePrepared trusted path src = do
-  let toks = applyLayout (lexSource path src)
+  let raw = lexWithPolicies True path src
+      ordinary (Token _ (TkBudget _)) = False
+      ordinary _ = True
+      toks = applyLayout (filter ordinary raw)
       hasPrim (Token _ TkPrimitive) = True
       hasPrim _ = False
-      m@(Module loc name _ _ decls) = parseModule toks
+      Module loc name exports imports decls = parseModule toks
+      -- Retain policy metadata in the parsed-module cache. Strip it before
+      -- name resolution. A local binder must never annotate a namesake.
+      target l g =
+        let matches (DSig at [x] _ _) = same at x
+            matches (DEqn at x _ _) = same at x
+            matches (DPatBind at (PVar _ x) _) = same at x
+            matches _ = False
+            same (SLoc _ i j) x = case l of
+              SLoc _ row col -> row == i && col == j && strEq x g
+        in any matches decls
+      metadata [] = []
+      metadata (Token l (TkBudget n):rest) = case rest of
+        Token at (TkVar g):_ | target at g -> DBudget l g n : metadata rest
+        _ -> dieLoc l "resource pragma must immediately precede one top-level function or its signature"
+      metadata (Token l (TkCon "IO"):rest) = DLegacyIO l : metadata rest
+      metadata (Token l (TkQCon q "IO"):rest) | not (strEq q "System") = DLegacyIO l : metadata rest
+      metadata (_:rest) = metadata rest
       foreignImport (DForeignImport _ _ _ _ _) = True
       foreignImport _ = False
   -- Check the exact post-CPP token stream before newtype/identity erasure.
@@ -130,7 +150,7 @@ parsePrepared trusted path src = do
         dieLoc loc "--safe forbids primitive definitions and FastPrelude replacement"
       when (strEq name "Foreign" || strStartsWith "Foreign." name || any foreignImport decls) $
         dieLoc loc "--safe forbids raw pointer modules and unverified foreign imports"
-  return m
+  return (Module loc name exports imports (metadata raw ++ decls))
 
 isEmptyImportList :: ImportList -> Bool
 isEmptyImportList (ImpOnly []) = True

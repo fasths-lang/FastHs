@@ -20,7 +20,8 @@ EXT = ".exe" if WIN else ""
 FHS = Path(os.environ.get("FHS", ROOT / "bin" / ("fhs" + EXT))).resolve()
 RT = Path(os.environ.get("RT_C", ROOT / "rt/fastrt.c")).resolve()
 CLANG = os.environ.get("CLANG", "clang")
-ENV = dict(os.environ, FASTHS_DIR=str(ROOT), FASTHS_TEST_ENV="hello_env")
+ENV = dict(os.environ, FASTHS_DIR=str(ROOT), FASTHS_TEST_ENV="hello_env",
+           FASTHS_COMPAT_FLAGS="--allow-io --legacy-regions")
 ENV.pop("FASTHS_TEST_UNSET_999", None)
 passed = failed = 0
 

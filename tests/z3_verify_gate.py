@@ -818,6 +818,21 @@ main = printInt (pick (Just 7))
         s.add(z3.Not(wrong))
         self.assertEqual(s.check(), z3.sat)
 
+    def test_resource_contracts_require_correct_solver_polarity(self):
+        from coverage_audit import RESOURCE_PROPERTIES
+        ledger = ProofLedger()
+        auditor = CoverageAuditor(ledger)
+        self.assertEqual(auditor.audit()["resource_contracts"]["proven"], 0)
+        for module, name, kind in sorted(RESOURCE_PROPERTIES):
+            if kind == "negative_mutant":
+                ledger.prove_sat(module, name, z3.BoolVal(True))
+            else:
+                ledger.prove_valid(module, name, z3.BoolVal(True), kind=kind)
+        self.assertEqual(auditor.audit()["resource_contracts"], {"required": 7, "proven": 7, "missing": []})
+        for record in ledger.records:
+            record.result = "sat" if record.result == "unsat" else "unsat"
+        self.assertEqual(set(auditor.audit()["resource_contracts"]["missing"]), RESOURCE_PROPERTIES)
+
     def test_optimization_controls_require_a_witness(self):
         from coverage_audit import LOOP_PROPERTIES
         ledger = ProofLedger()

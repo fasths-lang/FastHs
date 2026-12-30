@@ -5,6 +5,11 @@ import Fhs.Types
 import Fhs.Mir
 import Fhs.MirFunctions (sameOperand)
 import Fhs.MirOpt (totalPrim)
+import Fhs.MirCheck (isMirAllocPrim)
+import Fhs.EffectPrim (primEffectMask)
+import Fhs.Infer (CoreProg, cpTables, cpEffectSig, isTrustedLibrary)
+import Fhs.Desugar (tblFcns)
+import Fhs.Spec (Memo(..), SpecKey(..), Head(..))
 
 -- End cursor, peak reservation and maximum extra depth, relative to an
 -- aligned region start. A nested region restores its parent's cursor.
@@ -74,7 +79,9 @@ rhsUsage ls facts plans v rhs =
              else allocation (24+n*stride)
         _ -> Nothing
       _ -> Nothing
-    RPrim p [val,_] | strEq p "fast.newRef" -> allocation (upperSize ls (operandMTy val))
+    RPrim p [val,_] | strEq p "fast.newRef" ->
+      if smMember (mvName v) plans then zero else allocation (upperSize ls (operandMTy val))
+    RPrim p _ | elemStr p ["fast.readRef","fast.writeRef"] -> zero
     RPrim _ _ -> Nothing
     RParallel _ _ _ _ _ -> Nothing
     RField x _ _ -> case operandMTy x of { MList _ -> Nothing; _ -> zero }
@@ -208,6 +215,7 @@ memoryFacts ls fs =
 -- existing tag and any identical immutable fields.
 data Placement = Placement Str Int Bool [Int]
                | PackedPlacement Str Int
+               | RefPlacement Str
 type Slots = StrMap Placement
 data Cell = Cell Str Int Int [Operand] [MVar]
 
@@ -257,8 +265,23 @@ planBlock ls (Memory passes _ facts _) whole body initial =
       -- its uses in this block, including the region result and closures.
       confined v = length [() | SSet dst _ <- body, mvarEq v dst] == 1 &&
                    occurrences v body == occurrences v whole
+      -- A private i64 cell is never returned, copied, passed to a call
+      -- or stored in another object. Only direct loads and stores of the
+      -- cell's value can observe it. Do not reuse this slot across types.
+      privateRef v (SSet _ rhs) =
+        let isRef = sameOperand (OVar v)
+            clean x = not (isRef x)
+        in case rhs of
+          RPrim "fast.readRef" [r,w] -> clean w
+          RPrim "fast.writeRef" [r,x,w] -> clean x && clean w
+          _ -> all clean (rhsOperands rhs)
+      privateRef _ _ = False
       step cells state [] = state
       step cells state@(budget,plans) (s:ss) = case s of
+        SSet v@(MVar key (MRef MInt) _) (RPrim "fast.newRef" [x,_])
+          | elemStr "escape" passes && budget >= 8 && mtyEq (operandMTy x) MInt &&
+            confined v && all (privateRef v) ss ->
+              step cells (budget-8,smInsert key (RefPlacement key) plans) ss
         SSet v@(MVar key (MList i) _) (RPrim "fast.listAlloc" [OInt n])
           | elemStr "escape" passes && n > 0 && n <= 512 ->
           case (listElement (nth ls i),listLifetime readers v n ss) of
@@ -308,3 +331,87 @@ tagType :: [Str] -> Layout -> Str
 tagType passes ly =
   if elemStr "tags" passes && not (lyBoxed ly) && not (layoutIsUnion ly) && length (lyCons ly) <= 256
   then "i8" else "i64"
+
+-- Entry contracts refer to *additional* FastHs region usage, including
+-- callees, after verified placement. Native frames have a separate gate.
+-- A reservation counts even when none of its payload is subsequently used.
+type Budgets = StrMap (SLoc,Int)
+
+-- Compute the least set of functions that might touch the region. Starting
+-- with local operations and propagating backwards handles zero-cost loops
+-- and mutually recursive readers without inventing a recursion bound.
+regionUsers :: [Layout] -> [MFun] -> Memory -> StrMap Str
+regionUsers ls fs mem =
+  let inspect (bad,parents) f =
+        let fn = mfName f
+            Memory passes _ facts plans = functionMemory ls f mem
+            reason what (seen,parents1) = (smInsert fn what seen,parents1)
+            visit state@(seen,edges) stmt = case stmt of
+              SSet v (RAlloc _ _ _) ->
+                if smMember (mvName v) plans then state else reason "boxed object or list cell" state
+              SSet v (RPrim p _) ->
+                if smMember (mvName v) plans then state
+                else if isMirAllocPrim p || strStartsWith "ffi." p || primEffectMask p == 511
+                     then reason p state else state
+              SSet _ (RParallel _ _ _ _ _) -> reason "parallel worker storage" state
+              SSet _ (RCall g _) ->
+                let callers = case smLookup g edges of { Just names -> names; _ -> [] }
+                in (seen,smInsert g (fn:callers) edges)
+              SIf _ t e -> foldl visit (foldl visit state t) e
+              SSwitch _ alts d -> foldl (\acc (_,b) -> foldl visit acc b) (foldl visit state d) alts
+              SLoop b -> foldl visit state b
+              SRegion _ _ b ->
+                case usageWithPlans ls facts plans b of
+                  Just (Usage 0 0 0) | elemStr "regions" passes -> foldl visit state b
+                  _ -> reason "region reservation" state
+              _ -> state
+        in foldl visit (bad,parents) (mfBody f)
+      (initial,edges) = foldl inspect (smEmpty,smEmpty) fs
+      expand seen [] = seen
+      expand seen (g:todo) =
+        let add state@(found,work) name =
+              if smMember name found then state
+              else (smInsert name (strAppend "call to " g) found,name:work)
+        in case smLookup g edges of
+             Nothing -> expand seen todo
+             Just callers -> let (next,more) = foldl add (seen,todo) callers in expand next more
+  in expand initial (map fst (smToList initial))
+
+-- Every surviving specialization of a source function must fit. Never
+-- accept an explicit pragma vacuously after dead-code or function merging.
+checkBudgets :: Bool -> Budgets -> Str -> CoreProg -> Memo -> [Str] -> Int -> MProg -> IO ()
+checkBudgets legacy budgets prefix cp (Memo buckets _) passes limit (MProg ls fs _ _) =
+  if legacy && smSize budgets == 0 then return () else do
+    let mem@(Memory _ _ facts _) = initMemory passes limit ls fs
+        bad = regionUsers ls fs mem
+        source = tblFcns (cpTables cp)
+        functions = foldl (\m f -> smInsert (mfName f) f m) smEmpty fs
+        pureResult g = case cpEffectSig cp g of
+          Just (Scheme _ _ t) -> not (hasAction (snd (tyArrows t)))
+          Nothing -> True
+        select g = case smLookup g budgets of
+          Just x -> Just x
+          Nothing -> case smLookup g source of
+            Just (l,_) | not legacy && not (isTrustedLibrary prefix g l) && pureResult g -> Just (l,0)
+            _ -> Nothing
+        check seen (SpecKey _ _ (HGlobal g _) _, fn) =
+          case (select g,smLookup fn functions) of
+            (Just (loc,cap),Just f) ->
+              let ok = smInsert g () seen
+                  refuse msg = dieLoc loc (strConcat [g, " exceeds or cannot prove MaxRegion ",showInt cap,
+                                " bytes (",msg,"). Declare a bounded MaxRegion or remove the allocation."])
+              in case smLookup fn bad of
+                Nothing -> ok
+                Just why | cap == 0 -> refuse why
+                Just why ->
+                  let Memory _ _ _ plans = functionMemory ls f mem
+                  in case usageWithPlans ls facts plans (mfBody f) of
+                    Just (Usage _ peak _) | peak <= cap -> ok
+                    Just (Usage _ peak _) -> refuse (strConcat ["requires up to ",showInt peak," bytes"])
+                    Nothing -> refuse (strAppend "unknown bound for " why)
+            _ -> seen
+        check seen _ = seen
+        verified = foldl (foldl check) smEmpty (smVals buckets)
+        missing (g,(loc,_)) = when (not (smMember g verified)) $
+          dieLoc loc (strConcat ["no reachable specialization for resource pragma on ",g])
+    mapM_ missing (smToList budgets)
