@@ -169,6 +169,16 @@ fmt-check: bin/fhsfmt
 bench: bin/fhs rt/fastrt.o
 	python3 bench/run.py
 
+.PHONY: test-perf perf perf-full perf-smoke
+test-perf:
+	python3 -B -m unittest bench.perf.test_perf
+
+perf: PERF_SUITE = pr
+perf-full: PERF_SUITE = full
+perf-smoke: PERF_SUITE = smoke
+perf perf-full perf-smoke: test-perf
+	ulimit -s unlimited && python3 -B -u -m bench.perf --suite $(PERF_SUITE) $(PERF_ARGS)
+
 update-seed: bin/fhs
 	@mkdir -p build bootstrap
 	ulimit -s unlimited 2>/dev/null || true; FASTHS_DIR=. bin/fhs -O1 -S --pool=$(POOL) -isrc src/Main.hs -o build/fhs-stage3.ll
