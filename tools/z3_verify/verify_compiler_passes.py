@@ -3,6 +3,7 @@
 import re
 from pathlib import Path
 import subprocess
+import tempfile
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -222,6 +223,151 @@ def prove_local_rewrites(ledger):
     ledger.prove_valid(mod, "empty_scope_capacity_and_depth",
                        z3.Implies(z3.And(0 <= pos, pos <= limit, limit <= PROOF_LIMIT, depth >= 0),
                                   z3.And(check == mathematical, start >= pos, start - pos < 8)), logic=None)
+
+
+def verify_demand(ledger, auditor):
+    mod = "Fhs.MirDemand"
+    x, old, replacement, key, dst, other = z3.BitVecs("input old new key dst other", 64)
+    mem = z3.Array("record", old.sort(), old.sort())
+    # A private call returns the original argument on *every* normal edge.
+    branch, keep, used, total = z3.Bools("branch keep used total")
+    a, b, c, d = z3.BitVecs("a b c d", 64)
+    pair = z3.If(branch, z3.Concat(a, b), z3.Concat(c, d))
+    first = z3.If(branch, a, c)
+    ledger.prove_valid(mod, "return_projection",
+                       z3.And(z3.Extract(127, 64, pair) == first,
+                              z3.Implies(z3.And(b == old, d == old),
+                                         pair == z3.Concat(first, old))))
+    ledger.prove_sat(mod, "stale_forward_mutant",
+                     z3.And(b == old, d != old, pair != z3.Concat(first, old)))
+    read = z3.Function("consumer", old.sort(), old.sort())
+    ledger.prove_valid(mod, "input_projection",
+                       read(z3.Extract(63, 0, z3.Concat(x, old))) == read(old), logic=None)
+    ledger.prove_valid(mod, "total_branch",
+                       z3.Implies(z3.And(total, z3.Implies(used, branch)),
+                                  z3.And(z3.Implies(used, z3.If(branch, x, old) == x),
+                                         z3.Implies(z3.Not(branch), z3.Not(used)))))
+    ledger.prove_sat(mod, "speculate_trap_mutant", z3.And(z3.Not(total), z3.Not(branch)))
+    saved = z3.Store(mem, dst, replacement)
+    ledger.prove_valid(mod, "private_patch",
+                       z3.Implies(z3.And(key != dst, mem[key] == old),
+                                  z3.And(saved[key] == old, saved[dst] == replacement,
+                                         z3.Implies(other != dst, saved[other] == mem[other]))),
+                       logic=None)
+    ledger.prove_sat(mod, "live_alias_mutant", saved[dst] != mem[dst], logic=None)
+    ledger.prove_valid(mod, "direct_destination",
+                       z3.Implies(key != dst,
+                                  z3.Store(z3.Store(mem, key, x), dst, a) ==
+                                  z3.Store(z3.Store(mem, dst, a), key, x)), logic=None)
+    n, cap = z3.Ints("n cap")
+    cost = z3.If(n <= 1, 32, z3.If(n <= 2, 72, 128))
+    ledger.prove_valid(mod, "packed_capacity",
+                       z3.Implies(z3.And(n >= 1, n <= 4, cap >= 128),
+                                  z3.And(cost <= cap, 24 + n*8 <= cost, 8*n <= 32,
+                                         (2*n+1)/2 == n)), logic=None)
+    ledger.prove_sat(mod, "insufficient_capacity_mutant",
+                     z3.And(n == 3, 24+n*8 <= cap, cap < cost), logic=None)
+    i, j, end, left, right = z3.BitVecs("i j end left right", 64)
+    step1 = z3.Function("step1", old.sort(), old.sort(), old.sort())
+    step2 = z3.Function("step2", old.sort(), old.sort(), old.sort())
+    ledger.prove_valid(mod, "fusion_lockstep",
+                       z3.Implies(i == j, z3.And((i >= end) == (j >= end), i+1 == j+1,
+                                  z3.Implies(i < end, i + 1 > i),
+                                  z3.Concat(step1(i, left), step2(j, right)) ==
+                                  z3.Concat(step1(i, left), step2(i, right)))),
+                       kind="inductive", logic=None)
+    ledger.prove_sat(mod, "different_bound_mutant", z3.And(i >= end, i < end + 1))
+    ledger.prove_valid(mod, "profile_profit_only",
+                       z3.Implies(read(x) == a, z3.If(keep, read(x), a) == read(x)), logic=None)
+    # The permutation is applied to both constructor operands and field indices.
+    tag1, tag2 = z3.BitVecs("tag1 tag2", 1)
+    mixed = z3.Concat(a, b, tag1, tag2)
+    ledger.prove_valid(mod, "flag_layout",
+                       z3.Concat(z3.Extract(1, 1, mixed), z3.Extract(129, 66, mixed),
+                                 z3.Extract(0, 0, mixed), z3.Extract(65, 2, mixed)) ==
+                       z3.Concat(tag1, a, tag2, b))
+    ledger.prove_sat(mod, "unpermuted_access_mutant", z3.Extract(65, 2, mixed) != a)
+    # One step of the invariant over the shared list suffix and both accumulators.
+    head = z3.Function("head", old.sort(), old.sort())
+    tail = z3.Function("tail", old.sort(), old.sort())
+    ledger.prove_valid(mod, "list_lockstep",
+                       z3.Implies(i == j, z3.And(tail(i) == tail(j),
+                                  z3.Concat(step1(head(i), left), step2(head(j), right)) ==
+                                  z3.Concat(step1(head(i), left), step2(head(i), right)))),
+                       kind="inductive", logic=None)
+    ledger.prove_sat(mod, "different_list_mutant", head(i) != head(j), logic=None)
+    byte = z3.BitVec("byte", 8)
+    word = z3.Or(*[z3.And(byte >= ord(lo), byte <= ord(hi))
+                   for lo, hi in ("az", "AZ", "09", "__")])
+    escaped = z3.If(word, byte, z3.BitVecVal(ord("_"), 8))
+    ledger.prove_valid("Fhs.Util", "ascii_sanitize_identity",
+                       z3.Implies(word, z3.And(z3.ULT(byte, 128), escaped == byte)))
+    source = (ROOT / "tests/demand/Demand.hs").read_text().rstrip() + """
+  printInt (probe_observe x x)
+
+probe_observe d a = faultOutcome d (observe a)
+""" + FAULT_OBSERVER
+
+    def build(label, flags):
+        ir, mir = compile_ir(source, flags=flags, name="Demand", dump_mir=True)
+        auditor.record_ir("Demand_" + label, ir, verify_ir_safety(ir, require_main=True))
+        return ir, mir, SymbolicExecutor(parse_module(ir), max_loop_iters=12)
+
+    before, raw, base = build("none", ("-O2", "--mir-passes=none"))
+    after, mir, optimized = build("new", ("-O2", "--mir-passes=demand"))
+    require("dem_param_" in mir and "dem_left_" in mir and
+            "; last use" in after and "; direct result" in after and
+            "prim[fast.listAlloc]" in mir, "missing demand transformation")
+    require("dem_l_" in mir and "type { i64, i64, i1, i1 } ; Demand.Flags" in after,
+            "missing list fusion or aggregate permutation")
+    require(all(re.search(r"^fn \w+_Demand_" + n + r".* -> i64 ", mir, re.M)
+                for n in ("dispatch", "back")), "tail projection did not propagate")
+    for fn in ("observe", "first", "changed", "packed", "shared", "both", "multi", "mixed",
+               "unwrap", "observeTail", "sumBulk"):
+        inputs = [x] if fn != "both" else [bv64(i) for i in range(-1, 7)]
+        base.visited.clear()
+        optimized.visited.clear()
+        checks = [compare_results(execute(base, "Demand_"+fn, [v]),
+                                  execute(optimized, "Demand_"+fn, [v])) for v in inputs]
+        ledger.prove_valid(mod, "TV_demand_"+fn, z3.And(*checks),
+                           kind="translation_validation",
+                           detail="n=-1..6" if fn == "both" else "All Int inputs")
+        if fn == "observe":
+            auditor.record_translation("demand", ledger.records[-1], "Demand_none",
+                                       "Demand_new", changed_functions(base, optimized))
+            bind_controls(ledger, auditor, "demand", before, after, "Demand_observe",
+                          [bv64(3)], [([x], True)])
+    # This negative program must trap on every input. The total-function
+    # comparison above deliberately requires a successful return instead.
+    rejected = [execute(m, "Demand_rejectUpdate", [x]) for m in (base, optimized)]
+    ledger.prove_valid(mod, "TV_demand_rejectUpdate",
+                       z3.And(*[z3.And(z3.Not(ok), z3.Not(cut)) for ok, _, cut, _ in rejected]),
+                       kind="translation_validation", detail="Both always trap, no truncation")
+    scan_args = [x, z3.BitVecVal(0, 8)]
+    ledger.prove_valid(mod, "TV_demand_scan",
+                       compare_results(execute(base, "Demand_scan", scan_args),
+                                       execute(optimized, "Demand_scan", scan_args)),
+                       kind="translation_validation", detail="[] and three Ints, arbitrary seed")
+    # The executor cannot model the external C slow path in list_grow.
+    # Check the actual packed IR against its scalar specification instead.
+    fast, _, packed = build("default", ("-O2",))
+    require("%packed_dem_list_" in fast, "no bounded stack prefix")
+    outcome = execute(packed, "Demand_small", [x, z3.BitVecVal(0, 8)])
+    ledger.prove_valid(mod, "packed_observation",
+                       z3.And(outcome[0], z3.Not(outcome[2]), outcome[1] == x+6),
+                       kind="translation_validation", detail="All Int inputs, reserved region")
+    with tempfile.TemporaryDirectory() as tmp:
+        profile = Path(tmp) / "train"
+        name = re.search(r"^fn (\w+_Demand_cost)\(", raw, re.M)[1]
+        profile.write_bytes(("FHS-PGO-1\n"+name+"\n\n"+raw).encode())
+        hot_ir, hot_mir, trained = build("hot", ("-O2", "--profile-use="+str(profile)))
+        require("dem_in_" in hot_mir, "no trained inline")
+        changed = compare_results(execute(packed, "Demand_hot", [x]),
+                                  execute(trained, "Demand_hot", [x]))
+        changed_functions(packed, trained)
+        ledger.prove_valid(mod, "TV_demand_profile", changed, kind="translation_validation",
+                           detail="All Int inputs with and without trained inlining")
+
 
 
 def verify_resource_defaults(ledger, auditor):
@@ -1862,8 +2008,8 @@ def check_tv_mutant(ledger, ir, suffix, args, reference, old, new, name):
     return ledger.records[-1]
 
 
-def prove_all_26_mir_passes_tv(ledger: ProofLedger, auditor: CoverageAuditor):
-    """End-to-end Z3 Translation Validation of ALL 26 MIR passes on real compiled FastHs programs."""
+def prove_mir_passes_tv(ledger: ProofLedger, auditor: CoverageAuditor):
+    """End-to-end Z3 Translation Validation of the core MIR passes on real compiled FastHs programs."""
     tv_core = """module PassTV where
 data Tag4 = T0 | T1 | T2 | T3
 data Pair = Pair Int Int
@@ -2259,6 +2405,7 @@ def run_all(ledger: ProofLedger, auditor: CoverageAuditor):
     prove_local_rewrites(ledger)
     prove_mir_bounds(ledger, auditor)
     prove_mir_memory(ledger, auditor)
+    verify_demand(ledger, auditor)
     verify_resource_defaults(ledger, auditor)
     prove_mir_algebra(ledger, auditor)
     prove_mir_opt_and_check_and_functions(ledger, auditor)
@@ -2275,7 +2422,7 @@ def run_all(ledger: ProofLedger, auditor: CoverageAuditor):
     verify_ordered_rows(ledger, auditor)
     verify_row_panels(ledger, auditor)
     verify_matrix_strips(ledger, auditor)
-    prove_all_26_mir_passes_tv(ledger, auditor)
+    prove_mir_passes_tv(ledger, auditor)
 
 
 if __name__ == "__main__":

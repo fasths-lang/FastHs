@@ -89,6 +89,14 @@ including warmups must match the expected bytes.
   [runtime allocation counters](../../qa/runtime/README.md). It counts
   successful inline and fallback allocations, peak live region bytes and
   region depth. External library allocations are outside those counters.
+  The same single-threaded probe records dynamic full `%L` store bytes
+  (`bytes_copied`, including target padding) and marked constructor
+  writes (`aggregate_materializations`) before LLVM optimization.
+  Missing constructor markers on either revision disable just that
+  comparison. They provide no evidence of zero constructions.
+  The counters exclude individual field stores from the byte metric.
+  Machine-code store traffic, instructions and elapsed time require
+  separate measurements. See [aggregate optimization](../../docs/AGGREGATE_OPTIMIZATION.md).
   GNU time supplies peak RSS in KiB. LLVM size supplies ELF `.text` bytes.
   Static stack and call depth come from the native certificate. These
   metrics have different scopes. Compiler phases include a fresh verified
@@ -123,6 +131,7 @@ instead. No improvement offsets a regression in another row.
 | Whole process or verified-frame Ir | +2% | +5% |
 | Modeled cycles | +3% | +8% |
 | Executable text, proven stack, allocations, peak region, peak RSS | +5% | +15% |
+| Full record store bytes, marked constructor writes | +5% | +15% |
 | Wall time | +5% | +10% |
 
 New allocations or region usage from a zero baseline count as regressions.

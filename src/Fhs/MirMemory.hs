@@ -5,6 +5,7 @@ import Fhs.Types
 import Fhs.Mir
 import Fhs.MirFunctions (sameOperand)
 import Fhs.MirOpt (totalPrim)
+import Fhs.MirDemand (intWork)
 import Fhs.MirCheck (isMirAllocPrim)
 import Fhs.EffectPrim (primEffectMask)
 import Fhs.Infer (CoreProg, cpTables, cpEffectSig, isTrustedLibrary)
@@ -216,6 +217,7 @@ memoryFacts ls fs =
 data Placement = Placement Str Int Bool [Int]
                | PackedPlacement Str Int
                | RefPlacement Str
+               | RecordPlacement MVar [Int]
 type Slots = StrMap Placement
 data Cell = Cell Str Int Int [Operand] [MVar]
 
@@ -309,6 +311,37 @@ planBlock ls (Memory passes _ facts _) whole body initial =
         _ -> step cells state ss
   in step [] initial body
 
+-- Reuse a private result slot only after the final read of its old value.
+-- A straight-line block excludes joins, back-edges and hidden successors.
+-- Every intervening operation is either a value load or pure arithmetic.
+recordSlots :: [Layout] -> [MStmt] -> Slots -> Slots
+recordSlots ls body slots =
+  let straight (SSet _ _) = True
+      straight (SReturn _) = True
+      straight _ = False
+      distinct seen [] = True
+      distinct seen (SSet v _:ss) =
+        not (smMember (mvName v) seen) && distinct (smInsert (mvName v) () seen) ss
+      distinct seen (_:ss) = distinct seen ss
+      plan acc [] = acc
+      plan acc (SSet old@(MVar _ (MData i) SSlot) (RCall _ _):rest)
+        | not (layoutHasTag (nth ls i)) =
+          let scan fields (SSet v (RField (OVar base) 0 k):ss)
+                | mvarEq base old && mtyEq (mvTy v) MInt = scan ((k,v):fields) ss
+              scan fields (SSet dst (RCon j 0 args):ss)
+                | i == j && length ss > 1 && occurrences old ss == 0 && storageEq (mvSt dst) SSlot &&
+                  all (mtyEq MInt . operandMTy) args =
+                  let equal (k,x) = case lookup k fields of
+                        Just v -> sameOperand (OVar v) x
+                        Nothing -> False
+                      skip = map fst (filter equal (zipIdx args))
+                  in if null skip then acc else smInsert (mvName dst) (RecordPlacement old skip) acc
+              scan fields (s:ss) | intWork s = scan fields ss
+              scan _ _ = acc
+          in plan (scan [] rest) rest
+      plan acc (_:ss) = plan acc ss
+  in if length body <= 128 && all straight body && distinct smEmpty body then plan slots body else slots
+
 functionMemory :: [Layout] -> MFun -> Memory -> Memory
 functionMemory ls f mem@(Memory passes limit facts _) =
   let body = mfBody f
@@ -323,7 +356,7 @@ functionMemory ls f mem@(Memory passes limit facts _) =
       visit st _ = st
       budget = min 4096 (limit - funFrameBytes ls f)
       plans = if elemStr "stack" passes then snd (foldl visit (budget,smEmpty) body) else smEmpty
-  in Memory passes limit facts plans
+  in Memory passes limit facts (if elemStr "demand" passes then recordSlots ls body plans else plans)
 
 -- Compression is private to by-value layouts. Raw list nodes, constant
 -- boxed cells, worker protocol and foreign scalar signatures are unchanged.

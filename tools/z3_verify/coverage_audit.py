@@ -27,6 +27,7 @@ PASS_PROPERTIES = {
         "update": "skip_unchanged_field",
         "tags": "tag_narrowing_i8_lossless",
     },
+    "Fhs.MirDemand": {"demand": "return_projection"},
     "Fhs.MirOpt": {
         "const": "constant_arguments_at_all_call_sites",
         "sccp": "join_reachable_facts",
@@ -45,6 +46,22 @@ PASS_PROPERTIES = {
 }
 
 # Each obligation must have a successful direct solver record.
+DEMAND_PROPERTIES = {
+    ("Fhs.MirDemand", name, kind)
+    for kind, names in {
+        "unbounded": ("return_projection", "input_projection", "total_branch", "private_patch",
+                      "direct_destination", "packed_capacity", "profile_profit_only", "flag_layout"),
+        "inductive": ("fusion_lockstep", "list_lockstep"),
+        "translation_validation": ("TV_demand_observe", "TV_demand_first", "TV_demand_changed",
+                                  "TV_demand_shared", "TV_demand_both", "TV_demand_packed",
+                                  "TV_demand_profile", "packed_observation", "TV_demand_multi",
+                                  "TV_demand_mixed", "TV_demand_unwrap", "TV_demand_scan",
+                                  "TV_demand_observeTail", "TV_demand_sumBulk", "TV_demand_rejectUpdate"),
+        "negative_mutant": ("stale_forward_mutant", "speculate_trap_mutant", "live_alias_mutant",
+                            "insufficient_capacity_mutant", "different_bound_mutant",
+                            "unpermuted_access_mutant", "different_list_mutant"),
+    }.items() for name in names
+} | {("Fhs.Util", "ascii_sanitize_identity", "unbounded")}
 RESOURCE_PROPERTIES = {
     ("Main", "io_requires_independent_grant", "unbounded"),
     ("Fhs.MirMemory", "pure_default_no_reservation", "unbounded"),
@@ -681,6 +698,7 @@ class CoverageAuditor:
         missing_dependent = sorted(DEPENDENT_PROPERTIES - direct)
         checked = {(r.module, r.property, r.kind) for r in records if r.status == "proven" and
                    r.result == ("sat" if r.kind == "negative_mutant" else "unsat")}
+        missing_demand = sorted(DEMAND_PROPERTIES - checked)
         missing_resources = sorted(RESOURCE_PROPERTIES - checked)
         missing_loops = sorted(LOOP_PROPERTIES - checked)
         missing_recursion = sorted(RECURSION_PROPERTIES - direct)
@@ -710,12 +728,15 @@ class CoverageAuditor:
                     and self.runtime_hash is not None and not missing_rt
                     and len(set(MIR_PASSES)) == len(MIR_PASSES) and not missing_proof and not missing_tv
                     and not missing_dependent and not missing_loops and not missing_controls
-                    and not missing_resources
+                    and not missing_resources and not missing_demand
                     and not missing_effects and not missing_recursion and not missing_kuda
                     and killed == mutants and total("instructions") > 0
                     and total("unrecognized_opcodes") == 0 and all(r.status == "proven" for r in records))
         return {
             "all_100_percent": complete,
+            "aggregate_optimization": {"required": len(DEMAND_PROPERTIES),
+                                       "proven": len(DEMAND_PROPERTIES) - len(missing_demand),
+                                       "missing": missing_demand},
             "resource_contracts": {"required": len(RESOURCE_PROPERTIES),
                                    "proven": len(RESOURCE_PROPERTIES) - len(missing_resources),
                                    "missing": missing_resources},

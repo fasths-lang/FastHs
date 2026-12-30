@@ -5,12 +5,13 @@ import Fhs.Types
 import Fhs.Spec (FExport(..))
 import Fhs.Mir
 import Fhs.MirFunctions
+import Fhs.MirDemand
 import Fhs.MirAlgebra (algebraNames, algebraPass)
 import Fhs.MirBounds
 import Fhs.MirCheck (checkMirProgram, checkSafeProgram)
 
 mirPassNames :: [Str]
-mirPassNames = algebraNames ++ ["const", "sccp", "sroa", "cse", "gvn", "inline", "sink", "dce", "ssa", "licm", "mask", "loops", "merge", "mutual", "range", "bounds", "regions", "escape", "stack", "reuse", "update", "tags"]
+mirPassNames = algebraNames ++ ["const", "sccp", "sroa", "cse", "gvn", "inline", "sink", "dce", "ssa", "licm", "mask", "loops", "merge", "mutual", "range", "bounds", "regions", "escape", "stack", "reuse", "update", "tags", "demand"]
 
 -- Keep diagnostics on the program as written. An unreachable illegal
 -- primitive must not disappear before safe-mode or worker validation.
@@ -33,8 +34,8 @@ verifyInRegion limit safe prog = do
       Left err -> die err
       Right () -> return ()
 
-runMirPipeline :: Int -> Bool -> [Str] -> Bool -> Bool -> (MProg -> MProg) -> MProg -> IO MProg
-runMirPipeline limit safe passes reassoc byIndex indexed input = do
+runMirPipeline :: Bool -> [Str] -> Int -> Bool -> [Str] -> Bool -> Bool -> (MProg -> MProg) -> MProg -> IO MProg
+runMirPipeline fusion hot limit safe passes reassoc byIndex indexed input = do
   verifyMir limit safe input
   let prog = if byIndex then indexed input else input
       algebra = any (\p -> elemStr p algebraNames) passes
@@ -43,14 +44,14 @@ runMirPipeline limit safe passes reassoc byIndex indexed input = do
       finish output = do
         verifyMir limit safe output
         return output
-  if other then finish (optimizeMir limit passes reassoc (case changed of { Just p -> p; Nothing -> prog }))
+  if other then finish (optimizeMir fusion hot limit passes reassoc (case changed of { Just p -> p; Nothing -> prog }))
   else do
     case changed of
       Nothing -> if byIndex then finish prog else return prog
       Just p -> finish p
 
-optimizeMir :: Int -> [Str] -> Bool -> MProg -> MProg
-optimizeMir limit passes reassoc (MProg layouts funs mainFn exports) =
+optimizeMir :: Bool -> [Str] -> Int -> [Str] -> Bool -> MProg -> MProg
+optimizeMir fusion hot limit passes reassoc (MProg layouts funs mainFn exports) =
   let enabled p = elemStr p passes
       ip = enabled "const"
       fold = enabled "sccp"
@@ -66,14 +67,36 @@ optimizeMir limit passes reassoc (MProg layouts funs mainFn exports) =
       fs1 = if ip || fold || scalar then map (propagate summaries fold scalar) bounded else bounded
       global = enabled "gvn"
       moved = if enabled "licm" then map hoistInvariants fs1 else fs1
-      sunk = if enabled "sink" then sinkBranches moved else moved
+      sunk = if enabled "sink" then sinkBranches False moved else moved
       selected = if enabled "mask" then map (rewriteBody selectInt) sunk else sunk
       fs2 = if global || enabled "cse" then map (rewriteBody (common global [] [])) selected else selected
       fs3 = if enabled "dce" then eliminateDead fs2 else fs2
       merged = if enabled "merge" then mergeFunctions external fs3 else fs3
       final = if enabled "mutual" then mutualLoops limit layouts merged else merged
       placed = if enabled "escape" && enabled "stack" then exposeCells limit layouts final else final
-  in MProg layouts placed mainFn exports
+      result = if enabled "demand" then demandPass fusion hot limit layouts external placed else placed
+  in if enabled "demand" then compactProducts (MProg layouts result mainFn exports)
+     else MProg layouts result mainFn exports
+
+demandPass :: Bool -> [Str] -> Int -> [Layout] -> [Str] -> [MFun] -> [MFun]
+demandPass fusion hot limit ls roots fs =
+  let info f = (f,foldl writes (foldl addVar smEmpty (mfParams f)) (mfBody f),
+                  foldl reads smEmpty (mfBody f))
+      forward (f,d,_) = rewriteBody (forwardProducts d) f
+      simplify xs = eliminateDead (map (forward . info) xs)
+      table = foldl (\m f -> smInsert (mfName f) f m) smEmpty fs
+      prepare f = packedPrefixes table (info (fuseReductions fusion table f))
+      clean = eliminateDead (map (rewriteBody (normalizeProducts ls) . prepare) fs)
+      -- Removing one tuple can expose another at a tail call. Limit the
+      -- number of sweeps independently of the input call graph.
+      narrow xs =
+        let plans = resultPlans ls roots (map info xs)
+        in simplify (map (narrowResults plans) xs)
+      smaller = narrow (narrow clean)
+      args = simplify (narrowInputs ls roots (map info smaller))
+      result = sinkBranches True (costInline hot args)
+      fresh f = not (any (strStartsWith "dem_" . mvName) (mfParams f ++ collectLocals (mfBody f)))
+  in if all fresh fs && all (\f -> funFrameBytes ls f <= limit) result then result else fs
 
 rewriteBody :: ([MStmt] -> [MStmt]) -> MFun -> MFun
 rewriteBody f (MFun name ps ty region body) = MFun name ps ty region (f body)
@@ -860,8 +883,8 @@ eliminateDead fs =
 -- loop or observable effect. Move a definition only if all of its reads
 -- occur in one arm. Visiting consumers first also moves their dependencies
 -- without duplicating work or changing the order of the moved statements.
-sinkBranches :: [MFun] -> [MFun]
-sinkBranches fs =
+sinkBranches :: Bool -> [MFun] -> [MFun]
+sinkBranches products fs =
   let effects = functionEffects fs
       branch (SIf _ _ _) = True
       branch (SSwitch _ _ _) = True
@@ -872,7 +895,7 @@ sinkBranches fs =
         if not (any branch (mfBody fn)) then fn else
         let defs = foldl writes (foldl addVar smEmpty (mfParams fn)) (mfBody fn)
             uses = foldl reads smEmpty (mfBody fn)
-            movable v rhs = storageEq (mvSt v) SReg && smLookup (mvName v) defs == Just 1 &&
+            movable v rhs = (storageEq (mvSt v) SReg || (products && storageEq (mvSt v) SSlot)) && smLookup (mvName v) defs == Just 1 &&
                             case rhsEffect effects rhs of { TotalOp -> True; _ -> False }
             arm [] bs = ([], bs)
             arm pending bs =

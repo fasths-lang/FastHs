@@ -267,7 +267,9 @@ fieldGepIdx layouts layIdx _ fIdx =
   if layoutHasTag (nth layouts layIdx) then 1 + fIdx else fIdx
 
 emitLn :: Int -> Str -> IO ()
-emitLn fd s = hPutStrLn fd (strAppend "  " s)
+emitLn fd s = do
+  hPutStr fd "  "
+  hPutStrLn fd s
 
 emitLbl :: Int -> Str -> EmitState -> IO EmitState
 emitLbl fd lbl st = do
@@ -1104,6 +1106,7 @@ emitFun passes fd f@(MFun name params ret _ body) st0 = do
   let Memory _ _ _ plans = esMemory stEntry
       storage (Placement name n _ _) = when (n > 0) $
         emitLn fd (strConcat ["%box_",sanitizeId name," = alloca [",showInt n," x i8], align 8"])
+      storage (RecordPlacement _ _) = return ()
       storage (RefPlacement name) =
         emitLn fd (strConcat ["%ref_",sanitizeId name," = alloca i64, align 8"])
       storage (PackedPlacement name n) = when (n > 0) $
@@ -1113,9 +1116,16 @@ emitFun passes fd f@(MFun name params ret _ body) st0 = do
                  emitLn fd (strConcat ["%slot_", sanitizeId (mvName p), " = alloca ", llTy (mvTy p)])
                else return ()) params
   let locals = collectLocals body
-  mapM_ (\v -> if not (isScalarMTy (mvTy v)) || smMember (mvName v) slots then
-                 emitLn fd (strConcat ["%slot_", sanitizeId (mvName v), " = alloca ", llTy (mvTy v)])
-               else return ()) locals
+  let allocate v = case smLookup (mvName v) plans of
+        Just (RecordPlacement _ _) -> return ()
+        _ -> when (not (isScalarMTy (mvTy v)) || smMember (mvName v) slots) $
+               emitLn fd (strConcat ["%slot_",sanitizeId (mvName v), " = alloca ", llTy (mvTy v)])
+      alias v = case smLookup (mvName v) plans of
+        Just (RecordPlacement old _) ->
+          emitLn fd (strConcat [varPtr v," = getelementptr i8, ptr ",varPtr old,", i64 0 ; last use"])
+        _ -> return ()
+  mapM_ allocate locals
+  when (elemStr "demand" passes) $ mapM_ alias locals
   if maxCat > 0 then emitLn fd (strConcat ["%concat_buf = alloca [", showInt maxCat, " x %fast.list]"]) else return ()
   stBody <- if guarded then emitRecursionGuard fd stEntry else return stEntry
   mapM_ (\p -> if passByVal ls (mvTy p) && (not (isScalarMTy (mvTy p)) || smMember (mvName p) slots) then
@@ -1165,8 +1175,41 @@ emitTailCall fd callee ops st = do
     emitLn fd "ret void"
     return (setTerminated True st1)
 
+-- The enclosing result is noalias. Write a unique large sub-result
+-- directly into its final field, preserving the call's recursion guard.
+nestedDestination :: EmitState -> MVar -> Int -> [Operand] -> Maybe Int
+nestedDestination st part layout fields =
+  let Memory passes _ _ _ = esMemory st
+      ls = esLayouts st
+  in if not (elemStr "demand" passes) || layoutHasTag (nth ls layout) ||
+        returnByVal ls (mvTy part) || returnByVal ls (esCurRet st)
+     then Nothing else case [k | (k,OVar v) <- zipIdx fields, mvarEq part v] of
+       -- Passing a subobject address can force an otherwise dead large
+       -- sibling to memory. Avoid exposing the destination in that case.
+       [k] | all (\(j,x) -> j == k || returnByVal ls (operandMTy x)) (zipIdx fields) -> Just k
+       _ -> Nothing
+
 emitStmts :: Int -> [MStmt] -> EmitState -> IO EmitState
 emitStmts _  []     st = return st
+emitStmts fd (s@(SSet child (RCall callee args)):rest@[SSet dst (RCon layout 0 fields),SReturn (OVar rv)]) st
+  | not (esTerminated st) && mvarEq dst rv =
+    case nestedDestination st child layout fields of
+      Just k -> do
+        (ops, st1) <- emitCallArgs fd args st
+        let sty = conStructTy (esLayouts st) layout 0
+            (slot,st2) = freshTmp st1
+            (fn,actual) = directCall st callee (strAppend "ptr " slot : ops)
+            cc = callCcStr (esFastCc st) callee
+            other = filter (\(index,_) -> index /= k) (zipIdx fields)
+        emitLn fd (strConcat [slot," = getelementptr inbounds ",sty,", ptr %out, i32 0, i32 ",showInt k," ; direct result"])
+        emitLn fd (strConcat ["call ",cc,"void @",fn,"(",strJoin ", " actual,")"])
+        emitLn fd "; fhs.materialize"
+        st3 <- emitStoreFieldList fd "%out" layout 0 sty other st2
+        emitLn fd "ret void"
+        return (setTerminated True st3)
+      Nothing -> do
+        st1 <- emitStmt fd s st
+        emitStmts fd rest st1
 emitStmts fd (SSet dst (RCall callee ops) : SReturn (OVar rv) : _) st
   | not (esTerminated st) && strEq (mvName dst) (mvName rv) =
       emitTailCall fd callee ops st
@@ -1544,6 +1587,7 @@ emitSwitchAlts fd lJoin ssa0 ((_, l, ss):rs)  allT st = do
 
 emitStoreFields :: Int -> Str -> Int -> Int -> [Operand] -> EmitState -> IO EmitState
 emitStoreFields fd basePtr layIdx tag ops st0 = do
+  emitLn fd "; fhs.materialize"
   let ls  = esLayouts st0
       ly  = nth ls layIdx
       sty = conStructTy ls layIdx tag
@@ -1682,7 +1726,12 @@ emitSet fd dst rhs st =
         return st1
 
     RCon layIdx tag ops ->
-      emitStoreFields fd (varPtr dst) layIdx tag ops st
+      let Memory _ _ _ plans = esMemory st
+      in case smLookup (mvName dst) plans of
+        Just (RecordPlacement _ skip) ->
+          let changed = filter (\(k,_) -> not (elem k skip)) (zipIdx ops)
+          in emitStoreFieldList fd (varPtr dst) layIdx tag (conStructTy (esLayouts st) layIdx tag) changed st
+        _ -> emitStoreFields fd (varPtr dst) layIdx tag ops st
 
     RAlloc layIdx tag ops -> do
       let ls = esLayouts st
@@ -1694,6 +1743,7 @@ emitSet fd dst rhs st =
           emitLn fd (strConcat [cell, " = call ptr @fh_alloc(i64 ", llvmStride allocTy, ")"])
           st2 <- emitStoreFields fd cell layIdx tag ops st1
           bindVal fd dst cell st2
+        Just (RecordPlacement _ _) -> die "internal error: box has record storage"
         Just (RefPlacement _) -> die "internal error: box has ref storage"
         Just (PackedPlacement _ _) -> die "internal error: box has packed storage"
         Just (Placement name _ patch skip) -> do

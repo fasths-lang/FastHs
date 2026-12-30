@@ -177,12 +177,12 @@ def measure(suite, roots, work, host):
             if name in probes.KERNELS:
                 for cpu in probes.CPUS:
                     program["builds"][role]["models"][cpu] = probes.model(binary, cpu)
-            tracked = probes.tracked_build(root, binary)
+            tracked, marked = probes.tracked_build(root, binary)
             for case in (c for c in matrix if c.program == name):
                 info = inputs.setdefault(case.name, dict(program=name, probe=sample_info(case.probe),
                                                          timed=sample_info(case.timed), profiles={}))
                 cache = probes.cachegrind(binary, case.probe, frames, env)
-                memory = probes.allocations(tracked, case.probe, probes.RUNTIME_ENV)
+                memory = probes.allocations(tracked, case.probe, probes.RUNTIME_ENV, marked)
                 info["profiles"][role] = dict(cache=cache, memory=memory)
     for case in matrix:
         print("Paired executions:", case.name, flush=True)

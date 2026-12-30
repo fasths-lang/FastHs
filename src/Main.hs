@@ -45,7 +45,7 @@ defaultOpts :: Opts
 defaultOpts = Opts Nothing [] [] [] Nothing 2 False (NativeStack 65536 0) Nothing False False False False False False False ReplNone [] 268435456 Nothing False
 
 usage :: Str
-usage = "usage: fhs [verify|--incremental] [--allow-io] [--legacy-regions] [--json] [--contract=FILE] [--entry=EXPORT] [--require-contracts] [--z3-timeout-ms=N] [--resources] [--resource-contract=FILE] [--resource-entry=NAME] [--bounded] [--no-alloc] [--no-blocking] [--max-memory=N] [--max-static=N] [--max-stack=N] [--max-region=N] [--max-region-depth=N] [--max-call-depth=N] [--safe] [-iDIR]... [-DNAME[=VAL]]... [-lLIB]... [-LDIR]... [-o OUT] [-O0|-O1|-O2] [--no-list-fusion] [--reassociate-fp] [--mir-passes=none|all|PASS,...] [-march=native|x86-64|x86-64-v3|x86-64-v4] [-S] [-Wall] [--max-frame=N] [--recursion-limit=N] [--pool=BYTES] [--dump-tokens|--dump-ast|--dump-core|--dump-first|--dump-mir] [--selftest-mircheck] FILE.hs|FILE.lhs|Module [EXTRA.c|EXTRA.o]..."
+usage = "usage: fhs [verify|--incremental] [--allow-io] [--legacy-regions] [--json] [--contract=FILE] [--entry=EXPORT] [--require-contracts] [--z3-timeout-ms=N] [--resources] [--resource-contract=FILE] [--resource-entry=NAME] [--bounded] [--no-alloc] [--no-blocking] [--max-memory=N] [--max-static=N] [--max-stack=N] [--max-region=N] [--max-region-depth=N] [--max-call-depth=N] [--safe] [-iDIR]... [-DNAME[=VAL]]... [-lLIB]... [-LDIR]... [-o OUT] [-O0|-O1|-O2] [--profile-use=FILE] [--no-list-fusion] [--reassociate-fp] [--mir-passes=none|all|PASS,...] [-march=native|x86-64|x86-64-v3|x86-64-v4] [-S] [-Wall] [--max-frame=N] [--recursion-limit=N] [--pool=BYTES] [--dump-tokens|--dump-ast|--dump-core|--dump-first|--dump-mir] [--selftest-mircheck] FILE.hs|FILE.lhs|Module [EXTRA.c|EXTRA.o]..."
 
 isLinkExtraFile :: Str -> Bool
 isLinkExtraFile s =
@@ -290,7 +290,7 @@ linkAndEmit flags source passes (NativeStack mf depth) host windows fastHsDir rt
 -- modules and checked MIR are retained. LLVM generation and linking always
 -- run, including the runtime, FFI inputs, target flags and toolchain.
 -- List fusion, floating reassociation, deprecated IO, legacy region defaults.
-data Tuning = Tuning Bool Bool Bool Bool
+data Tuning = Tuning Bool Bool Bool Bool (Maybe Str)
 data Build = Build [Str] Opts [Str] Int Str Str (StrMap Str) [Str] Str Tuning
 
 -- Keep the row-checker's worklist and specialization metadata out of the
@@ -334,15 +334,34 @@ checkLegacyTypes allow prefix mods cp =
         _ -> return ()
   in if allow then return () else mapM_ visit (smToList (tblFcns (cpTables cp)))
 
-checkedPipeline :: Bool -> Bool -> Budgets -> Str -> Plan -> CoreProg -> Memo -> Opts -> [Str] -> MProg -> IO MProg
-checkedPipeline reassoc legacy budgets prefix indices cp memo (Opts mir _ _ _ _ lvl _ (NativeStack mf _) _ _ _ _ _ _ _ _ _ _ _ _ safe) passes input = do
+-- Bind the training data to the exact unoptimized MIR text. Profile
+-- records contain no executable directives, counters or inferred facts.
+profileFunctions :: Maybe Str -> [Str] -> MProg -> IO [Str]
+profileFunctions Nothing _ _ = return []
+profileFunctions (Just path) passes prog@(MProg _ fs _ _) = do
+  when (not (elemStr "demand" passes)) $ die "--profile-use requires the demand pass"
+  raw <- readFile path
+  let header = takeWhile (not . strNull) (lines raw)
+      offset = strLen (unlines header) + 1
+      valid s = elemStr s (map mfName fs)
+      unique [] = True
+      unique (n:ns) = not (elemStr n ns) && unique ns
+  case header of
+    "FHS-PGO-1":names | not (null names) && length names <= 256 &&
+        unique names && all valid names && strStartsWith (strAppend (unlines header) "\n") raw &&
+        strEq (strDrop offset raw) (showMProg prog) -> return names
+    _ -> die "invalid or stale FastHs profile"
+
+checkedPipeline :: Bool -> Maybe Str -> Bool -> Bool -> Budgets -> Str -> Plan -> CoreProg -> Memo -> Opts -> [Str] -> MProg -> IO MProg
+checkedPipeline fusion profile reassoc legacy budgets prefix indices cp memo (Opts mir _ _ _ _ lvl _ (NativeStack mf _) _ _ _ _ _ _ _ _ _ _ _ _ safe) passes input = do
   verifyRows prefix cp memo input
   -- Use checked index contracts at -O2 or with explicit bounds.
   -- The closed resource profile retains its existing pass selection.
   let byIndex = case mir of
         Nothing -> lvl >= 2 && not safe
         Just ps -> elemStr "bounds" ps
-  output <- runMirPipeline mf safe passes (reassoc && lvl >= 2) byIndex (indexedBounds indices cp memo) input
+  hot <- profileFunctions profile passes input
+  output <- runMirPipeline fusion hot mf safe passes (reassoc && lvl >= 2) byIndex (indexedBounds indices cp memo) input
   if null passes then return () else verifyRows prefix cp memo output
   -- Merging can erase a source identity. Check those inputs before
   -- coalescing them as well as the emitted program.
@@ -353,7 +372,7 @@ checkedPipeline reassoc legacy budgets prefix indices cp memo (Opts mir _ _ _ _ 
 
 frontEnd :: Build -> Str -> [Module] -> IO MProg
 frontEnd (Build _ options@(Opts _ _ _ _ _ _ _ _ _ _ _ dCore dFirst dMir wAll _ _ _ _ _ _)
-                passes _ fastHsDir _ _ _ _ (Tuning fusion reassoc allow legacy)) mainMod sources = do
+                passes _ fastHsDir _ _ _ _ (Tuning fusion reassoc allow legacy profile)) mainMod sources = do
   let libPrefix = strAppend (pathJoin fastHsDir "lib") "/"
       (mods,budgets) = sourcePolicies allow libPrefix sources
       (rmods,indices) = prepareDependent libPrefix (renameProgram mods)
@@ -374,7 +393,7 @@ frontEnd (Build _ options@(Opts _ _ _ _ _ _ _ _ _ _ _ dCore dFirst dMir wAll _ _
   else return ()
   let (fprog,memo) = specializeProgram fusion cprog mainMod
   if dFirst then putStr (showFProg fprog) else return ()
-  mprog <- checkedPipeline reassoc legacy budgets libPrefix indices cprog memo options passes (lowerProgram fprog)
+  mprog <- checkedPipeline fusion profile reassoc legacy budgets libPrefix indices cprog memo options passes (lowerProgram fprog)
   if dMir then putStr (showMProg mprog) else return ()
   return mprog
 
@@ -451,7 +470,7 @@ validateSafe (Opts _ _ defs extras _ _ _ _ _ dTok dAst _ _ _ _ _ rMode _ _ _ _) 
     die "--safe rejects parser-only modes, CPP overrides and external link inputs"
 
 compilePipeline :: Tuning -> [Str] -> Bool -> Opts -> Str -> IO ()
-compilePipeline tuning@(Tuning fusion reassoc allow legacy) flags incremental opts@(Opts mir incs defs extras out lvl onlyLL stack mPool dTok dAst dCore dFirst dMir wAll _ rMode rLoads rReg _ safe) input = do
+compilePipeline tuning@(Tuning fusion reassoc allow legacy profile) flags incremental opts@(Opts mir incs defs extras out lvl onlyLL stack mPool dTok dAst dCore dFirst dMir wAll _ rMode rLoads rReg _ safe) input = do
   when (not (null flags)) $ do
     when (onlyLL || dTok || dAst) $ die "verification needs full compilation without -S"
     when (elemStr "--json" flags && (dCore || dFirst || dMir || incremental)) $
@@ -472,7 +491,7 @@ compilePipeline tuning@(Tuning fusion reassoc allow legacy) flags incremental op
         Just ps -> ps
         Nothing | lvl < 2 -> []
         Nothing | closed -> "sink" : algebraNames
-        Nothing -> ["bounds","sink","escape","stack","reuse","update","regions"] ++ algebraNames
+        Nothing -> ["bounds","sink","escape","stack","reuse","update","regions","demand"] ++ algebraNames
       cppDefs = initCppDefs (hostCppDefs host ++ defs)
   if dTok || dAst then do
     rawSrc0 <- readFile target
@@ -538,7 +557,7 @@ compilePipeline tuning@(Tuning fusion reassoc allow legacy) flags incremental op
             let (cprog1, kindStr) = prepareReplEval rReg mainMod cprog0
                 (fprog,memo) = specializeProgramEntry fusion cprog1 (qualName mainMod "_fhsi_main_")
             let passes = passesFor safe
-            mprog <- checkedPipeline reassoc legacy budgets libPrefix indices cprog1 memo opts passes (lowerProgram fprog)
+            mprog <- checkedPipeline fusion profile reassoc legacy budgets libPrefix indices cprog1 memo opts passes (lowerProgram fprog)
             binPath <- linkAndEmit flags target passes stack host windows fastHsDir rtDir lvl onlyLL mPool extras out mprog
             writeFile (strAppend binPath ".kind") kindStr
           ReplNone -> return ()
@@ -605,14 +624,20 @@ runCompiler argv = do
         first:rest | strEq first "verify" -> (False,"--verify-only":rest)
         first:rest | strEq first "--incremental" -> (True,rest)
         _ -> (False,argv)
-      (controls,args) = verifyOptions raw
+      files = filter (strStartsWith "--profile-use=") raw
+      profile = case files of
+        [] -> Nothing
+        [opt] | strLen opt > 14 -> Just (strDrop 14 opt)
+        _ -> die "expected one --profile-use=FILE"
+      (controls,args) = verifyOptions (filter (\s -> not (strStartsWith "--profile-use=" s)) raw)
       fusion = not (elemStr "--no-list-fusion" controls)
       tuning = Tuning fusion (elemStr "--reassociate-fp" controls)
-                      (batch || elemStr "--allow-io" controls) (batch || elemStr "--legacy-regions" controls)
+                      (batch || elemStr "--allow-io" controls) (batch || elemStr "--legacy-regions" controls) profile
       flags = filter (\arg -> not (elemStr arg ["--no-list-fusion","--reassociate-fp","--allow-io","--legacy-regions"])) controls
       closed a = resourceFlag a && not (strStartsWith "--max-stack=" a || strStartsWith "--max-call-depth=" a)
       options = if any closed flags then "--safe":args else args
       opts@(Opts _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ selfTest _ _ _ tgt safe) = parseArgs options defaultOpts
+  when (not (null files) && (incremental || selfTest)) $ die "profile requires a single compilation"
   when (elemStr "--allow-io" controls) $ ePutStrLn "warning: IO is deprecated. Migrate to explicit Effect rows."
   when (selfTest && not (null flags)) $ die "cannot verify a self-test"
   when (safe && selfTest) $ die "--safe requires ordinary compilation"

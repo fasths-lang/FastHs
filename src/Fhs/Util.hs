@@ -124,6 +124,12 @@ parseIntStr s =
 sanitizeId :: Str -> Str
 sanitizeId s =
   let n = strLen s
+      -- Generated LLVM names are usually already valid. Return the same
+      -- immutable string without allocating one list cell per character.
+      unchanged i =
+        if i == n then True
+        else let c = strAt s i
+             in ord c < 128 && (isAlphaNum c || c == '_') && unchanged (i+1)
       hex d = chr (if d < 10 then ord '0' + d else ord 'a' + (d - 10))
       go i acc =
         if i < 0 then strFromChars acc
@@ -133,7 +139,7 @@ sanitizeId s =
                 then go (i - 1) ('u' : hex (quot b 16) : hex (rem b 16) : acc)
                 else let c' = if isAlphaNum c || c == '_' then c else '_'
                      in go (i - 1) (c' : acc)
-  in if n == 0 then "v" else go (n - 1) []
+  in if n == 0 then "v" else if unchanged 0 then s else go (n - 1) []
 
 decodeUtf8At :: Str -> Int -> Int -> (Int, Int)
 decodeUtf8At s n i =
