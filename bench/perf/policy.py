@@ -11,6 +11,7 @@ THRESHOLDS = {
     "Ir": (2, 5), "verified_ir": (2, 5), "model_cycles": (3, 8),
     "text_bytes": (5, 15), "stack_bytes": (5, 15),
     "region_peak_bytes": (5, 15), "allocations": (5, 15), "rss_kib": (5, 15),
+    "bytes_copied": (5, 15), "aggregate_materializations": (5, 15),
     "wall_ns": (5, 10),
 }
 BOOTSTRAPS = 10_000
@@ -110,7 +111,11 @@ def evaluate(data):
                     raise ValueError("invalid Cachegrind count")
             compare(case.name, "Ir", profiles, lambda p: p["cache"]["events"]["Ir"])
             compare(case.name, "verified_ir", profiles, lambda p: p["cache"]["verified_ir"])
-            for metric in ("allocations", "region_peak_bytes"):
+            if all(profiles[role]["memory"]["aggregate_materializations"] is not None
+                   for role in (ref, "candidate")):
+                compare(case.name, "aggregate_materializations", profiles,
+                        lambda p: p["memory"]["aggregate_materializations"])
+            for metric in ("allocations", "region_peak_bytes", "bytes_copied"):
                 compare(case.name, metric, profiles, lambda p: p["memory"][metric])
         for label, phase, rows in (
                 [(case.name, "native", data["runs"][case.name]) for case in matrix] +

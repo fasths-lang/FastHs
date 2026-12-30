@@ -71,7 +71,8 @@ def source_hashes():
     patterns = ("bootstrap/fhs.ll.gz", "src/**/*.hs", "lib/**/*.hs", "tools/z3_verify/*.py",
                 "tools/z3_verify/*.hs", "tools/verify/*.py", "tests/ok/*.hs", "tests/err/dependent_*", "tests/native/*.hs", "tests/backend/*.hs",
                 "tests/dependent.py", "tests/dependent_differential.py", "tests/zip_runtime.c", "examples/dependent/*.hs", "tests/z3_verify_gate.py",
-                "tests/effect*.py", "tests/resources/*.hs", "tests/resource_defaults.py", "tests/stack_gate.py", "tests/native_targets.py",
+                "tests/effect*.py", "tests/resources/*.hs", "tests/demand/*.hs", "tests/demand_gate.py",
+                "tools/pgo.py", "tools/aggregate_stats.py", "tests/resource_defaults.py", "tests/stack_gate.py", "tests/native_targets.py",
                 "tests/err/effect*.hs", "examples/effects/*.hs",
                 "rt/kuda/**/*.[chS]", "rt/kuda/**/*.cu", "rt/kuda/*.py", "rt/kuda/*.mk",
                 "tests/kuda*.py", "tests/kuda*.c", "tests/kuda.hs", "examples/llm/*.hs", "bench/fasths/kuda*.hs",
@@ -121,7 +122,7 @@ def run_verification(suites: set[str] | None = None, quiet: bool = False, eviden
 
     # 2. Compiler
     step("compiler", "compiler_frontend", lambda: verify_compiler_frontend.run_all(ledger, auditor))
-    step("compiler", "compiler_passes_26", lambda: verify_compiler_passes.run_all(ledger, auditor))
+    step("compiler", "compiler_passes", lambda: verify_compiler_passes.run_all(ledger, auditor))
     step("compiler", "compiler_tools_and_host_ir", lambda: verify_compiler_tools.run_all(ledger, auditor))
 
     step("compiler", "dependent_types", lambda: verify_dependent.run_all(ledger, auditor))
@@ -246,7 +247,7 @@ def main(argv=None) -> int:
     if args.audit and not report["all_100_percent"]:
         a = report["audit"]
         print("\nAUDIT FAILED — missing items:", file=sys.stderr)
-        for group in ("resource_contracts", "loop_optimizations", "dependent_types", "effects", "native_recursion", "kuda_native_stack"):
+        for group in ("aggregate_optimization", "resource_contracts", "loop_optimizations", "dependent_types", "effects", "native_recursion", "kuda_native_stack"):
             if a[group]["missing"]:
                 print(f"  {group}.missing:", a[group]["missing"], file=sys.stderr)
         for sec in ("compiler", "library"):

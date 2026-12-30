@@ -156,7 +156,7 @@ time than Rattle on 10 of 11 large inputs in both runs. The prime sieve was
 slower in both. The [raw samples](bench/rattle/race-20261220/) identify the
 programs and inputs. These measurements describe those builds and that host.
 
-[Paired regression checks](bench/perf/README.md) · [Historical measurements](docs/BENCHMARKS.md) · [Comparison plan and correctness checks](bench/PLAN.md)
+[Aggregate optimization and profile training](docs/AGGREGATE_OPTIMIZATION.md) · [Paired regression checks](bench/perf/README.md) · [Historical measurements](docs/BENCHMARKS.md) · [Comparison plan and correctness checks](bench/PLAN.md)
 
 ## Explore the project
 

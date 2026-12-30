@@ -77,6 +77,142 @@ grow:
   ret ptr %new
 }
 
+; Caller-owned return storage starts with { deferred region bytes, frame bytes }.
+; A nonnegative balance is private to a suffix free of cursor observations.
+; Before ordinary growth, charge all skipped allocations exactly once. A
+; detached buffer still holds live data and may never be reused in this scope.
+define internal void @fh_buffer_detach(ptr %dst, i64 %debt) alwaysinline nounwind {
+entry:
+  %live = icmp sgt i64 %debt, 0
+  br i1 %live, label %charge, label %retire
+charge:
+  %reserved = call ptr @fh_alloc(i64 %debt)
+  br label %retire
+retire:
+  store i64 -1, ptr %dst, align 8
+  ret void
+}
+
+; Check actual target strides against both storage limits. No access to
+; uncommitted pool pages is required on hosts with a lazy arena.
+define internal i1 @fh_buffer_fits(ptr %dst, i64 %required, i64 %charge) alwaysinline nounwind {
+  %limit = getelementptr inbounds i8, ptr %dst, i64 8
+  %bytes = load i64, ptr %limit, align 8
+  %space = icmp ule i64 %required, %bytes
+  %cur = load ptr, ptr @fast_rt_cur_ptr
+  %end = load ptr, ptr @fast_rt_cur_end
+  %c = ptrtoint ptr %cur to i64
+  %e = ptrtoint ptr %end to i64
+  %remaining = sub i64 %e, %c
+  %room = icmp ule i64 %charge, %remaining
+  %fits = and i1 %space, %room
+  ret i1 %fits
+}
+
+; Linked nodes keep their representation and occupy distinct aligned slots.
+define internal ptr @fh_cons_into(ptr %dst, i64 %stride) alwaysinline nounwind {
+entry:
+  %present = icmp ne ptr %dst, null
+  br i1 %present, label %inspect, label %slow
+inspect:
+  %debt = load i64, ptr %dst, align 8
+  %active = icmp sge i64 %debt, 0
+  br i1 %active, label %reserve, label %slow
+reserve:
+  %rounded = add i64 %stride, 7
+  %size = and i64 %rounded, -8
+  %next = add i64 %debt, %size
+  %total = add i64 %next, 16
+  %ok = call i1 @fh_buffer_fits(ptr %dst, i64 %total, i64 %next)
+  br i1 %ok, label %write, label %detach
+write:
+  store i64 %next, ptr %dst, align 8
+  %offset = add i64 %debt, 16
+  %slot = getelementptr inbounds i8, ptr %dst, i64 %offset
+  ret ptr %slot
+detach:
+  call void @fh_buffer_detach(ptr %dst, i64 %debt)
+  br label %slow
+slow:
+  %fallback = call ptr @fh_alloc(i64 %stride)
+  ret ptr %fallback
+}
+
+; Grow an unshared prefix in place. Keep the standard header and odd span
+; so old prefixes, slices and post-detachment appends use ordinary rules.
+; Only a zero-hint builder can start here. The caller writes the new element.
+define internal ptr @fh_list_into(ptr %dst, ptr %out, ptr %input, i64 %stride, i64 %hint) alwaysinline nounwind {
+entry:
+  %present = icmp ne ptr %dst, null
+  br i1 %present, label %inspect, label %slow
+inspect:
+  %debt = load i64, ptr %dst, align 8
+  %active = icmp sge i64 %debt, 0
+  br i1 %active, label %classify, label %slow
+classify:
+  %xs = load %fast.list, ptr %input
+  %base = extractvalue %fast.list %xs, 0
+  %span = extractvalue %fast.list %xs, 1
+  %header = getelementptr inbounds i8, ptr %dst, i64 16
+  %capaddr = getelementptr inbounds i8, ptr %dst, i64 24
+  %data = getelementptr inbounds i8, ptr %dst, i64 40
+  %free = icmp eq i64 %debt, 0
+  br i1 %free, label %start, label %extend
+start:
+  %nil = icmp eq ptr %base, null
+  %zero = icmp eq i64 %span, 0
+  %empty = and i1 %nil, %zero
+  %default = icmp eq i64 %hint, 0
+  %fresh = and i1 %empty, %default
+  br i1 %fresh, label %reserve, label %detach
+extend:
+  %used = load i64, ptr %header, align 8
+  %cap = load i64, ptr %capaddr, align 8
+  %same = icmp eq ptr %base, %data
+  %twice = shl i64 %used, 1
+  %expected = or i64 %twice, 1
+  %latest = icmp eq i64 %span, %expected
+  %unique = and i1 %same, %latest
+  br i1 %unique, label %check, label %detach
+check:
+  %full = icmp eq i64 %used, %cap
+  br i1 %full, label %reserve, label %write
+reserve:
+  %capacity = phi i64 [ 1, %start ], [ %twice, %check ]
+  %payload = mul i64 %capacity, %stride
+  %total = add i64 %payload, 40
+  %rounded = add i64 %payload, 31
+  %bytes = and i64 %rounded, -8
+  %next = add i64 %debt, %bytes
+  %ok = call i1 @fh_buffer_fits(ptr %dst, i64 %total, i64 %next)
+  br i1 %ok, label %resize, label %detach
+resize:
+  store i64 %next, ptr %dst, align 8
+  store i64 %capacity, ptr %capaddr, align 8
+  %owner = getelementptr inbounds i8, ptr %dst, i64 32
+  %depth = load i64, ptr @fast_rt_region_depth
+  store i64 %depth, ptr %owner, align 8
+  br label %write
+write:
+  %length = lshr i64 %span, 1
+  %count = add i64 %length, 1
+  store i64 %count, ptr %header, align 8
+  %double = shl i64 %count, 1
+  %encoded = or i64 %double, 1
+  %view = insertvalue %fast.list poison, ptr %data, 0
+  %result = insertvalue %fast.list %view, i64 %encoded, 1
+  store %fast.list %result, ptr %out
+  %offset = mul i64 %length, %stride
+  %slot = getelementptr inbounds i8, ptr %data, i64 %offset
+  ret ptr %slot
+detach:
+  call void @fh_buffer_detach(ptr %dst, i64 %debt)
+  br label %slow
+slow:
+  %fallback = call ptr @fh_list_snoc(ptr %out, ptr %input, i64 %stride, i64 %hint)
+  ret ptr %fallback
+}
+
 ; Compiler-internal. Requires 0 <= i < abs(signed span).
 define internal ptr @fh_packed_known(%fast.list %xs, i64 %i, i64 %stride) alwaysinline nounwind {
   %span = extractvalue %fast.list %xs, 1

@@ -4,7 +4,8 @@ import Fhs.StrMap
 import Fhs.Types
 import Fhs.Mir
 import Fhs.MirFunctions (sameOperand)
-import Fhs.MirOpt (totalPrim)
+import Fhs.MirOpt (totalPrim, writes, reads)
+import Fhs.MirDemand (intWork, nested, countOf, Counts)
 import Fhs.MirCheck (isMirAllocPrim)
 import Fhs.EffectPrim (primEffectMask)
 import Fhs.Infer (CoreProg, cpTables, cpEffectSig, isTrustedLibrary)
@@ -216,6 +217,7 @@ memoryFacts ls fs =
 data Placement = Placement Str Int Bool [Int]
                | PackedPlacement Str Int
                | RefPlacement Str
+               | RecordPlacement MVar [Int]
 type Slots = StrMap Placement
 data Cell = Cell Str Int Int [Operand] [MVar]
 
@@ -309,6 +311,40 @@ planBlock ls (Memory passes _ facts _) whole body initial =
         _ -> step cells state ss
   in step [] initial body
 
+-- Reuse a private result slot only after the final read of its old value.
+-- A straight-line block excludes joins, back-edges and hidden successors.
+-- Every intervening operation is either a value load or pure arithmetic.
+recordSlots :: [Layout] -> [MStmt] -> Slots -> Slots
+recordSlots ls body slots =
+  let straight (SSet _ _) = True
+      straight (SReturn _) = True
+      straight _ = False
+      distinct seen [] = True
+      distinct seen (SSet v _:ss) =
+        not (smMember (mvName v) seen) && distinct (smInsert (mvName v) () seen) ss
+      distinct seen (_:ss) = distinct seen ss
+      plan acc [] = acc
+      plan acc (SSet old@(MVar _ (MData i) SSlot) (RCall _ _):rest)
+        | not (layoutHasTag (nth ls i)) =
+          let scan fields (SSet v (RField (OVar base) 0 k):ss)
+                | mvarEq base old && mtyEq (mvTy v) MInt = scan ((k,v):fields) ss
+              scan fields (SSet dst (RCon j 0 args):ss)
+                | i == j && length ss > 1 && occurrences old ss == 0 && storageEq (mvSt dst) SSlot &&
+                  all (mtyEq MInt . operandMTy) args =
+                  let equal (k,x) = case lookup k fields of
+                        Just v -> sameOperand (OVar v) x
+                        Nothing -> False
+                      skip = map fst (filter equal (zipIdx args))
+                  in if null skip then acc else smInsert (mvName dst) (RecordPlacement old skip) acc
+              scan fields (s:ss) | intWork s = scan fields ss
+              scan _ _ = acc
+          in plan (scan [] rest) rest
+      plan acc (_:ss) = plan acc ss
+  in if length body <= 128 && all straight body && distinct smEmpty body then plan slots body else slots
+
+privateStackBudget :: Int
+privateStackBudget = 4096
+
 functionMemory :: [Layout] -> MFun -> Memory -> Memory
 functionMemory ls f mem@(Memory passes limit facts _) =
   let body = mfBody f
@@ -321,9 +357,152 @@ functionMemory ls f mem@(Memory passes limit facts _) =
       visit st (SIf _ t e) = foldl visit (foldl visit st t) e
       visit st (SSwitch _ alts d) = foldl (\a (_,b) -> foldl visit a b) (foldl visit st d) alts
       visit st _ = st
-      budget = min 4096 (limit - funFrameBytes ls f)
+      budget = min privateStackBudget (limit - funFrameBytes ls f)
       plans = if elemStr "stack" passes then snd (foldl visit (budget,smEmpty) body) else smEmpty
-  in Memory passes limit facts plans
+  in Memory passes limit facts (if elemStr "demand" passes then recordSlots ls body plans else plans)
+
+-- The caller owns one bounded buffer until the enclosing region exits.
+-- Each writer identifies a list layout, a representation, whether it can
+-- follow earlier writes, its maximum path length, and the selected sites.
+-- An observer cannot allocate or inspect the region cursor.
+type BufferSites = [(Str,Str)]
+data ReturnBuffer = Observer
+                  | Writer Int Bool Bool Int BufferSites
+                  | Owner Int BufferSites
+
+type Returns = StrMap ReturnBuffer
+
+bufferSites :: ReturnBuffer -> BufferSites
+bufferSites (Writer _ _ _ _ sites) = sites
+bufferSites (Owner _ sites) = sites
+bufferSites _ = []
+
+-- Bound counts independently of source nesting and call graph fanout.
+-- At least one byte per element, and never more than the private stack
+-- budget. A truncated plan retains checked growth on overflow.
+bufferBytes :: [Layout] -> Int -> Bool -> Int -> Int -> Int
+bufferBytes ls i packed n budget = case listElement (nth ls i) of
+  Just t ->
+    let stride = upperSize ls t
+        power k = if k >= n then k else power (2*k)
+        controls = 16
+        header = if packed then 24 else 0
+        width = if packed then stride else stride+16
+        need = if packed then power 1 else n
+        space = min privateStackBudget budget - controls - header
+        count = min need (quot space width)
+    in if space < width || count < 1 then 0 else controls + header + count*width
+  Nothing -> 0
+
+-- Walk backwards, retaining only a suffix with no cursor observations.
+-- A charging prefix is legal in the first producer. Subsequent producers
+-- must share the same layout, representation and capacity accounting.
+-- Sum sequential writes, take the maximum across mutually exclusive arms
+-- and do not carry a destination over a loop edge or into a nested region.
+bufferSuffix :: Returns -> Int -> Bool -> Counts -> [MStmt] -> (Bool,Int,BufferSites)
+bufferSuffix table i packed defs body =
+  let reader (SSet _ (RCall g _)) = case smLookup g table of
+        Just Observer -> True
+        _ -> False
+      reader (SSet _ (RPrim p _)) =
+        totalPrim p || isWidePrim p ||
+        elemStr p ["quot","rem","fast.listSpan","fast.listSlice","fast.packedAt","fast.packedAtKnown"]
+      reader (SSet _ (RParallel _ _ _ _ _)) = False
+      reader (SSet _ (RAlloc _ _ _)) = False
+      reader (SRegion _ _ _) = False
+      reader s = all (all reader) (nested s)
+      plus a b = min privateStackBudget (a+b)
+      branches arms n sites =
+        let visit (ok,k,acc) arm =
+              let (clear,count,more) = scan arm
+              in (ok && clear,max k count,more ++ acc)
+            (clean,longest,calls) = foldl visit (True,0,sites) arms
+        in (clean,plus n longest,calls)
+      step state@(False,_,_) _ = state
+      step state@(True,n,sites) s =
+        let stop = (False,n,sites)
+            keep v g clean k = if countOf defs v == 1
+              then (clean,plus n k,(mvName v,g):sites) else stop
+        in case s of
+          SSet v (RCall g _) -> case smLookup g table of
+            Just Observer -> state
+            Just (Writer j p clean k _) | i == j && packed == p -> keep v g clean k
+            _ -> stop
+          SSet v (RPrim "fast.listSnoc" [OInt 0,OVar _,_])
+            | packed && i >= 0 && mtyEq (mvTy v) (MList i) -> keep v "" True 1
+          SSet v (RAlloc j _ [_,_])
+            | not packed && i == j && mtyEq (mvTy v) (MList i) -> keep v "" True 1
+          SIf _ _ _ -> branches (nested s) n sites
+          SSwitch _ _ _ -> branches (nested s) n sites
+          _ -> if reader s then state else stop
+      scan ss = foldl step (True,0,[]) (reverse ss)
+  in scan body
+
+-- Process callees first. Select only the private signatures reachable
+-- from an actual lending site. Their other callers pass a null destination.
+returnBuffers :: [Layout] -> Memory -> [Str] -> [MFun] -> Returns
+returnBuffers ls mem@(Memory _ limit _ _) roots ordered =
+  let analyse table f =
+        let name = mfName f
+            body = mfBody f
+            save plan = smInsert name plan table
+            -- A region result is declared by SRegion, but the SSet in
+            -- its body is the actual call site. Count it exactly once.
+            writesIn m (SRegion _ _ bs) = foldl writes m bs
+            writesIn m s = writes m s
+            defs = foldl writesIn smEmpty body
+            -- Follow the last builder through private scalar consumers
+            -- as well as functions that return the list itself.
+            candidates (SSet _ (RCall g _)) = case smLookup g table of
+              Just (Writer i p _ _ _) -> [(i,p)]
+              _ -> []
+            candidates (SSet (MVar _ (MList i) _) (RPrim "fast.listSnoc" [OInt 0,OVar _,_])) = [(i,True)]
+            candidates (SSet (MVar _ (MList i) _) (RAlloc _ _ [_,_])) = [(i,False)]
+            candidates s@(SIf _ _ _) = concatMap choices (nested s)
+            candidates s@(SSwitch _ _ _) = concatMap choices (nested s)
+            candidates _ = []
+            choices bs = concatMap candidates (reverse bs)
+            select owner bs =
+              let (i,packed) = case choices bs of { pair:_ -> pair; _ -> (-1,False) }
+                  (clean,k,calls) = bufferSuffix table i packed defs bs
+                  lend () =
+                    let n = bufferBytes ls i packed k (limit - funFrameBytes ls f)
+                        Memory _ _ _ slots = functionMemory ls f mem
+                    in if n == 0 || smSize slots > 0 || not (any (\(_,g) -> not (strEq g "")) calls)
+                       then table else save (Owner n calls)
+              in if null calls then (if clean && not owner then save Observer else table)
+                 else if owner then lend ()
+                 else if elemStr name roots then table else save (Writer i packed clean k calls)
+        in case [b | SRegion _ _ b <- body] of
+             [bs] -> select True bs
+             _ -> select False body
+      table = foldl analyse smEmpty ordered
+      collect acc name =
+        if smMember name acc then acc else case smLookup name table of
+          Just plan -> foldl (\a (_,g) -> collect a g) (smInsert name plan acc) (bufferSites plan)
+          _ -> acc
+  in foldl collect smEmpty [name | (name,Owner _ _) <- smToList table]
+
+-- Direct construction needs both a sole definition and a sole read
+-- in the final function. No temporaries may share storage with the item.
+directElements :: MFun -> Memory -> ReturnBuffer -> StrMap ()
+directElements _ _ Observer = smEmpty
+directElements f (Memory _ _ _ slots) plan =
+  let body = mfBody f
+      defs = foldl writes smEmpty body
+      uses = foldl Fhs.MirOpt.reads smEmpty body
+      element (RPrim "fast.listSnoc" [OInt 0,OVar _,OVar x]) = Just x
+      element (RAlloc _ _ [OVar x,_]) = Just x
+      element _ = Nothing
+      collect m (SSet v (RCon _ _ _):ss@(SSet dst rhs:_)) =
+        let eligible x = mvarEq v x && countOf defs v == 1 && countOf uses v == 1 &&
+                         any (\(site,_) -> strEq site (mvName dst)) (bufferSites plan)
+        in case element rhs of
+          Just x | eligible x -> collect (smInsert (mvName v) () m) ss
+          _ -> collect m ss
+      collect m (s:ss) = collect (foldl collect m (nested s)) ss
+      collect m [] = m
+  in if null (bufferSites plan) || smSize slots > 0 then smEmpty else collect smEmpty body
 
 -- Compression is private to by-value layouts. Raw list nodes, constant
 -- boxed cells, worker protocol and foreign scalar signatures are unchanged.

@@ -8,6 +8,7 @@ import shutil
 import subprocess
 
 from qa.runtime.instrument import instrument
+from tools import aggregate_stats
 
 CACHE = ("--I1=32768,8,64", "--D1=32768,8,64", "--LL=8388608,16,64")
 EVENTS = ("Ir", "Dr", "Dw", "Bc", "Bcm", "D1mr", "DLmr")
@@ -92,21 +93,30 @@ def cachegrind(binary, sample, frames, env):
 def tracked_build(root, binary):
     """Instrument the exact IR of the certified application, in a separate file."""
     path = binary.with_suffix(".tracked.ll")
-    path.write_text(instrument(binary.with_suffix(".ll").read_text()))
+    ir = binary.with_suffix(".ll").read_text()
+    path.write_text(aggregate_stats.instrument(instrument(ir)))
+    counters = binary.with_suffix(".counts.c")
+    counters.write_text(aggregate_stats.COUNTERS)
     tracked = binary.with_suffix(".tracked")
     run([CLANG, "-O2", "-march=x86-64", "-fno-builtin", "-Wno-override-module", "-DFAST_RT_TRACK",
-         path, root / "rt/fastrt.c", "-o", tracked])
-    return tracked
+         path, counters, root / "rt/fastrt.c", "-o", tracked])
+    return tracked, "; fhs.materialize" in ir
 
 
-def allocations(tracked, sample, env):
+def allocations(tracked, sample, env, marked=True):
     result = run([tracked], sample.stdin, env=env)
     check_output(result, sample)
     lines = result.stderr.splitlines()
     prefix = b"FASTHS_METRICS "
-    if len(lines) != 1 or not lines[0].startswith(prefix):
+    metrics = [line for line in lines if line.startswith(prefix)]
+    counters = re.findall(rb"^FHS_AGGREGATES (\d+) (\d+)$", result.stderr, re.M)
+    if len(lines) != 2 or len(metrics) != 1 or len(counters) != 1:
         raise ValueError("missing or ambiguous allocator report")
-    fields = json.loads(lines[0][len(prefix):])
+    fields = json.loads(metrics[0][len(prefix):])
+    fields["bytes_copied"] = int(counters[0][0])
+    # Old compiler snapshots did not emit constructor markers. Absence
+    # alone is insufficient evidence of zero materializations.
+    fields["aggregate_materializations"] = int(counters[0][1]) if marked else None
     for key in ("errors", "allocations", "inline_allocations", "region_peak_bytes", "region_max_depth"):
         if type(fields[key]) is not int or fields[key] < 0:
             raise ValueError("invalid allocator metric " + key)

@@ -60,6 +60,7 @@ test-% z3-% qa-% bench-% perf-%: export FASTHS_COMPAT_FLAGS = --allow-io --legac
 
 test: bin/fhs rt/fastrt.o rt/parallel.o bin/fhsi bin/fhsfmt bin/fhsls test-dependent
 	python3 -B tests/resource_defaults.py
+	python3 -B tests/demand_gate.py
 	ulimit -s unlimited 2>/dev/null || true; cd tests && FHS=../bin/fhs FASTHS_DIR=.. RT_C=../rt/fastrt.c sh run.sh
 
 .PHONY: test-dependent

@@ -93,7 +93,13 @@ class Evidence(unittest.TestCase):
         counts = dict(errors=0, allocations=1, inline_allocations=1, region_peak_bytes=8,
                       region_max_depth=1)
         line = b"FASTHS_METRICS " + json.dumps(counts).encode() + b"\n"
-        for stderr in (b"", line + line, line.replace(b'"errors": 0', b'"errors": 1'),
+        header = b"FHS_AGGREGATES 32 2\n"
+        with patch("bench.perf.probes.run", return_value=CompletedProcess([], 0, b"1\n", line+header)):
+            self.assertEqual(allocations("tracked", sample(1, 1), {})["bytes_copied"], 32)
+            self.assertEqual(allocations("tracked", sample(1, 1), {})["aggregate_materializations"], 2)
+            self.assertIsNone(allocations("tracked", sample(1, 1), {}, False)["aggregate_materializations"])
+        line += header
+        for stderr in (b"", line + line, line+header, line.replace(b'"errors": 0', b'"errors": 1'),
                        line.replace(b'"inline_allocations": 1', b'"inline_allocations": 2')):
             with patch("bench.perf.probes.run", return_value=CompletedProcess([], 0, b"1\n", stderr)):
                 with self.assertRaises(ValueError):
@@ -132,7 +138,8 @@ def fixture():
             builds[role] = dict(text_bytes=500, certificate=dict(stack_bytes=128), models=models)
             profiles[role] = dict(cache=dict(events=dict.fromkeys(EVENTS, 100), verified_ir=80,
                                              frame_ir=dict(fast_main=80)),
-                                  memory=dict(allocations=0, region_peak_bytes=0))
+                                  memory=dict(allocations=0, region_peak_bytes=0, bytes_copied=32,
+                                              aggregate_materializations=1))
         programs[case.program] = dict(builds=builds)
         inputs[case.name] = dict(profiles=profiles)
         runs[case.name] = blocks("smoke", "native", observation)
@@ -142,6 +149,21 @@ def fixture():
 
 
 class PerformancePolicy(unittest.TestCase):
+    def test_historical_ir_has_unknown_materialization_count(self):
+        data = fixture()
+        profiles = data["inputs"]["adt"]["profiles"]
+        for role in ROLES:
+            if role != "candidate":
+                profiles[role]["memory"]["aggregate_materializations"] = None
+        profiles["candidate"]["memory"]["aggregate_materializations"] = 10
+        profiles["candidate"]["memory"]["bytes_copied"] = 64
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            publish(data, out, False)
+            text = (out / "summary.md").read_text()
+            self.assertIn("adt | bytes_copied", text)
+            self.assertNotIn("adt | aggregate_materializations", text)
+
     def test_hotspot_growth_visible_despite_flat_total(self):
         data = fixture()
         profiles = data["inputs"]["adt"]["profiles"]
@@ -150,7 +172,8 @@ class PerformancePolicy(unittest.TestCase):
 
     def test_inclusive_limits_and_zero_to_some(self):
         for metric, limit in (("Ir", 5), ("model_cycles", 8), ("text_bytes", 15),
-                              ("rss_kib", 15), ("wall_ns", 10)):
+                              ("rss_kib", 15), ("wall_ns", 10), ("bytes_copied", 15),
+                              ("aggregate_materializations", 15)):
             self.assertEqual(fixed(metric, 100, 100 + limit)["status"], "regression")
         self.assertEqual(fixed("verified_ir", 100, 102)["status"], "warning")
         self.assertEqual(fixed("allocations", 0, 1)["status"], "regression")

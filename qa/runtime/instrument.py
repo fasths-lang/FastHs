@@ -14,7 +14,17 @@ def instrument(ir: str, sanitizer: str = "none") -> str:
     if sanitizer not in ("none", "address", "memory"):
         raise ValueError(f"unsupported instrumentation {sanitizer}")
     store = "  store ptr %next, ptr @fast_rt_cur_ptr"
-    users = [line for line in ir.splitlines() if "@fast_rt_cur_ptr" in line]
+    # The return buffer checks capacity without advancing the cursor.
+    # Exempt precisely that read in the helper that owns it.
+    fits = re.search(r"^define internal i1 @fh_buffer_fits\([^\n]+\{\n(?P<body>.*?)^\}",
+                     ir, re.M | re.S)
+    checked = ir
+    if fits:
+        load = "  %cur = load ptr, ptr @fast_rt_cur_ptr"
+        if [line for line in fits["body"].splitlines() if "@fast_rt_cur_ptr" in line] != [load]:
+            raise ValueError("unrecognized return buffer cursor accesses")
+        checked = ir[:fits.start()] + ir[fits.end():]
+    users = [line for line in checked.splitlines() if "@fast_rt_cur_ptr" in line]
     if users != ["@fast_rt_cur_ptr = external global ptr",
                  "  %p = load ptr, ptr @fast_rt_cur_ptr", store]:
         raise ValueError("unrecognized FastHs allocation cursor accesses")
