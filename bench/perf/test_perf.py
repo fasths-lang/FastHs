@@ -10,13 +10,34 @@ from unittest.mock import patch
 
 from .measure import COMPILER_PHASES, ROLES, blocks, validate_queries
 from .policy import evaluate, fixed, paired
-from .probes import (CPUS, EVENTS, KERNELS, allocations, check_output, kernel,
+from .probes import (CPUS, EVENTS, KERNELS, allocations, cachegrind, check_output, kernel,
                      model, parse_cachegrind)
 from .report import hotspots, publish
 from .workloads import cases, sample, serial
 
 
 class Evidence(unittest.TestCase):
+    def test_cachegrind_excludes_runner_variables_and_user_options(self):
+        expected = {"FASTHS_HW": "off", "FASTHS_SIMD": "baseline", "LC_ALL": "C"}
+        for lib in ({}, {"VALGRIND_LIB": "/custom/libexec/valgrind"}):
+            host = dict(PATH="/tool/bin", VALGRIND_OPTS="--branch-sim=no", FASTHS_HW="on",
+                        **lib, **{f"HOST_{i}": "x" for i in range(128)})
+            with self.subTest(lib=lib), tempfile.TemporaryDirectory() as temp:
+                binary = Path(temp) / "serial"
+
+                def probe(command, data, cwd, env):
+                    self.assertEqual(command[0], "/tool/bin/valgrind")
+                    self.assertIn("--command-line-only=yes", command)
+                    self.assertEqual(env, {**expected, **lib})
+                    binary.with_suffix(".cg").write_text(
+                        "events: Ir Dr Dw D1mr DLmr Bc Bcm\nfn=fast_main\n"
+                        "0 1 0 0 0 0 0 0\nsummary: 1 0 0 0 0 0 0")
+                    return CompletedProcess([], 0, b"1\n")
+
+                with patch("shutil.which", return_value="/tool/bin/valgrind"), \
+                        patch("bench.perf.probes.run", side_effect=probe):
+                    cachegrind(binary, sample(1, 1), ["fast_main"], host)
+
     def test_matrix(self):
         for suite, size in (("smoke", 5), ("pr", 12), ("full", 50)):
             rows = cases(suite)

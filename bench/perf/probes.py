@@ -4,6 +4,7 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 
 from qa.runtime.instrument import instrument
@@ -14,6 +15,9 @@ CPUS = ("skylake", "alderlake", "znver4", "apple-m1")
 KERNELS = ("adt", "loop", "mir")
 ITERATIONS = 1000
 CLANG = os.environ.get("CLANG", "clang")
+# Both the loader and the serial runtime scan the process environment.
+# Keep measurements independent of runner secrets and job metadata.
+RUNTIME_ENV = {"LC_ALL": "C", "FASTHS_HW": "off", "FASTHS_SIMD": "baseline"}
 # Keep a single, comparable scalar iteration in each probe. Native execution
 # and Cachegrind always use the fully optimized, verified application.
 MODEL_FLAGS = ("-O2", "-fno-unroll-loops", "-fno-vectorize", "-fno-slp-vectorize",
@@ -67,12 +71,20 @@ def parse_cachegrind(data, frames):
 
 
 def cachegrind(binary, sample, frames, env):
-    # Give the loader the same argv in all three archives.
+    # Resolve the tool before dropping PATH. A relocated Valgrind also needs
+    # its private tool directory. Never forward VALGRIND_OPTS or the home rc.
+    tool = shutil.which("valgrind", path=env.get("PATH"))
+    if not tool:
+        raise FileNotFoundError("valgrind")
+    runtime = RUNTIME_ENV.copy()
+    if "VALGRIND_LIB" in env:
+        runtime["VALGRIND_LIB"] = env["VALGRIND_LIB"]
     output = binary.with_suffix(".cg")
     output.unlink(missing_ok=True)
-    result = run(["valgrind", "--tool=cachegrind", "--cache-sim=yes", "--branch-sim=yes",
+    result = run([tool, "--command-line-only=yes", "--tool=cachegrind",
+                  "--cache-sim=yes", "--branch-sim=yes",
                   *CACHE, f"--cachegrind-out-file={output.name}", "./" + binary.name],
-                 sample.stdin, env=env, cwd=binary.parent)
+                 sample.stdin, env=runtime, cwd=binary.parent)
     check_output(result, sample)
     return parse_cachegrind(output.read_text(), frames)
 

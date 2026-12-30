@@ -106,7 +106,7 @@ def compiler_costs(suite, roots, source, sample, work, env):
     def compile_verified(role):
         out = work / "fresh"
         metrics, proof, _ = build(roots[role], source, out, work, env)
-        probes.check_output(probes.run([out], sample.stdin, env=env), sample)
+        probes.check_output(probes.run([out], sample.stdin, env=probes.RUNTIME_ENV), sample)
         return dict(metrics, certificate=proof)
 
     def self_ir(role):
@@ -144,6 +144,7 @@ def environment():
     return dict(host=platform.platform(), cpu=cpu, affinity=sorted(os.sched_getaffinity(0)),
                 os=platform.freedesktop_os_release()["PRETTY_NAME"], libc=platform.libc_ver(),
                 image=os.environ.get("ImageVersion"), simd="baseline", hw="off",
+                runtime_env=probes.RUNTIME_ENV, relocated_valgrind="VALGRIND_LIB" in os.environ,
                 versions=versions, python=platform.python_version(), flags=FLAGS, cache=probes.CACHE,
                 model_flags=probes.MODEL_FLAGS, iterations=probes.ITERATIONS, seeds=SEEDS)
 
@@ -154,7 +155,7 @@ def sample_info(sample):
 
 
 def measure(suite, roots, work, host):
-    env = dict(os.environ, LC_ALL="C", FASTHS_HW="off", FASTHS_SIMD="baseline")
+    env = {**os.environ, **probes.RUNTIME_ENV}
     env.pop("FASTHS_DIR", None)
     programs, inputs, runs = {}, {}, {}
     data = dict(suite=suite, environment=host, programs=programs, inputs=inputs, runs=runs,
@@ -181,14 +182,14 @@ def measure(suite, roots, work, host):
                 info = inputs.setdefault(case.name, dict(program=name, probe=sample_info(case.probe),
                                                          timed=sample_info(case.timed), profiles={}))
                 cache = probes.cachegrind(binary, case.probe, frames, env)
-                memory = probes.allocations(tracked, case.probe, env)
+                memory = probes.allocations(tracked, case.probe, probes.RUNTIME_ENV)
                 info["profiles"][role] = dict(cache=cache, memory=memory)
     for case in matrix:
         print("Paired executions:", case.name, flush=True)
 
         def execute(role):
             result, metrics = timed(["./" + case.program], work, cwd=work / role,
-                                    env=env, data=case.timed.stdin)
+                                    env=probes.RUNTIME_ENV, data=case.timed.stdin)
             probes.check_output(result, case.timed)
             return metrics
 
