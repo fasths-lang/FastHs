@@ -520,6 +520,14 @@ def trace(functions, sizes, entry, allowed=None, runtime=(), scheduler=(), kerne
         if arm:
             while terminal_call_end and code[terminal_call_end - 1][1] == "udf #0x0":
                 terminal_call_end -= 1
+        elif kind == images.LINUX:
+            # A linker can align the following symbol with x86 NOPs. Keep their
+            # addresses in the CFG. Only a direct local call whose entire tail
+            # closure cannot return can suppress its own fallthrough below.
+            while terminal_call_end and re.fullmatch(
+                    r"xchg\s+ax,ax|(?:(?:data16|cs)\s+)*nop(?:\s+(?:WORD|DWORD|QWORD) PTR "
+                    r"\[rax(?:\+rax\*1)?(?:\+0x0)?\])?", code[terminal_call_end - 1][1]):
+                terminal_call_end -= 1
         # Optimized code also uses the ABI frame register as an ordinary
         # local. Track it only when the function restores SP from it.
         uses_base = any(re.match(r"(?:sub\s+sp, x29,|mov\s+rsp,rbp|lea\s+rsp,\[rbp)", ins)
