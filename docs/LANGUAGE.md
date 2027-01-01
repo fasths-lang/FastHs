@@ -270,7 +270,7 @@ These diagnostics apply at every optimization level. A `~pat` pattern is accepte
 
 ## 3. `FastPrelude` & Standard Library Modules
 
-The [library](../lib/) contains **243 modules** including [FastPrelude](../lib/FastPrelude.hs). The module names listed above describe the compatibility surface. Look at the module exports for the supported subset. FastHs uses strict evaluation. Native adapters can allocate external memory and depend on operating system facilities.
+The [library](../lib/) contains **245 modules** including [FastPrelude](../lib/FastPrelude.hs). The module names listed above describe the compatibility surface. Look at the module exports for the supported subset. FastHs uses strict evaluation. Native adapters can allocate external memory and depend on operating system facilities.
 
 | Area | Entry points |
 |---|---|

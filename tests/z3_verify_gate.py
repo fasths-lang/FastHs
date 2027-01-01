@@ -905,5 +905,25 @@ main = printInt (pick (Just 7))
             self.assertFalse(report["all_100_percent"])
 
 
+class PackedProductEvidence(unittest.TestCase):
+    def test_rejects_tag_and_pullback_mutations(self):
+        source = (ROOT / "lib/Numeric/Reverse.hs").read_text()
+        check = run_all.verify_studio.check_packed_layout
+        check(source)
+        for original, mutant in (
+            ("then emit 7 j k", "then emit 6 j k"),
+            ("then emit 6 j k", "then emit 8 j k"),
+            ("andI (primPackedAt ops j) 7 == 1", "andI (primPackedAt ops k) 7 == 1"),
+            ("|| tag == 6 ", ""),
+            ("6 -> at j*at k", "6 -> at k*at k"),
+            ("((primPackedAt adj j+v)+v)", "(primPackedAt adj j+v)"),
+            ("6 -> back buf prev (add adj k", "6 -> back buf prev (add adj j"),
+        ):
+            with self.subTest(original=original):
+                self.assertEqual(source.count(original), 1)
+                with self.assertRaises(Refused):
+                    check(source.replace(original, mutant))
+
+
 if __name__ == "__main__":
     unittest.main()

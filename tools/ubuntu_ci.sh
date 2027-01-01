@@ -16,6 +16,7 @@ case "$1" in
         ;;
     native)
         make bootstrap-check test
+        python3 -B qa/ad/test_loops.py -v
         sh tests/sanitize_parallel.sh
         python3 tests/check_series.py
         (ulimit -S -s 8192 && make test-kuda)
