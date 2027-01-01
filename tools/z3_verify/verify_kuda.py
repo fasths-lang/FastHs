@@ -79,7 +79,16 @@ def matrix_safety(ledger, device, host):
                    col >= 0, col < cols+16)
     take = z3.And(row < rows, col < cols)
     index = z3.If(take, row*cols+col, 0)
-    ledger.prove_valid(MODULE, "kuda_masked_index_fits_i32", z3.Implies(valid,
+    # Separate the nonlinear order lemmas from the two masked paths. The final
+    # implication uses only consequences proved for the same symbolic inputs.
+    extent = z3.And(rows * cols >= rows, rows * cols >= cols)
+    active_row = z3.And(row * cols >= 0, row * cols + cols <= rows * cols)
+    ledger.prove_valid(MODULE, "kuda_positive_extent", z3.Implies(
+        z3.And(rows > 0, cols > 0), extent), logic="QF_NIA")
+    ledger.prove_valid(MODULE, "kuda_active_row_bounds", z3.Implies(
+        z3.And(cols > 0, row >= 0, row < rows), active_row), logic="QF_NIA")
+    bounds = z3.And(valid, extent, z3.Implies(take, active_row))
+    ledger.prove_valid(MODULE, "kuda_masked_index_fits_i32", z3.Implies(bounds,
         z3.And(row < 2**31, col < 2**31, index >= 0, index < rows*cols, index < 2**31,
                z3.Implies(take, row*cols <= index))), logic="QF_NIA",
         detail="B and transposed B, both arms of the scalar fallback on partial tiles.")

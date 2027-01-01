@@ -372,6 +372,42 @@ class LinkedTargets(unittest.TestCase):
             with self.subTest(body=body), self.assertRaisesRegex(Inconclusive, "udf"):
                 native.trace(code, {"f": 0, "g": 0}, "f", kind=images.MAC_ARM)
 
+    def test_linux_terminal_call_padding_preserves_return_check(self):
+        call = (0x10, "call   40 <leaf>")
+        suffix = [(0x15, "cs nop WORD PTR [rax+rax*1+0x0]"),
+                  (0x1f, "nop    DWORD PTR [rax]")]
+        for padding in ([], suffix, [suffix[0], (0x1f, "xchg   ax,ax")], [(0x15, "nop")],
+                        [(0x15, "data16 cs nop WORD PTR [rax+0x0]")]):
+            for tail in (False, True):
+                with self.subTest(padding=padding, tail=tail):
+                    code = {"f": [call] + padding, "leaf": [(0x40, "ud2")]}
+                    if tail:
+                        code.update(leaf=[(0x40, "jmp 50 <end>")], end=[(0x50, "ud2")])
+                    sizes = dict.fromkeys(code, 0)
+                    graph = native.trace(code, sizes, "f", kind=images.LINUX)
+                    self.assertEqual(graph["calls"]["f"], ["leaf"])
+                    if tail:
+                        code["end"] = [(0x50, "ret")]
+                    else:
+                        code["leaf"] = [(0x40, "ret")]
+                    with self.assertRaisesRegex(Inconclusive, "returning call"):
+                        native.trace(code, sizes, "f", kind=images.LINUX)
+
+    def test_linux_padding_is_never_a_control_flow_escape(self):
+        call = (0x10, "call 40 <leaf>")
+        suffix = [(0x15, "nop"), (0x16, "nop")]
+        for body in ([(0xe, "jne 15 <f+5>"), call] + suffix,
+                     [(0xe, "jne 16 <f+6>"), call] + suffix,
+                     [(0xf, "pop rax"), call] + suffix, [call, (0x15, "mov rax,rax")],
+                     [(0x10, "call rax")] + suffix, [(0x10, "call 41 <leaf>")] + suffix,
+                     [call, (0x15, "xchg ax,bx")], [call, (0x15, "nopx")], suffix):
+            with self.subTest(body=body), self.assertRaises(Inconclusive):
+                native.trace({"f": body, "leaf": [(0x40, "ud2")]},
+                             {"f": 0, "leaf": 0}, "f", kind=images.LINUX)
+        with self.assertRaises(Inconclusive):
+            native.trace({"f": [call] + suffix, "leaf": [(0x40, "ud2")]},
+                         {"f": 0, "leaf": 0}, "f", kind=images.WINDOWS)
+
     def test_x86_alignment_padding_cannot_be_executed(self):
         listing = """0000000000000010 <_f>:
 10: c3      ret
