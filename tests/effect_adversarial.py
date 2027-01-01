@@ -247,6 +247,145 @@ foreign export ccall "echo" echo :: Int -> IO Int
   run :: a -> Int
 bad :: C (Effect [] ()) => Int
 bad = 1""", "Effect cannot determine a class constraint")
+
+        # Issue #25: Row predicates (Subset, Lacks, Has), rigid assumptions,
+        # contradictions, ambiguity, local generalization, recursive groups,
+        # Ref invariance, and imported callbacks.
+        pred_defs = """import qualified System.Time as T
+import qualified Network.Socket as S
+runStep :: Subset e [Clock, State] => Effect e a -> Effect e a
+runStep action = action
+withoutNetwork :: Lacks Network e => Effect e a -> Effect e a
+withoutNetwork action = action
+logThen :: Has Console e => Effect e a -> Effect e a
+logThen action = putStrLn "start" >> action
+"""
+        check("pred_examples_ok", pred_defs + """okEmpty :: Effect [] Int
+okEmpty = runStep (return 1)
+okClock :: Effect [Clock] Int
+okClock = runStep T.getTime
+okNoNet :: Effect [Clock, Console] ()
+okNoNet = withoutNetwork (logThen (T.getTime >> return ()))
+okSubEntailsLacks :: Subset e [Clock, State] => Effect e a -> Effect e a
+okSubEntailsLacks x = withoutNetwork x
+okSubInter :: (Subset e [Clock, Console], Subset e [Clock, State]) => Effect e a -> Effect e a
+okSubInter x = let onlyClock :: Subset r [Clock] => Effect r b -> Effect r b; onlyClock y = y in onlyClock x
+okSubExclNarrow :: (Subset e [Clock, Network], Lacks Network e) => Effect e a -> Effect e a
+okSubExclNarrow x = let onlyClock :: Subset r [Clock] => Effect r b -> Effect r b; onlyClock y = y in onlyClock x
+okTrans :: (Subset e f, Subset f [Clock, State], Has Clock e) => Effect e a -> Effect f a
+okTrans x = runStep (T.getTime >> x)
+okHasAndSub :: (Subset e [Clock, State], Has Clock e) => Effect e a -> Effect e a
+okHasAndSub x = T.getTime >> x""")
+        check("pred_network_fails_subset", pred_defs + """bad :: Effect [Network] ()
+bad = runStep (S.tcpConnect "127.0.0.1" 80 >> return ())""", "effect mismatch")
+        check("pred_network_fails_lacks", pred_defs + """bad :: Effect [Network] ()
+bad = withoutNetwork (S.tcpConnect "127.0.0.1" 80 >> return ())""", "effect mismatch")
+        check("pred_upper_alone_cannot_introduce_clock", pred_defs + """bad :: Subset e [Clock, State] => Effect e a -> Effect e a
+bad action = T.getTime >> action""", "effect mismatch")
+        check("pred_contra_has_lacks", """bad :: (Has Network e, Lacks Network e) => Effect e a -> Effect e a
+bad x = x""", "contradictory effect constraint")
+        check("pred_contra_has_subset", """bad :: (Has Network e, Subset e [Clock, State]) => Effect e a -> Effect e a
+bad x = x""", "contradictory effect constraint")
+        check("pred_contra_closed_has", """bad :: Has Console [Clock] => Effect [Clock] ()
+bad = return ()""", "contradictory effect constraint")
+        check("pred_contra_closed_lacks", """bad :: Lacks Console [Console] => Effect [Console] ()
+bad = return ()""", "contradictory effect constraint")
+        check("pred_contra_pure_closed", """bad :: Subset [Network] [Clock, State] => Int
+bad = 1""", "contradictory effect constraint")
+        check("pred_missing_rigid_subset", pred_defs + """bad :: Effect e a -> Effect e a
+bad x = runStep x""", "effect mismatch")
+        check("pred_missing_rigid_lacks", pred_defs + """bad :: Effect e a -> Effect e a
+bad x = withoutNetwork x""", "effect mismatch")
+        check("pred_missing_rigid_has", pred_defs + """bad :: Effect e a -> Effect e a
+bad x = logThen x""", "effect mismatch")
+        check("pred_opaque_io_subset", pred_defs + """opaque :: IO ()
+opaque = return ()
+bad :: IO ()
+bad = runStep opaque""", "effect mismatch")
+        check("pred_opaque_io_lacks", pred_defs + """opaque :: IO ()
+opaque = return ()
+bad :: IO ()
+bad = withoutNetwork opaque""", "effect mismatch")
+        check("pred_hidden_alias", pred_defs + """type NetTask = Effect [Network] ()
+act :: NetTask
+act = S.tcpConnect "127.0.0.1" 80 >> return ()
+bad :: Effect [Network] ()
+bad = withoutNetwork act""", "effect mismatch")
+        check("pred_hidden_local", pred_defs + """bad :: Effect [Network] ()
+bad = let hidden = S.tcpConnect "127.0.0.1" 80 >> return () in withoutNetwork hidden""", "effect mismatch")
+        check("pred_ref_invariance_has", """needConsole :: Has Console e => Ref (Effect e ()) -> Effect [State] ()
+needConsole r = writeRef r (putStrLn "x")
+bad :: Ref (Effect [] ()) -> Effect [State] ()
+bad r = needConsole r""", "effect mismatch")
+        check("pred_ref_invariance_lacks", """noNetRef :: Lacks Network e => Ref (Effect e ()) -> Effect [State] ()
+noNetRef _ = return ()
+bad :: Ref (Effect [Network] ()) -> Effect [State] ()
+bad r = noNetRef r""", "effect mismatch")
+        check("pred_local_poly_ok", pred_defs + """ok :: Effect [Clock, State] ()
+ok = do
+  let f t = runStep t
+  _ <- (f (return ()) :: Effect [] ())
+  f (T.getTime >> return ())""")
+        check("pred_local_poly_reject", pred_defs + """bad :: Effect [Network] ()
+bad = let f t = runStep t in f (S.tcpConnect "127.0.0.1" 80 >> return ())""", "effect mismatch")
+        check("pred_recursive_group_ok", pred_defs + """stepA :: Subset e [Clock, State] => Int -> Effect e () -> Effect e ()
+stepA n x = if n <= 0 then runStep x else stepB (n - 1) x
+stepB :: Subset e [Clock, State] => Int -> Effect e () -> Effect e ()
+stepB n x = if n <= 0 then runStep x else stepA (n - 1) x
+ok :: Effect [Clock] ()
+ok = stepA 2 (T.getTime >> return ())""")
+        check("pred_recursive_group_reject", pred_defs + """stepA :: Subset e [Clock, State] => Int -> Effect e () -> Effect e ()
+stepA n x = if n <= 0 then runStep x else stepB (n - 1) x
+stepB :: Subset e [Clock, State] => Int -> Effect e () -> Effect e ()
+stepB n x = if n <= 0 then runStep x else stepA (n - 1) x
+bad :: Effect [Network] ()
+bad = stepA 2 (S.tcpConnect "127.0.0.1" 80 >> return ())""", "effect mismatch")
+        check("pred_ambiguous_var", """bad :: Subset e [Clock] => Int -> Int
+bad x = x""", "ambiguous constraint variable")
+        check("pred_local_ambiguous_var", """bad :: Int
+bad = let { g :: Has Console e => Int; g = 1 } in g""", "ambiguous constraint variable")
+        check("pred_kind_mismatch", """bad :: Subset e [Clock] => e -> ()
+bad _ = ()""", "kind mismatch")
+
+        # Issue #27: Named capability sets / row aliases, composition,
+        # cross-module policies, ordinary list preservation, and definition-site errors.
+        Path(directory, "PolicyLib.hs").write_text("""module PolicyLib (ComputeAllowed, PureOnly, WithConsole, runPolicy, applyHelper) where
+type PureOnly :: Row = []
+type ComputeAllowed :: Row = [Clock, State]
+type WithConsole e :: Row = [Console, e]
+runPolicy :: Subset e ComputeAllowed => Effect e a -> Effect e a
+runPolicy x = x
+applyHelper :: (a -> Effect e b) -> a -> Effect e b
+applyHelper f x = f x
+""", encoding="utf-8")
+        check("policy_imported_ok", """import PolicyLib
+import qualified System.Time as T
+import System.Clock (Clock, realClock)
+type Clocks = [Clock]
+type Composed :: Row = [Console, ComputeAllowed]
+clocks :: Clocks
+clocks = [realClock]
+subTight :: Subset e [Clock] => Effect e a -> Effect e a
+subTight x = runPolicy x
+okEmpty :: Effect PureOnly Int
+okEmpty = runPolicy (return (length clocks))
+okSub :: Effect [Clock] Int
+okSub = subTight T.getTime
+okComposed :: Effect Composed ()
+okComposed = putStrLn "ok" >> (T.getTime >> return ())
+okParam :: Effect (WithConsole ComputeAllowed) ()
+okParam = putStrLn "ok" >> (T.getTime >> return ())""")
+        check("policy_imported_callback_reject", """import PolicyLib
+import qualified Network.Socket as S
+bad :: Effect [Network] ()
+bad = runPolicy (applyHelper (\\_ -> S.tcpConnect "127.0.0.1" 80 >> return ()) ())""", "ComputeAllowed")
+        check("policy_unconstrained_tail_reject", """import PolicyLib
+bad :: Effect e a -> Effect e a
+bad x = runPolicy x""", "ComputeAllowed")
+        check("policy_cycle_at_def", """type CycA :: Row = CycB
+type CycB :: Row = CycA""", "recursive type synonym")
+        check("policy_bad_kind_at_def", """type BadPol :: Row = Int""", "kind mismatch")
+        check("policy_unknown_label_at_def", """type BadPol :: Row = [UnknownLabel]""", "unknown effect label")
     if errors:
         raise AssertionError("\n".join(errors))
     print(f"Effect isolation passed {positive} positive and {negative} negative front-end checks.")

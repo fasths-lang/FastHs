@@ -7,7 +7,7 @@ import Fhs.MirFunctions (sameOperand)
 import Fhs.MirOpt (totalPrim, writes, reads)
 import Fhs.MirDemand (intWork, nested, countOf, Counts)
 import Fhs.MirCheck (isMirAllocPrim)
-import Fhs.EffectPrim (primEffectMask)
+import Fhs.EffectPrim (primIsUnknown)
 import Fhs.Infer (CoreProg, cpTables, cpEffectSig, isTrustedLibrary)
 import Fhs.Desugar (tblFcns)
 import Fhs.Spec (Memo(..), SpecKey(..), Head(..))
@@ -530,7 +530,7 @@ regionUsers ls fs mem =
                 if smMember (mvName v) plans then state else reason "boxed object or list cell" state
               SSet v (RPrim p _) ->
                 if smMember (mvName v) plans then state
-                else if isMirAllocPrim p || strStartsWith "ffi." p || primEffectMask p == 511
+                else if isMirAllocPrim p || strStartsWith "ffi." p || primIsUnknown p
                      then reason p state else state
               SSet _ (RParallel _ _ _ _ _) -> reason "parallel worker storage" state
               SSet _ (RCall g _) ->

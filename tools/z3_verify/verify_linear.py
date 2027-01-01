@@ -13,7 +13,7 @@ from proof import require
 
 def signatures(ledger):
     mir = (ROOT/"src/Fhs/MirCheck.hs").read_text()
-    effects = (ROOT/"src/Fhs/EffectPrim.hs").read_text().split("runtimeMask p\n  |", 1)[1]
+    effects = (ROOT/"src/Fhs/EffectPrim.hs").read_text().split("runtimeEffect p\n  |", 1)[1]
     tags = {"Int": 1, "Str": 2, "[Int]": 3, "[Double]": 4}
 
     def declared(path, name):
@@ -30,7 +30,7 @@ def signatures(ledger):
         ledger.prove_valid("Fhs.MirCheck", name+"_signature",
                            z.And(matches(actual) == matches(hs), matches(actual) == matches(spec)),
                            logic=None)
-        masks = [int(block.split(" = ", 1)[1].split()[0])
+        masks = [int(block.split(" = PrimKnown ", 1)[1].split()[0])
                  for block in effects.split("\n  |") if 'namedOperation p "fast.'+name+'"' in block]
         require(len(masks) == 1, "unique runtime classification "+name)
         ctx = z.BitVec(name+"_ctx", 64)
