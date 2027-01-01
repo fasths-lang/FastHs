@@ -37,7 +37,7 @@ tapeNodes (Basic _ ops cs) =
             rhs = shrI word 32
         in if tag == 0 then Input lhs
            else if tag == 1 then Literal (cs V.! lhs)
-           else if tag == 2 then Mul lhs rhs
+           else if tag == 2 || tag == 6 || tag == 7 then Mul lhs rhs
            else if tag == 3 then Add lhs rhs
            else if tag == 4 then Sub lhs rhs
            else if tag == 5 then Neg lhs
@@ -66,7 +66,11 @@ pack n ps =
         let word = case p of
               Input j -> emit 0 j 0
               Literal _ -> emit 1 r 0
-              Mul j k -> emit 2 j k
+              -- Validated operands are already packed. Separate a repeated
+              -- operand and a constant coefficient without reordering the inputs.
+              Mul j k -> if j == k then emit 7 j k
+                         else if andI (primPackedAt ops j) 7 == 1 then emit 6 j k
+                         else emit 2 j k
               Add j k -> emit 3 j k
               Sub j k -> emit 4 j k
               Neg j -> emit 5 j 0
@@ -229,6 +233,8 @@ sweep lit good ops cs n xs =
                    0 -> values V.! j
                    1 -> lit (cs V.! j)
                    2 -> at j*at k
+                   6 -> at j*at k
+                   7 -> let x = at j in x*x
                    3 -> at j+at k
                    4 -> at j-at k
                    5 -> negate (at j)
@@ -247,11 +253,11 @@ sweep lit good ops cs n xs =
              in case andI op 7 of
                   0 -> back buf prev adj (add g j s)
                   1 -> back buf prev adj g
-                  2 ->
-                    let v = s*primPackedAt buf k
-                        pair = if j == k then primListPoke adj j ((primPackedAt adj j+v)+v)
-                               else add (add adj j v) k (s*primPackedAt buf j)
-                    in back buf prev pair g
+                  2 -> back buf prev (add (add adj j (s*primPackedAt buf k)) k (s*primPackedAt buf j)) g
+                  6 -> back buf prev (add adj k (s*primPackedAt buf j)) g
+                  7 ->
+                    let v = s*primPackedAt buf j
+                    in back buf prev (primListPoke adj j ((primPackedAt adj j+v)+v)) g
                   3 -> back buf prev (add (add adj j s) k s) g
                   4 -> back buf prev (add (add adj j s) k (negate s)) g
                   5 -> back buf prev (add adj j (negate s)) g

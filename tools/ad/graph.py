@@ -71,6 +71,14 @@ class Program:
 
     def gradient(self, loss):
         """Append the VJP for seed one. Preserve reverse visit order, including duplicate edges."""
+        # A read selects one lane. Other arguments supply storage only.
+        # Keep primal nodes and all explicit validation roots intact.
+        active = []
+        for node in self.nodes[:loss + 1]:
+            if node.op == "read":
+                active.append(active[node.args[node.payload]])
+            else:
+                active.append(node.op == "input" or any(active[j] for j in node.args))
         derivatives = {loss: self.literal(1.0)}
         zero = self.literal(0.0)
 
@@ -80,17 +88,21 @@ class Program:
             derivatives[parent] = term
 
         for i in range(loss, -1, -1):
-            if i not in derivatives:
+            if not active[i] or i not in derivatives:
                 continue
             node = self.nodes[i]
             weight = derivatives[i]
             if node.op == "mul":
                 left, right = node.args
-                add(left, self.emit("mul", weight, right))
-                add(right, self.emit("mul", weight, left))
+                if active[left]:
+                    add(left, self.emit("mul", weight, right))
+                if active[right]:
+                    add(right, self.emit("mul", weight, left))
             elif node.op in ("add", "sub"):
-                add(node.args[0], weight)
-                add(node.args[1], weight if node.op == "add" else self.emit("neg", weight))
+                if active[node.args[0]]:
+                    add(node.args[0], weight)
+                if active[node.args[1]]:
+                    add(node.args[1], weight if node.op == "add" else self.emit("neg", weight))
             elif node.op == "neg":
                 add(node.args[0], self.emit("neg", weight))
             elif node.op == "read":
