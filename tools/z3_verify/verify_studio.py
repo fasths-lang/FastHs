@@ -74,6 +74,38 @@ def primitive(ledger):
                        z.And(matches(abi) == matches(surface), matches(abi) == matches([1,2,2,2,3,1])))
 
 
+def check_packed_layout(reverse):
+    """Tie all three multiplication encodings to the source of both sweeps."""
+    packing = reverse.split("pack n ps =", 1)[1].split("data Local", 1)[0]
+    compact = " ".join(re.sub(r"--[^\n]*", "", packing).split())
+    mapping = ("Input j -> emit 0 j 0 Literal _ -> emit 1 r 0 "
+               "Mul j k -> if j == k then emit 7 j k "
+               "else if andI (primPackedAt ops j) 7 == 1 then emit 6 j k "
+               "else emit 2 j k Add j k -> emit 3 j k Sub j k -> emit 4 j k "
+               "Neg j -> emit 5 j 0 _ -> panic")
+    require(mapping in compact and re.findall(r"\bemit (\d+) ", compact) == list("01762345")
+            and "_ -> -1" in packing and "n < 536870912 && m < 536870912" in packing
+            and "emit code j k = code+8*j+shlI k 32" in packing, "packed tape layout")
+    require("tag == 2 || tag == 6 || tag == 7 then Mul lhs rhs" in reverse,
+            "all product encodings must expand to the same binary node")
+    sweep = reverse.split("sweep lit good", 1)[1]
+    arms = sweep.split("case andI op 7")[1:]
+    require(len(arms) == 2 and sweep.count("j = andI 536870911 (shrI op 3)") == 2
+            and sweep.count("k = shrI op 32") == 2,
+            "both sweep directions must decode the same operand positions")
+    for arm in arms:
+        require(re.findall(r"^ +(\d+) ->", arm, re.M) == list("01267345"),
+                "missing or duplicate packed operation in sweep")
+    forward, backward = (" ".join(arm.split()) for arm in arms)
+    require("2 -> at j*at k 6 -> at j*at k 7 -> let x = at j in x*x 3 ->" in forward,
+            "product evaluation on packed operands")
+    require(("2 -> back buf prev (add (add adj j (s*primPackedAt buf k)) k (s*primPackedAt buf j)) g "
+             "6 -> back buf prev (add adj k (s*primPackedAt buf j)) g "
+             "7 -> let v = s*primPackedAt buf j in back buf prev "
+             "(primListPoke adj j ((primPackedAt adj j+v)+v)) g 3 ->") in backward,
+            "pullbacks must preserve active edges in accumulation order")
+
+
 def run_all(ledger):
     primitive(ledger)
     def law(module, title, statement):
@@ -487,24 +519,15 @@ def run_all(ledger):
         implies(x>=1,both((x-1)*(x+1)==x*x-1,(x-1)*(x+1)>=0)))
     law("FastPrelude","atanh_nonnegative_increment",
         implies(both(x>=0,x<1),1+2*x/(1-x)==(1+x)/(1-x)))
-    packing = reverse.split("pack n ps =",1)[1].split("data Local",1)[0]
-    ops = re.findall(r"^ +(\w+) [^\n]+ -> emit (\d+) ", packing, re.M)
-    require(ops == list(zip(("Input", "Literal", "Mul", "Add", "Sub", "Neg"),"012345"))
-            and "_ -> -1" in packing and "n < 536870912 && m < 536870912" in packing
-            and "emit code j k = code+8*j+shlI k 32" in packing, "packed tape layout")
-    sweep = reverse.split("sweep lit good",1)[1]
-    require(sweep.count("j = andI 536870911 (shrI op 3)") == 2 and
-            sweep.count("k = shrI op 32") == 2 and sweep.count("case andI op 7") == 2,
-            "both sweep directions must decode the same operand positions")
-    for op,code in ops:
-        require(len(re.findall(r"^ +"+code+r" ->", sweep, re.M)) == 2,
-                "missing sweep direction for " + op)
+    check_packed_layout(reverse)
     tag, lhs, rhs = z.BitVecs("st_tag st_lhs st_rhs",64)
     word = tag + 8*lhs + (rhs<<32)
     ledger.prove_valid("Numeric.Reverse","compact_arithmetic_opcode_and_both_operands",
-        implies(both(z.ULT(tag,6),z.ULT(lhs,2**29),z.ULT(rhs,2**29)),
+        implies(both(z.ULT(tag,8),z.ULT(lhs,2**29),z.ULT(rhs,2**29)),
                 both(word >= 0,word & 7 == tag,z.LShR(word,3) & 536870911 == lhs,
                      z.LShR(word,32) == rhs)))
+    ledger.prove_sat("Numeric.Reverse","ninth_tag_corrupts_first_operand",
+        both(tag==8,lhs==0,rhs==0,(z.LShR(word,3) & 536870911)!=lhs))
     ledger.prove_sat("Numeric.Reverse","out_of_range_first_operand_corrupts_second",
         both(lhs == 2**29,rhs == 0,tag == 2,z.LShR(word,32)!=rhs))
     adj = z.Array("st_adj", z.IntSort(), z.RealSort())
@@ -513,6 +536,8 @@ def run_all(ledger):
         return z.Store(vec, idx, vec[idx]+amount)
     left = k*vals[j]
     reference = accumulate(accumulate(adj,i,left),j,k*vals[i])
+    law("Numeric.Reverse","literal_left_omits_only_the_constant",
+        implies(both(i!=j,n!=i),accumulate(adj,j,k*vals[i])[n]==reference[n]))
     square = z.Store(adj,i,(adj[i]+left)+left)
     law("Numeric.Reverse","aliasing_square_keeps_both_edges",
         implies(i==j, square==reference))

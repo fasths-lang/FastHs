@@ -119,3 +119,42 @@ def run_all(ledger):
     ledger.prove_valid(name, "bytes_fit", z.Implies(z.And(count >= 0, count <= (2**63-1)//8),
                                                    z.And(8*count >= 0, 8*count < 2**63)),
                        logic="QF_LIA")
+    # One induction step for accumulation, including the final carry in the
+    # adjacent-slice schedule and a repeated input of a matrix product.
+    left, right, old, carry = z.Reals("loop_left loop_right loop_old loop_carry")
+    ledger.prove_valid(name, "slice_overlap_transpose",
+                       dx * (old + left) + dy * right ==
+                       dx * old + (dx * left + dy * right), logic="QF_NRA", som=True)
+    ledger.prove_valid(name, "constant_edge_has_zero_direction",
+                       seed * (dx * y + x * 0) == (seed * y) * dx,
+                       logic="QF_NRA", som=True)
+    ledger.prove_valid(name, "gemm_column_pullback",
+                       seed * (dx * y + x * dy + db) + carry ==
+                       (seed * y) * dx + (seed * x) * dy + seed * db + carry,
+                       logic="QF_NRA", som=True)
+    ledger.prove_valid(name, "gemm_shared_input",
+                       seed * (dx * x + x * dx) == (seed * x + seed * x) * dx,
+                       logic="QF_NRA", som=True)
+    # Establish bounds for indexed reads, final carry writes and row/column broadcasts.
+    width, rows, row, col, start, length, size, lane = z.Ints(
+        "loop_width loop_rows loop_row loop_col loop_start loop_length loop_size loop_lane")
+    ledger.prove_valid(name, "view_index",
+                       z.Implies(z.And(0 <= start, start + length <= size, 0 <= lane, lane < length),
+                                 z.And(0 <= lane + start, lane + start < size)), logic="QF_LIA")
+    ledger.prove_valid(name, "matrix_index",
+                       z.Implies(z.And(width > 0, rows > 0, row >= 0, row < rows, col >= 0, col < width),
+                                 z.And(0 <= row * width + col, row * width + col < rows * width)),
+                       logic="QF_NIA")
+    ledger.prove_valid(name, "adjacent_write_once",
+                       z.Implies(z.And(0 < length, size == length + 1, 0 <= lane, lane < size),
+                                 z.Xor(lane < length, lane == length)), logic="QF_LIA")
+    # An omitted carry is detectable even if a particular test direction is zero.
+    ledger.prove_sat(name, "detect_missing_slice_carry", dx * old != 0, logic="QF_NRA")
+    lhs, rhs, tag = z.BitVecs("packed_lhs packed_rhs packed_tag", 64)
+    packed = tag + (lhs << 3) + (rhs << 32)
+    ledger.prove_valid(name, "packed_reverse_identity",
+                       z.Implies(z.And(z.ULT(lhs, 1 << 29), z.ULT(rhs, 1 << 29),
+                                       z.Or(tag == 6, z.And(tag == 7, lhs == rhs))),
+                                 z.And((packed & 7) == tag,
+                                       (z.LShR(packed, 3) & ((1 << 29)-1)) == lhs,
+                                       (packed >> 32) == rhs)), logic="QF_BV")

@@ -133,3 +133,62 @@ and equality under uninterpreted word operations for fixed schedules.
 These checks cover the documented rules and fixtures. They do not prove
 every graph or target. The transformation is a separate staging pass and
 leaves the compiler's MIR passes and LLVM generator unchanged.
+
+## Fixed-domain reverse loops
+
+Use the [loop planner](../tools/ad/loops.py) for a sum of pointwise terms
+over a vector or rectangular matrix. It stages a pure FastHs source module
+with one gradient function. It does not change the scalar entry points,
+their resource certificates, or their expansion limit.
+
+```sh
+python3 -B tools/ad/loops.py qa/ad/Adjacent.json build/Gradient.hs
+python3 -B qa/ad/test_loops.py -v
+```
+
+Pass one `V.Vector Double` per input or parameter in declaration order.
+Matrices use row-major storage. The output pair holds the scalar loss and
+the concatenated partials of the active inputs in declaration order.
+The JSON manifest gives zero-based offsets by node index. Shape mismatches
+and non-finite arguments, loss or gradients fail at run time. Graph errors
+are rejected before creating the destination.
+
+The graph uses the same topological array convention as the scalar driver.
+
+* `input` is active and `parameter` supplies runtime values held fixed
+  during differentiation. A scalar `const` carries shape `[]` and a singleton list.
+* `slice` takes a vector input index, first element and positive length.
+  Two views with stride one, offsets zero and one and exactly one element
+  of overlap between consecutive terms need just one rolling adjoint.
+  More general fan-out adds into the result in increasing lane order.
+* `add`, `sub`, `mul` and `neg` share scalar intermediates within each lane.
+  Inputs and scalars can broadcast to the reduction domain.
+* One optional `matmul` takes two input matrices, possibly the same one.
+  Its factors cannot also be pointwise operands. End with `sum`, optionally
+  multiplied by a scalar constant. Every stage must reach the loss.
+* The staged graph admits up to 128 nodes, 16 arguments, rank two, positive
+  extents, at most 2^20 elements per tensor and 2^20 total input elements.
+  The host bounds the estimated lane and contraction work before emission.
+
+The default schedule keeps one lane live for pointwise work. For a product
+it uses `Data.Matrix.multiply` including its ordered SIMD kernels and computes
+only active transpose products. `--policy store` requires the dense matrix
+payloads to fit the 2^20-word planning budget. The automatic plan falls
+back to lane-by-lane contraction above that limit. `--policy recompute`
+separates the primal and pullback sweeps, retains only the inputs and loss,
+and recomputes each dot product on demand. This exchanges computation for
+storage. The reported saved words count logical matrix payloads and exclude
+the result, inputs, runtime headers, captures and alignment.
+
+Build the vector caller with the current library region profile
+(`--legacy-regions`) and a bounded enclosing `withRegion`. The compiler
+cannot currently certify the dynamic list allocations with `MaxRegion`.
+The estimates are not stack or allocation certificates. The loop path
+retains each repeated edge and uses ordered binary64 operations. Reduction
+order can differ from a scalar tape, in particular for overlapping views
+and broadcast gradients. Compare general floating-point results with a
+numerical tolerance. The [native tests](../qa/ad/test_loops.py) also
+check exact dyadic fixtures, primal and derivative overflow, shape errors,
+adjoints of shared operands and the Hessian-vector path. Z3 checks the
+local real identities, address bounds and packed tags. The full source
+generator is not formally verified.
