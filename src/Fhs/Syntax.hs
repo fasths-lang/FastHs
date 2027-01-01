@@ -228,15 +228,53 @@ data PType
 
 -- Only the row parser can introduce the internal '$' names. The list
 -- order is also the bit order used by the effect checker.
+effectMaxLabels :: Int
+effectMaxLabels = 60
+
 effectLabelNames :: [Str]
 effectLabelNames =
   ["Console", "FileSystem", "Network", "Clock", "Random", "Process", "Environment", "Foreign", "State"]
 
-effectLabelBit :: Str -> Int
-effectLabelBit name =
+validEffectLabels :: [Str] -> Bool
+validEffectLabels names =
+  let count = length names
+      validName s = not (strNull s) && isUpper (strAt s 0) && not (strStartsWith "$" s)
+      unique [] _ = True
+      unique (x:xs) seen = not (elemStr x seen) && unique xs (x : seen)
+  in count > 0 && count <= effectMaxLabels && all validName names && unique names []
+
+effectMaskFor :: [Str] -> Int
+effectMaskFor names =
+  if not (validEffectLabels names) then 0
+  else shlI 1 (length names) - 1
+
+effectAllMask :: Int
+effectAllMask =
+  case effectLabelNames of
+    [_,_,_,_,_,_,_,_,_] -> 511
+    names -> effectMaskFor names
+
+effectLabelBitIn :: [Str] -> Str -> Int
+effectLabelBitIn names name =
   let go _ [] = 0
       go bit (x:xs) = if strEq x name then bit else go (bit + bit) xs
-  in go 1 effectLabelNames
+  in go 1 names
+
+effectLabelBit :: Str -> Int
+effectLabelBit name = effectLabelBitIn effectLabelNames name
+
+effectNamesInMask :: [Str] -> Int -> [Str]
+effectNamesInMask names mask =
+  if mask < 0 then []
+  else filter (\s -> andI mask (effectLabelBitIn names s) /= 0) names
+
+isRowPredName :: Str -> Bool
+isRowPredName nm = strEq nm "$Subset" || strEq nm "$Has" || strEq nm "$Lacks"
+
+isEffectRowPType :: PType -> Bool
+isEffectRowPType (PTCon _ (QName Nothing "$Row")) = True
+isEffectRowPType (PTApp _ a _) = isEffectRowPType a
+isEffectRowPType _ = False
 
 data Pat
   = PWild SLoc
@@ -362,17 +400,24 @@ ptypeLoc (PTForall l _ _ _) = l
 -- Compact AST dumper for --dump-ast
 showEffectRow :: PType -> Str
 showEffectRow (PTVar _ v) = v
+showEffectRow (PTApp _ (PTCon _ (QName Nothing "$RowAlias")) inner) = showPType inner
+showEffectRow (PTApp _ (PTCon _ (QName Nothing "$RowMember")) inner) = showPType inner
 showEffectRow row =
   let go (PTApp _ prefix (PTVar _ v)) acc = go prefix (v : acc)
+      go (PTApp _ prefix (PTApp _ (PTCon _ (QName Nothing "$RowMember")) inner)) acc = go prefix (showPType inner : acc)
       go (PTApp _ prefix (PTCon _ q)) acc = go prefix (strDrop 1 (qnameBase q) : acc)
       go _ acc = strConcat ["[", strJoin ", " acc, "]"]
   in go row []
 
 showPType :: PType -> Str
 showPType (PTVar _ v)    = v
+showPType (PTCon _ (QName Nothing "$Row")) = "[]"
 showPType (PTCon _ q)    = showQName q
+showPType (PTApp _ (PTCon _ (QName Nothing "$RowAlias")) inner) = showPType inner
+showPType (PTApp _ (PTCon _ (QName Nothing "$RowMember")) inner) = showPType inner
 showPType (PTApp _ (PTApp _ (PTCon _ (QName Nothing c)) row) t) | strEq c "$Effect" =
   strConcat ["(Effect ", showEffectRow row, " ", showPType t, ")"]
+showPType t@(PTApp _ _ _) | isEffectRowPType t = showEffectRow t
 showPType (PTApp _ (PTApp _ (PTTag _ (QName Nothing ":")) a) b) =
   strConcat ["(",showPType a," : ",showPType b,")"]
 showPType (PTApp _ (PTApp _ (PTTag _ (QName Nothing ",")) a) b) =
@@ -475,7 +520,16 @@ showDeriving ds = strConcat [" deriving (", strJoin ", " (map (\(_, q) -> showQN
 
 showContext :: [PConstraint] -> Str
 showContext [] = ""
-showContext cs = strConcat ["(", strJoin ", " (map (\(PConstraint _ q ts) -> strConcat [showQName q, " ", strJoin " " (map showPType ts)]) cs), ") => "]
+showContext cs =
+  let showOne (PConstraint _ (QName Nothing "$Subset") [r1, r2]) =
+        strConcat ["Subset ", showEffectRow r1, " ", showEffectRow r2]
+      showOne (PConstraint _ (QName Nothing "$Has") [PTCon _ lbl, r]) =
+        strConcat ["Has ", strDrop 1 (qnameBase lbl), " ", showEffectRow r]
+      showOne (PConstraint _ (QName Nothing "$Lacks") [PTCon _ lbl, r]) =
+        strConcat ["Lacks ", strDrop 1 (qnameBase lbl), " ", showEffectRow r]
+      showOne (PConstraint _ q ts) =
+        strConcat [showQName q, " ", strJoin " " (map showPType ts)]
+  in strConcat ["(", strJoin ", " (map showOne cs), ") => "]
 
 showMembers :: [Decl] -> Str
 showMembers ds = strConcat [" where { ", strJoin "; " (map showDeclSummary ds), " }"]

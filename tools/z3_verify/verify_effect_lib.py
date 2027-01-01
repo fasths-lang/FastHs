@@ -112,11 +112,27 @@ import Fhs.EffectLib
 import qualified System.CPU as CPU
 import qualified System.Time as Time
 
+probeContractMask :: Int -> Int -> Int
+probeContractMask kind m =
+  let c = if kind == 0 then LibraryUnclassified
+          else if kind == 1 then LibraryFixed m
+          else LibraryPolymorphic m
+  in contractEffectMask c
+
+probeContractPoly :: Int -> Int -> Bool
+probeContractPoly kind m =
+  let c = if kind == 0 then LibraryUnclassified
+          else if kind == 1 then LibraryFixed m
+          else LibraryPolymorphic m
+  in contractRowPolymorphic c
+
 main :: IO ()
 main = withRegion 65536 $ do
   names <- getArgs
   printInt (libraryEffectMask (head names))
   print (libraryRowPolymorphic (head names))
+  printInt (probeContractMask 1 512)
+  print (probeContractPoly 1 512)
   CPU.current >>= printInt
   Time.getTime >>= printInt
 """, flags=("-O0", "--mir-passes=none"), name="LibraryEffectProbe", extra_include=("src",))
@@ -187,6 +203,19 @@ main = withRegion 65536 $ do
         ledger.prove_valid(module, "library_effect_" + wrapper + "_one_sample",
                            z3.And(ok, calls[0], z3.Not(cut), result == word),
                            detail="Compiled wrapper. Preserves one sample from " + target)
+
+    # Prove callback propagation is completely separate from capability mask bits
+    # for all 64-bit masks, specifically including bit 9 (512) and 10-bit 1023.
+    kind_v, mask_v = z3.BitVecs("lib_contract_kind lib_contract_mask", 64)
+    ok_cm, cm_val, cut_cm, _ = ex.call(ex.find_function("LibraryEffectProbe_probeContractMask"), [kind_v, mask_v])
+    ok_cp, cp_val, cut_cp, _ = ex.call(ex.find_function("LibraryEffectProbe_probeContractPoly"), [kind_v, mask_v])
+    want_cm = z3.If(kind_v == 0, z3.BitVecVal(-1, 64), mask_v)
+    want_cp = z3.And(kind_v != 0, kind_v != 1)
+    ledger.prove_valid("Fhs.EffectLib", "effect_ir_tenth_capability_not_polymorphic",
+                       z3.And(ok_cm, ok_cp, z3.Not(cut_cm), z3.Not(cut_cp),
+                              cm_val == want_cm, cp_val == want_cp),
+                       detail="Compiled LLVM for LibraryContract projections over all 64-bit masks "
+                              "(including bit 9 = 512 and 1023). LibraryFixed never enables callback propagation.")
 
     check_wrapper("System.CPU", "current", "fhs_cpu_current", False)
     check_wrapper("System.Time", "getTime", ex.find_function("System_Time_getEpochNs"), True)

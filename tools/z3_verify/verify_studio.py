@@ -16,8 +16,8 @@ def primitive(ledger):
         return (ROOT / "src" / "Fhs" / (name + ".hs")).read_text()
 
     spec, mir = source("Spec"), source("MirCheck")
-    effect = source("EffectPrim").split("runtimeMask p\n  |", 1)[1]
-    mask = [int(block.split(" = ", 1)[1].split()[0])
+    effect = source("EffectPrim").split("runtimeEffect p\n  |", 1)[1]
+    mask = [int(block.split(" = PrimKnown ", 1)[1].split()[0])
             for block in effect.split("\n  |") if 'namedOperation p "fast.mediaKernel"' in block]
     require(mask == [0], "media operation requires exact, unique local mask")
     signature = re.findall(r'strEq p "fast.mediaKernel" then Just \(\[([^]]+)\], (\w+)\)', mir)
@@ -57,7 +57,7 @@ def primitive(ledger):
     mutable = "fast.mediaInto"
     require(supported.count(mutable) == 1 and mutable not in allocated + allocated_mir,
             "in-place operation must not return region storage")
-    state = [int(block.split(" = ", 1)[1].split()[0])
+    state = [int(block.split(" = PrimKnown ", 1)[1].split()[0])
              for block in effect.split("\n  |") if 'namedOperation p "fast.mediaInto"' in block]
     require(state == [256], "mutable operation requires State")
     ledger.prove_valid("Fhs.EffectPrim", "media_into_needs_state",

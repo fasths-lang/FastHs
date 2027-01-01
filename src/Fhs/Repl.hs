@@ -110,8 +110,9 @@ prettyTyPrec vm prec ty =
          wrap 1 (strConcat [prettyTyPrec vm 1 a, " ", prettyTyPrec vm 2 b])
        TCon "$Effect" [row, a] ->
          wrap 1 (strConcat ["Effect ", prettyTyPrec vm 2 row, " ", prettyTyPrec vm 2 a])
+       TCon "$NamedRow" [TCon nm [], _] -> stripCommonPrefix nm
        TCon "$Row" members ->
-         let member (TCon name []) = strDrop 1 name
+         let member (TCon name []) = if strStartsWith "$" name then strDrop 1 name else stripCommonPrefix name
              member t = prettyTyPrec vm 0 t
          in strConcat ["[", strJoin ", " (map member members), "]"]
        TCon c args ->
@@ -141,6 +142,14 @@ prettyPredWith vm (IsIn cls tys) =
     case tys of
       [a, b] -> strConcat [prettyTyPrec vm 1 a, " ~ ", prettyTyPrec vm 1 b]
       _      -> strConcat ["(~) ", strJoin " " (map (prettyTyPrec vm 2) tys)]
+  else if strEq cls "$Subset" then
+    case tys of
+      [a, b] -> strConcat ["Subset ", prettyTyPrec vm 2 a, " ", prettyTyPrec vm 2 b]
+      _      -> strConcat ["Subset ", strJoin " " (map (prettyTyPrec vm 2) tys)]
+  else if strEq cls "$Has" || strEq cls "$Lacks" then
+    case tys of
+      [TCon lbl [], r] -> strConcat [strDrop 1 cls, " ", strDrop 1 lbl, " ", prettyTyPrec vm 2 r]
+      _                -> strConcat [strDrop 1 cls, " ", strJoin " " (map (prettyTyPrec vm 2) tys)]
   else
     strConcat [stripCommonPrefix cls, " ", strJoin " " (map (prettyTyPrec vm 2) tys)]
 

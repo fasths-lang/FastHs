@@ -53,7 +53,22 @@ tyUnit  = TCon tyConUnit []
 tyWorld = TCon tyConWorld []
 tyStr   = TCon tyConStr []
 
+isRowTy :: Ty -> Bool
+isRowTy (TCon "$Row" _) = True
+isRowTy (TCon "$NamedRow" _) = True
+isRowTy _ = False
+
+unwrapNamedRow :: Ty -> Ty
+unwrapNamedRow (TCon "$NamedRow" [_, inner]) = unwrapNamedRow inner
+unwrapNamedRow t = t
+
+rowAliasName :: Ty -> Maybe Str
+rowAliasName (TCon "$NamedRow" [TCon nm [], _]) = Just nm
+rowAliasName _ = Nothing
+
 tyEq :: Ty -> Ty -> Bool
+tyEq (TCon "$NamedRow" [_, a]) b = tyEq a b
+tyEq a (TCon "$NamedRow" [_, b]) = tyEq a b
 tyEq (TCon c1 as1) (TCon c2 as2) = strEq c1 c2 && tyListEq as1 as2
 tyEq (TFun a1 b1)  (TFun a2 b2)  = tyEq a1 a2 && tyEq b1 b2
 tyEq (TApp a1 b1)  (TApp a2 b2)  = tyEq a1 a2 && tyEq b1 b2
@@ -68,6 +83,9 @@ tyListEq _      _      = False
 
 showTy :: Ty -> Str
 showTy (TCon "$Effect" [row, a]) = strConcat ["(Effect ", showTy row, " ", showTy a, ")"]
+showTy (TCon "$NamedRow" [TCon nm [], _]) = nm
+showTy (TCon "$RowAlias" [t]) = showTy t
+showTy (TCon "$RowMember" [t]) = showTy t
 showTy (TCon "$Row" xs) = strConcat ["[", strJoin ", " (map showRowMember xs), "]"]
 showTy (TCon c [])   = c
 showTy (TCon c args) = strConcat ["(", c, strConcat (map (\a -> strAppend " " (showTy a)) args), ")"]
@@ -77,7 +95,7 @@ showTy (TVar v)      = v
 showTy (TMeta n)     = strAppend "?m" (showInt n)
 
 showRowMember :: Ty -> Str
-showRowMember (TCon c []) = strDrop 1 c
+showRowMember (TCon c []) = if strStartsWith "$" c then strDrop 1 c else c
 showRowMember t = showTy t
 
 -- IO is the runtime shape, not the identity of an effect. The row
@@ -95,18 +113,36 @@ hasAction (TFun a b) = hasAction a || hasAction b
 hasAction (TApp a b) = hasAction a || hasAction b
 hasAction _ = False
 
-rowBits :: Ty -> Int
-rowBits (TCon "$Row" xs) = foldl (\n x -> orI n (rowBits x)) 0 xs
-rowBits (TCon label []) = effectLabelBit (strDrop 1 label)
-rowBits _ = 0
+data ActionCap
+  = CapKnown Int
+  | CapUnrestricted
 
-actionMask :: Ty -> Int
+rowBitsIn :: [Str] -> Ty -> Int
+rowBitsIn names (TCon "$NamedRow" [_, inner]) = rowBitsIn names inner
+rowBitsIn names (TCon "$Row" xs) = foldl (\n x -> orI n (rowBitsIn names x)) 0 xs
+rowBitsIn names (TCon label []) =
+  if strStartsWith "$" label then effectLabelBitIn names (strDrop 1 label) else 0
+rowBitsIn _ _ = 0
+
+rowBits :: Ty -> Int
+rowBits = rowBitsIn effectLabelNames
+
+hasTopTy :: Ty -> Bool
+hasTopTy (TCon "$Top" []) = True
+hasTopTy (TCon _ ts) = any hasTopTy ts
+hasTopTy (TFun a b) = hasTopTy a || hasTopTy b
+hasTopTy (TApp a b) = hasTopTy a || hasTopTy b
+hasTopTy _ = False
+
+actionMask :: Ty -> ActionCap
 actionMask (TFun _ res) = actionMask res
 actionMask (TCon "$Effect" [row, _]) =
-  if null (freeTyVarsTy row) && null (freeMetasTy row) then rowBits row else 511
-actionMask (TCon "FastPrelude.IO" _) = 511
-actionMask (TCon _ _) = 0
-actionMask _ = 511
+  if null (freeTyVarsTy row) && null (freeMetasTy row) && not (hasTopTy row)
+  then CapKnown (rowBits row)
+  else CapUnrestricted
+actionMask (TCon "FastPrelude.IO" _) = CapUnrestricted
+actionMask (TCon _ _) = CapKnown 0
+actionMask _ = CapUnrestricted
 
 tyArrows :: Ty -> ([Ty], Ty)
 tyArrows (TFun a b) =
@@ -220,6 +256,20 @@ expandTy loc env ty0 =
                       res -> res
                TVar v   -> TVar v
                TMeta n  -> TMeta n
+               TCon "$RowAlias" [inner] ->
+                 let inner' = go depth inner
+                 in case inner' of
+                      TCon "$Row" _ -> inner'
+                      TCon "$NamedRow" _ -> inner'
+                      TVar _ -> inner'
+                      TMeta _ -> inner'
+                      _ -> TCon "$RowAlias" [inner']
+               TCon "$RowMember" [inner] ->
+                 let inner' = go depth inner
+                 in case inner' of
+                      TCon "$Row" _ -> inner'
+                      TCon "$NamedRow" _ -> inner'
+                      _ -> TCon "$RowMember" [inner']
                TCon c args ->
                  let args' = map (go depth) args
                  in case smLookup c (teSyns env) of
@@ -230,7 +280,10 @@ expandTy loc env ty0 =
                            else
                              let (used, extra) = splitAt n args'
                                  inst = substTy (zip params used) rhs
-                             in go (depth + 1) (foldl mkTApp inst extra)
+                                 res = go (depth + 1) (foldl mkTApp inst extra)
+                             in if null params && null extra && isRowTy res
+                                then TCon "$NamedRow" [TCon c [], unwrapNamedRow res]
+                                else res
                       Nothing -> TCon c args'
   in go 0 ty0
 
@@ -264,7 +317,20 @@ isRepFunTy te ty = isFunTy (unwrapRepTy te ty)
 data Pred = IsIn Str [Ty]
 data Scheme = Scheme [Str] [Pred] Ty
 
+isRowPred :: Pred -> Bool
+isRowPred (IsIn cls _) = isRowPredName cls
+
+splitRowPreds :: [Pred] -> ([Pred], [Pred])
+splitRowPreds ps =
+  let go [] rs cs = (reverse rs, reverse cs)
+      go (p:rest) rs cs =
+        if isRowPred p then go rest (p:rs) cs else go rest rs (p:cs)
+  in go ps [] []
+
 showPred :: Pred -> Str
+showPred (IsIn "$Subset" [r1, r2]) = strConcat ["Subset ", showTy r1, " ", showTy r2]
+showPred (IsIn "$Has" [lbl, r]) = strConcat ["Has ", showRowMember lbl, " ", showTy r]
+showPred (IsIn "$Lacks" [lbl, r]) = strConcat ["Lacks ", showRowMember lbl, " ", showTy r]
 showPred (IsIn cls tys) = strConcat [cls, " ", strJoin " " (map showTy tys)]
 
 predEq :: Pred -> Pred -> Bool

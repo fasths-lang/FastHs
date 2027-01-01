@@ -334,6 +334,11 @@ parseTypeDecl loc (Token _ (TkVar "family") : Token _ (TkCon name) : ts) =
 parseTypeDecl loc (Token _ (TkCon nm) : r) =
   let (vs, r1) = parseTyVars r []
   in case r1 of
+       (Token _ TkDColon : Token _ (TkCon k) : Token _ TkEq : r2) | strEq k "Row" ->
+         let (row, r3) = parseEffectRowDecl r2
+         in (DType loc nm vs row, r3)
+       (Token _ TkDColon : Token kl _ : _) ->
+         dieLoc kl "type synonym kind signature only supports ':: Row'"
        (Token _ TkEq : r2) ->
          let (ty, r3) = parseType r2
          in (DType loc nm vs ty, r3)
@@ -973,6 +978,18 @@ isParenContext (Token _ TkLParen : r0) =
 isParenContext _ = False
 
 parseOneConstraint :: [Token] -> (PConstraint, [Token])
+parseOneConstraint (Token loc (TkCon "Subset") : r) =
+  let (r1, ts1) = parseEffectRow r
+      (r2, ts2) = parseEffectRow ts1
+  in (PConstraint loc (QName Nothing "$Subset") [r1, r2], ts2)
+parseOneConstraint (Token loc (TkCon "Has") : r) =
+  let (lbl, ts1) = parseEffectLabel r
+      (row, ts2) = parseEffectRow ts1
+  in (PConstraint loc (QName Nothing "$Has") [lbl, row], ts2)
+parseOneConstraint (Token loc (TkCon "Lacks") : r) =
+  let (lbl, ts1) = parseEffectLabel r
+      (row, ts2) = parseEffectRow ts1
+  in (PConstraint loc (QName Nothing "$Lacks") [lbl, row], ts2)
 parseOneConstraint ts =
   let (t1, r1) = parseType ts
   in case r1 of
@@ -1105,36 +1122,89 @@ parseTypeApp ts =
   let (t0, ts1) = parseTypeAtom ts
   in parseTypeAppRest t0 ts1
 
--- An effect row has its own grammar in the first argument of Effect.
+-- An effect row has its own grammar in the first argument of Effect,
+-- in row predicates (Subset/Has/Lacks), and in `type Name :: Row = ...`.
 -- Keep ordinary [t], list constructors and user types such as Clock
--- unchanged everywhere else. Canonicalize before type synonym expansion.
+-- unchanged everywhere else. Canonicalize built-in labels before expansion.
+parseEffectLabel :: [Token] -> (PType, [Token])
+parseEffectLabel (Token l (TkCon name) : rest) =
+  if effectLabelBit name /= 0
+  then (PTCon l (QName Nothing (strAppend "$" name)), rest)
+  else dieLoc l (strAppend "unknown effect label: " name)
+parseEffectLabel ts = parseErr ts "expected an effect capability label"
+
+parseEffectRowDecl :: [Token] -> (PType, [Token])
+parseEffectRowDecl ts =
+  let (row, rest) = parseEffectRow ts
+      l = ptypeLoc row
+  in case row of
+       PTCon _ (QName Nothing "$Row") -> (row, rest)
+       PTApp _ _ _ | isEffectRowPType row -> (row, rest)
+       PTApp _ (PTCon _ (QName Nothing "$RowAlias")) _ -> (row, rest)
+       _ -> (PTApp l (PTCon l (QName Nothing "$Row")) row, rest)
+
 parseEffectRow :: [Token] -> (PType, [Token])
 parseEffectRow (Token loc (TkVar v) : rest) | isLower (strAt v 0) = (PTVar loc v, rest)
+parseEffectRow (Token loc (TkCon name) : rest) | not (strEq name "Effect") =
+  (PTApp loc (PTCon loc (QName Nothing "$RowAlias")) (PTCon loc (QName Nothing name)), rest)
+parseEffectRow (Token loc (TkQCon m name) : rest) =
+  (PTApp loc (PTCon loc (QName Nothing "$RowAlias")) (PTCon loc (QName (Just m) name)), rest)
+parseEffectRow (Token loc TkLParen : ts) =
+  let parseArgs acc (Token _ TkRParen : rest) = (acc, rest)
+      parseArgs acc more =
+        let (arg, after) = parseEffectRow more
+        in parseArgs (PTApp (ptypeLoc arg) acc arg) after
+  in case ts of
+       Token l (TkCon name) : rest | not (strEq name "Effect") ->
+         let (applied, after) = parseArgs (PTCon l (QName Nothing name)) rest
+         in (PTApp loc (PTCon loc (QName Nothing "$RowAlias")) applied, after)
+       Token l (TkQCon m name) : rest ->
+         let (applied, after) = parseArgs (PTCon l (QName (Just m) name)) rest
+         in (PTApp loc (PTCon loc (QName Nothing "$RowAlias")) applied, after)
+       _ ->
+         let (inner, rest) = parseEffectRow ts
+         in (inner, expectRParen rest)
 parseEffectRow (Token loc TkLBrack : ts) =
   let empty = PTCon loc (QName Nothing "$Row")
-      finish mask tailVar rest =
-        let add prefix (idx, name) =
-              if andI mask (shlI 1 idx) == 0 then prefix
-              else PTApp loc prefix (PTCon loc (QName Nothing (strAppend "$" name)))
-            row = foldl add empty (zipIdx effectLabelNames)
+      finish mask refs tailVar rest =
+        let add prefix name =
+              PTApp loc prefix (PTCon loc (QName Nothing (strAppend "$" name)))
+            addRef prefix ref =
+              PTApp (ptypeLoc ref) prefix (PTApp (ptypeLoc ref) (PTCon (ptypeLoc ref) (QName Nothing "$RowMember")) ref)
+            row0 = foldl add empty (effectNamesInMask effectLabelNames mask)
+            row1 = foldl addRef row0 (reverse refs)
         in case tailVar of
-             Nothing -> (row, rest)
-             Just t -> (if mask == 0 then t else PTApp loc row t, rest)
-      step mask (Token l (TkCon name) : more) =
+             Nothing -> (row1, rest)
+             Just t -> (if mask == 0 && null refs then t else PTApp loc row1 t, rest)
+      step mask refs (Token l (TkCon name) : more) =
         let bit = effectLabelBit name
-            mask1 = orI mask bit
-        in if bit == 0 then dieLoc l (strAppend "unknown effect label: " name)
-           else case more of
-                  Token _ TkComma : r -> step mask1 r
-                  Token _ TkRBrack : r -> finish mask1 Nothing r
+        in if bit /= 0 then
+             let mask1 = orI mask bit
+             in case more of
+                  Token _ TkComma : r -> step mask1 refs r
+                  Token _ TkRBrack : r -> finish mask1 refs Nothing r
                   _ -> parseErr more "expected ',' or ']' in effect row"
-      step mask (Token l (TkVar v) : Token _ TkRBrack : r) | isLower (strAt v 0) =
-        finish mask (Just (PTVar l v)) r
-      step _ (Token l (TkVar _) : _) = dieLoc l "expected a single lowercase row variable at the end of the effect row"
-      step _ rest = parseErr rest "expected an effect label or final row variable"
+           else if strEq name "Effect" then
+             dieLoc l "unknown effect label: Effect"
+           else
+             let ref = PTCon l (QName Nothing name)
+             in case more of
+                  Token _ TkComma : r -> step mask (ref : refs) r
+                  Token _ TkRBrack : r -> finish mask (ref : refs) Nothing r
+                  _ -> parseErr more "expected ',' or ']' in effect row"
+      step mask refs (Token l (TkQCon m name) : more) =
+        let ref = PTCon l (QName (Just m) name)
+        in case more of
+             Token _ TkComma : r -> step mask (ref : refs) r
+             Token _ TkRBrack : r -> finish mask (ref : refs) Nothing r
+             _ -> parseErr more "expected ',' or ']' in effect row"
+      step mask refs (Token l (TkVar v) : Token _ TkRBrack : r) | isLower (strAt v 0) =
+        finish mask refs (Just (PTVar l v)) r
+      step _ _ (Token l (TkVar _) : _) = dieLoc l "expected a single lowercase row variable at the end of the effect row"
+      step _ _ rest = parseErr rest "expected an effect label or final row variable"
   in case ts of
        Token _ TkRBrack : r -> (empty, r)
-       _ -> step 0 ts
+       _ -> step 0 [] ts
 parseEffectRow ts = parseErr ts "expected an effect row '[...]' or a lowercase row variable"
 
 parseTypeAppRest :: PType -> [Token] -> (PType, [Token])

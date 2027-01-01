@@ -139,6 +139,24 @@ inferTyKind loc kmap venv ty st =
           (kRes, st3) = freshKMeta st2
           st4         = unifyKindAt loc ka (KArr kb kRes) st3
       in (kRes, st4)
+    TCon "$NamedRow" [_, inner] ->
+      let (kt, s1) = inferTyKind loc kmap venv inner st
+      in (KRow, unifyKindAt loc kt KRow s1)
+    TCon "$RowAlias" [inner] ->
+      let (kt, KindState ks n) = inferTyKind loc kmap venv inner st
+      in case unifyKind kt KRow ks of
+           Right ks1 -> (KRow, KindState ks1 n)
+           Left msg -> dieLoc loc (strConcat ["kind mismatch: expected an effect row, got ",
+                                              showKind (applyKindSubst ks kt), " (", msg, ")"])
+    TCon "$RowMember" [inner] ->
+      case inner of
+        TCon c [] -> dieLoc loc (strAppend "unknown effect label: " (unqualName c))
+        _ ->
+          let (kt, KindState ks n) = inferTyKind loc kmap venv inner st
+          in case unifyKind kt KRow ks of
+               Right ks1 -> (KRow, KindState ks1 n)
+               Left msg -> dieLoc loc (strConcat ["kind mismatch: expected an effect row, got ",
+                                                  showKind (applyKindSubst ks kt), " (", msg, ")"])
     TCon c entries | strEq c "$Row" ->
       let member s (TCon tag []) | strStartsWith "$" tag && effectLabelBit (strDrop 1 tag) /= 0 = s
           member s tailTy =
@@ -157,7 +175,21 @@ inferTyKind loc kmap venv ty st =
 
 checkPredKind :: SLoc -> StrMap Kind -> StrMap [Kind] -> [(Str, Kind)] -> Pred -> KindState -> KindState
 checkPredKind loc kmap clsKs venv (IsIn cls tys) st =
-  if any (\t -> elemStr "$Effect" (collectTConNames t)) tys
+  if strEq cls "$Subset" then
+    case tys of
+      [r1, r2] ->
+        let (k1, st1) = inferTyKind loc kmap venv r1 st
+            st2 = unifyKindAt loc k1 KRow st1
+            (k2, st3) = inferTyKind loc kmap venv r2 st2
+        in unifyKindAt loc k2 KRow st3
+      _ -> dieLoc loc "Subset expects two effect row arguments"
+  else if strEq cls "$Has" || strEq cls "$Lacks" then
+    case tys of
+      [TCon lbl [], r] | strStartsWith "$" lbl && effectLabelBit (strDrop 1 lbl) /= 0 ->
+        let (kr, st1) = inferTyKind loc kmap venv r st
+        in unifyKindAt loc kr KRow st1
+      _ -> dieLoc loc (strAppend (strDrop 1 cls) " expects a capability label and an effect row")
+  else if any (\t -> elemStr "$Effect" (collectTConNames t)) tys
   then dieLoc loc "Effect cannot determine a class constraint"
   else if strEq cls "~" then
     case tys of
@@ -264,6 +296,7 @@ checkKinds te ds =
             let pks = splitParamKs (length vs) (lookupTyConKind noLoc kmap0 nm)
                 venv = zip vs pks
                 dpreds = contextPredsRaw te dctx
+                _ = if any isRowPred dpreds then dieLoc dloc "row constraints are not allowed on data declarations" else ()
                 stD = foldl (\sa p -> checkPredKind dloc kmap0 cks0 venv p sa) st dpreds
                 checkField s (cloc, pt) =
                   let (qvs, qctx, innerPt) = splitForallPType pt
@@ -272,6 +305,7 @@ checkKinds te ds =
                       (kf, s1) = inferTyKind cloc kmap0 fvenv (expandTy cloc te (ptypeToTy innerPt)) s0
                       s2 = unifyKindAt cloc kf KStar s1
                       qpreds = contextPredsRaw te qctx
+                      _ = if any isRowPred qpreds then dieLoc cloc "row constraints are not allowed on data constructors" else ()
                   in foldl (\sa p -> checkPredKind cloc kmap0 cks0 fvenv p sa) s2 qpreds
                 fields = concatMap (\(ConDecl cl _ fs _ _) -> map (\(_, pt) -> (cl, pt)) fs) cs
             in foldl checkField stD fields
@@ -279,6 +313,7 @@ checkKinds te ds =
             let pks = splitParamKs (length vs) (lookupTyConKind noLoc kmap0 nm)
                 venv = zip vs pks
                 dpreds = contextPredsRaw te dctx
+                _ = if any isRowPred dpreds then dieLoc dloc "row constraints are not allowed on newtype declarations" else ()
                 stD = foldl (\sa p -> checkPredKind dloc kmap0 cks0 venv p sa) st dpreds
                 checkField s (_, pt) =
                   let (qvs, qctx, innerPt) = splitForallPType pt
@@ -287,12 +322,14 @@ checkKinds te ds =
                       (kf, s1) = inferTyKind cl kmap0 fvenv (expandTy cl te (ptypeToTy innerPt)) s0
                       s2 = unifyKindAt cl kf KStar s1
                       qpreds = contextPredsRaw te qctx
+                      _ = if any isRowPred qpreds then dieLoc cl "row constraints are not allowed on newtype constructors" else ()
                   in foldl (\sa p -> checkPredKind cl kmap0 cks0 fvenv p sa) s2 qpreds
             in foldl checkField stD fs
           DClass loc ctx cls params _ members ->
             let pks = case smLookup cls cks0 of { Just ks -> ks; Nothing -> [] }
                 venv = zip params pks
                 supPreds = contextPreds te params ctx
+                _ = if any isRowPred supPreds then dieLoc loc "row constraints are not allowed on class declarations" else ()
                 st1 = foldl (\s p -> checkPredKind loc kmap0 cks0 venv p s) st supPreds
                 checkMeth s (DSig ml _ mctx mpt) =
                   let (_, fctx, mbody) = splitForallPType mpt
@@ -352,7 +389,9 @@ checkKinds te ds =
                 -- Distinct rows must never select different dictionaries
                 -- after erasure. Inspect expanded types, including aliases.
                 usesEffect t = elemStr "$Effect" (collectTConNames t)
-                _ = if any usesEffect hdTys || any (\(IsIn _ ts) -> any usesEffect ts) preds
+                _ = if any isRowPred preds
+                    then dieLoc loc "row constraints are not allowed on instances"
+                    else if any usesEffect hdTys || any (\(IsIn _ ts) -> any usesEffect ts) preds
                     then dieLoc loc "Effect cannot determine an instance"
                     else ()
                 vs = nubStr (concatMap freeTyVarsTy hdTys ++ concatMap freeTyVarsPred preds)
@@ -362,7 +401,8 @@ checkKinds te ds =
             in foldl (\s p -> checkPredKind loc kmapZ cksZ venv p s) st2 preds
           _ -> st
       _ = foldl validateDecl (KindState imEmpty next1) ds
-      _ = foldl validateDecl (KindState imEmpty next1) (localTypeAnnotations ds)
+      locals = localTypeAnnotations ds
+      _ = foldl validateDecl (KindState imEmpty next1) locals
   in (kmapZ, cksZ)
 
 -- =========================================================================
@@ -484,6 +524,34 @@ buildClassEnv te _ ds derived =
       allDecls = ds ++ map fst derived
       _ = checkKinds te allDecls
       _ = map (checkSigAmbiguity te classes) ds
+      -- Check local signatures with contexts without re-allocating every
+      -- expression/pattern annotation across large programs.
+      checkLocalSig _ (DSig loc nms ctx pty) | not (null ctx) =
+        checkSigAmbiguity te classes (DSig loc nms ctx pty)
+      checkLocalSig _ (DClass _ _ _ _ _ ms) = foldl checkLocalSig () ms
+      checkLocalSig _ (DInstance _ _ _ _ ms) = foldl checkLocalSig () ms
+      checkLocalSig _ (DEqn _ _ _ (Rhs _ rs wh)) =
+        foldl (\_ (GuardedRhs _ gs e) -> let _ = foldl checkLocalStmt () gs in checkLocalExpr () e) (foldl checkLocalSig () wh) rs
+      checkLocalSig _ (DPatBind _ _ (Rhs _ rs wh)) =
+        foldl (\_ (GuardedRhs _ gs e) -> let _ = foldl checkLocalStmt () gs in checkLocalExpr () e) (foldl checkLocalSig () wh) rs
+      checkLocalSig _ _ = ()
+      checkLocalStmt _ (SBind _ _ e) = checkLocalExpr () e
+      checkLocalStmt _ (SLet _ bs) = foldl checkLocalSig () bs
+      checkLocalStmt _ (SExpr _ e) = checkLocalExpr () e
+      checkLocalExpr _ (ELet _ bs b) = checkLocalExpr (foldl checkLocalSig () bs) b
+      checkLocalExpr _ (EApp _ f a) = checkLocalExpr (checkLocalExpr () f) a
+      checkLocalExpr _ (ELam _ _ b) = checkLocalExpr () b
+      checkLocalExpr _ (EIf _ c a b) = checkLocalExpr (checkLocalExpr (checkLocalExpr () c) a) b
+      checkLocalExpr _ (EMultiIf _ rs) = foldl (\_ (GuardedRhs _ gs e) -> let _ = foldl checkLocalStmt () gs in checkLocalExpr () e) () rs
+      checkLocalExpr _ (ECase _ sc as) =
+        foldl (\_ (Alt _ _ rs wh) -> foldl (\_ (GuardedRhs _ gs e) -> let _ = foldl checkLocalStmt () gs in checkLocalExpr () e) (foldl checkLocalSig () wh) rs) (checkLocalExpr () sc) as
+      checkLocalExpr _ (EDo _ ss) = foldl checkLocalStmt () ss
+      checkLocalExpr _ (EParen _ e) = checkLocalExpr () e
+      checkLocalExpr _ (ESig _ e _) = checkLocalExpr () e
+      checkLocalExpr _ (ETuple _ es) = foldl checkLocalExpr () es
+      checkLocalExpr _ (EList _ es) = foldl checkLocalExpr () es
+      checkLocalExpr _ _ = ()
+      _ = foldl checkLocalSig () ds
       addOwners m (cls, ClassInfo loc _ _ _ sigs _) =
         foldl (\acc nm -> if smMember nm acc then dieLoc loc (strAppend "duplicate method: " nm)
                           else smInsert nm cls acc) m (smKeys sigs)

@@ -555,7 +555,8 @@ resolveType :: Scope -> SLoc -> QName -> QName
 -- named Console still goes through ordinary scope resolution.
 resolveType _ _ q@(QName Nothing nm)
   | not (strNull nm) && strAt nm 0 == '$'
-    && (strEq nm "$Effect" || strEq nm "$Row" || effectLabelBit (strDrop 1 nm) /= 0) = q
+    && (strEq nm "$Effect" || strEq nm "$Row" || strEq nm "$RowAlias" || strEq nm "$RowMember"
+        || effectLabelBit (strDrop 1 nm) /= 0) = q
 resolveType sc loc q@(QName Nothing nm) =
   case getTupleArity nm of
     Just _  -> QName Nothing nm
@@ -815,15 +816,21 @@ renameTopDecl sc mname pbIdx d =
       let renField (mf, t) = (case mf of { Just f -> Just (qualName mname f); Nothing -> Nothing }, renameType sc (Just vs) t)
       in ([DNewtype loc (map (renameConstraint sc) ctx) (qualName mname nm) (map (renameBinder sc loc) vs) (ConDecl cloc (qualName mname c) (map renField fts) isRec isInf) (renameDeriving sc ds)], pbIdx)
     DClass loc ctx nm vs fds members ->
-      ([DClass loc (map (renameConstraint sc) ctx) (qualName mname nm) vs fds
-          (concatMap (renameClassMember sc mname) members)], pbIdx)
+      if elemStr nm ["Subset", "Has", "Lacks"]
+      then dieLoc loc (strAppend "reserved row constraint cannot be declared as a class: " nm)
+      else ([DClass loc (map (renameConstraint sc) ctx) (qualName mname nm) vs fds
+              (concatMap (renameClassMember sc mname) members)], pbIdx)
     DInstance loc ctx q tys members ->
-      let cls = splitCanonQName (lookupScopeName loc "class" (scClasses sc) q)
-      in case qnameMod cls of
-           Just owner ->
-             ([DInstance loc (map (renameConstraint sc) ctx) cls (map (renameType sc Nothing) tys)
-                 (concatMap (renameInstanceMember sc owner) members)], pbIdx)
-           Nothing -> dieLoc loc "expected a qualified class name after renaming"
+      let reserved = case qnameMod q of { Nothing -> elemStr (qnameBase q) ["Subset", "Has", "Lacks"]; _ -> False }
+      in if reserved
+         then dieLoc loc (strAppend "row constraint cannot have instances: " (qnameBase q))
+         else
+           let cls = splitCanonQName (lookupScopeName loc "class" (scClasses sc) q)
+           in case qnameMod cls of
+                Just owner ->
+                  ([DInstance loc (map (renameConstraint sc) ctx) cls (map (renameType sc Nothing) tys)
+                      (concatMap (renameInstanceMember sc owner) members)], pbIdx)
+                Nothing -> dieLoc loc "expected a qualified class name after renaming"
     DSig loc nms ctx ty ->
       ([DSig loc (map (qualName mname) nms) (map (renameConstraint sc) ctx) (renameType sc Nothing ty)], pbIdx)
     DEqn loc nm pats rhs ->
@@ -856,6 +863,8 @@ renameConstraint :: Scope -> PConstraint -> PConstraint
 renameConstraint sc (PConstraint loc q ts) =
   if strEq (qnameBase q) "~"
   then PConstraint loc (QName Nothing "~") (map (renameType sc Nothing) ts)
+  else if isRowPredName (qnameBase q) && (case qnameMod q of { Nothing -> True; _ -> False })
+  then PConstraint loc (QName Nothing (qnameBase q)) (map (renameType sc Nothing) ts)
   else PConstraint loc (splitCanonQName (lookupScopeName loc "class" (scClasses sc) q)) (map (renameType sc Nothing) ts)
 
 renameDeriving :: Scope -> Deriving -> Deriving
@@ -1004,6 +1013,13 @@ renameType sc mAllowed pt =
           if elemStr v vs then PTVar loc v
           else dieLoc loc (strAppend "unbound type variable: " v)
     PTCon loc q     -> PTCon loc (resolveType sc loc q)
+    PTApp loc (PTCon l (QName Nothing "$RowMember")) (PTCon l2 q) ->
+      case smLookup (showQName q) (scTypes sc) of
+        Nothing -> dieLoc l2 (strAppend "unknown effect label: " (showQName q))
+        Just [] -> dieLoc l2 (strAppend "unknown effect label: " (showQName q))
+        _ -> PTApp loc (PTCon l (QName Nothing "$RowMember")) (PTCon l2 (resolveType sc l2 q))
+    PTApp loc (PTCon l (QName Nothing "$RowAlias")) inner ->
+      PTApp loc (PTCon l (QName Nothing "$RowAlias")) (renameType sc mAllowed inner)
     PTApp loc a b ->
       if smSize (scIndexRoles sc) == 0 then PTApp loc (renameType sc mAllowed a) (renameType sc mAllowed b)
       else
@@ -1029,6 +1045,8 @@ renameType sc mAllowed pt =
           renC (PConstraint cl cq cts) =
             if strEq (qnameBase cq) "~"
             then PConstraint cl (QName Nothing "~") (map (renameType sc mAllowed1) cts)
+            else if isRowPredName (qnameBase cq) && (case qnameMod cq of { Nothing -> True; _ -> False })
+            then PConstraint cl (QName Nothing (qnameBase cq)) (map (renameType sc mAllowed1) cts)
             else PConstraint cl (splitCanonQName (lookupScopeName cl "class" (scClasses sc) cq)) (map (renameType sc mAllowed1) cts)
       in PTForall loc (map (renameBinder sc loc) qvs) (map renC qctx) (renameType sc mAllowed1 body)
 

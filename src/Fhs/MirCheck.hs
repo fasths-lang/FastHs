@@ -5,11 +5,12 @@ import Fhs.Types
 import Fhs.Mir
 import Fhs.Spec (FExport(..), Memo(..), SpecKey(..), Head(..), headLoc)
 import Fhs.IntMap
-import Fhs.Syntax (effectLabelNames, effectLabelBit, qnameMod, splitCanonQName)
+import Fhs.Syntax (effectLabelNames, effectLabelBit, effectAllMask, qnameMod, splitCanonQName)
 import Fhs.Infer (CoreProg, cpTables, cpEffectSig, isTrustedLibrary)
 import Fhs.Desugar (tblFcns, tblTypeEnv)
-import Fhs.EffectLib (libraryEffectMask, libraryRowPolymorphic)
-import Fhs.EffectPrim (primEffectMask, adapterSymbolMask)
+import Fhs.EffectLib (LibraryContract(..), libraryContract)
+import Fhs.EffectPrim (PrimEffect(..), primEffect, adapterSymbolMask)
+import Fhs.Effects (actionCapWithCtx)
 
 -- =========================================================================
 -- MIR Verifier (Rules R1 - R12; runs at both -O0 and -O2)
@@ -626,10 +627,44 @@ checkEffectsFor safe mode funMap roots =
 -- R12. Recheck actual operations against the original action bounds.
 -- Keys come from the specialization memo, before names are sanitized. The
 -- two maps are ephemeral verifier data. They never enter MProg or LLVM.
--- The second table maps a trusted adapter to its logical effect, with bit
--- 9 indicating native implementation details. Zero drops adapter privileges
--- at user code, including callbacks. Unlisted internal helpers inherit.
-data MirRows = MirRows (StrMap Int) (StrMap Int)
+-- Adapter roles, native privileges and user callback resets are stored
+-- separately from the capability mask so new capabilities never alias them.
+data MirRole
+  = RoleInherit
+  | RoleUser
+  | RoleLibrary Int
+  | RoleNative Int
+
+data MirContext
+  = CtxUser
+  | CtxLibrary Int
+  | CtxNative Int
+
+data ContextStep
+  = StepDenied Int
+  | StepOkUser
+  | StepOkLibrary Int
+  | StepOkNative Int
+
+stepContext :: MirContext -> ContextStep
+stepContext CtxUser = StepOkUser
+stepContext (CtxLibrary t) = StepOkLibrary t
+stepContext (CtxNative t) = StepOkNative t
+
+data MirRows = MirRows (StrMap ActionCap) (StrMap MirRole)
+
+mirContextEq :: MirContext -> MirContext -> Bool
+mirContextEq CtxUser CtxUser = True
+mirContextEq (CtxLibrary a) (CtxLibrary b) = a == b
+mirContextEq (CtxNative a) (CtxNative b) = a == b
+mirContextEq _ _ = False
+
+mirCapValidIn :: Int -> Int -> Bool
+mirCapValidIn knownMask mask = mask >= 0 && andI mask (xorI (-1) knownMask) == 0
+
+mirNativeTagValid :: Int -> Bool
+mirNativeTagValid tag =
+  tag == 2 || tag == 4 || tag == 8 || tag == 16 || tag == 32 || tag == 34 || tag == 128
 
 mirRowPlan :: Str -> CoreProg -> Memo -> MirRows
 mirRowPlan prefix cp (Memo buckets _) =
@@ -647,89 +682,123 @@ mirRowPlan prefix cp (Memo buckets _) =
                                   "System.CPU", "System.Process", "System.Posix", "System.DurableLog",
                                   "System.SharedMemory", "Foreign.ForeignPtr", "Foreign.StablePtr"]
               _ -> False
-        in if native then 512 + mask else mask
+        in if native then RoleNative mask else RoleLibrary mask
       declared g =
         case cpEffectSig cp g of
-          Just (Scheme _ _ ty) ->
+          Just (Scheme _ ctx ty) ->
             let (ps,r) = tyArrows ty
-                cap = actionMask ty
+                cap = actionCapWithCtx ctx ty
                 wrapped = case r of
                   TCon "$Effect" _ -> False
                   _ -> isRepFunTy (tblTypeEnv tbl) r
             -- A World worker or function-backed newtype is applied to
             -- further arguments during specialization. Its enclosing
             -- action supplies the bound, as with open rows.
-            in if any (tyEq tyWorld) ps || (cap == 0 && wrapped)
-               then 511 else cap
-          Nothing -> 511
+            in if any (tyEq tyWorld) ps || (case cap of { CapKnown 0 -> wrapped; _ -> False })
+               then CapUnrestricted else cap
+          Nothing -> CapUnrestricted
       add (MirRows bounds roles) (SpecKey _ _ h _, fn) =
         case h of
           HGlobal g _ ->
-            let (installed,mask) = case smLookup g sources of
+            let (installed, contract) = case smLookup g sources of
                   Just (loc@(SLoc src _ _), _) ->
-                    (smMember src paths, if isTrustedLibrary prefix g loc then libraryEffectMask g else -1)
-                  Nothing -> (False,-1)
-                bound = if mask < 0 then declared g
-                        else if libraryRowPolymorphic g then 511 else mask
-                bounds1 = if bound == 511 then bounds else smInsert fn bound bounds
-                roles1 = if not installed then smInsert fn 0 roles
-                         else if mask > 0 then smInsert fn (role g mask) roles else roles
+                    (smMember src paths, if isTrustedLibrary prefix g loc then libraryContract g else LibraryUnclassified)
+                  Nothing -> (False, LibraryUnclassified)
+                bound = case contract of
+                  LibraryUnclassified -> declared g
+                  LibraryPolymorphic _ -> CapUnrestricted
+                  LibraryFixed mask -> CapKnown mask
+                bounds1 = case bound of
+                  CapUnrestricted -> bounds
+                  CapKnown _ -> smInsert fn bound bounds
+                roles1 = if not installed then smInsert fn RoleUser roles
+                         else case contract of
+                           LibraryFixed mask | mask > 0 -> smInsert fn (role g mask) roles
+                           LibraryPolymorphic mask | mask > 0 -> smInsert fn (role g mask) roles
+                           _ -> roles
             in MirRows bounds1 roles1
           _ -> case headLoc h of
                  SLoc src _ _ -> if strNull src || smMember src paths then MirRows bounds roles
-                                 else MirRows bounds (smInsert fn 0 roles)
+                                 else MirRows bounds (smInsert fn RoleUser roles)
   in foldl (foldl add) (MirRows smEmpty smEmpty) (smVals buckets)
 
--- 511 is the unknown primitive sentinel as well as the unrestricted IO
--- upper bound. No individual admitted primitive requires every capability.
-mirRowAllows :: Int -> Int -> Bool
-mirRowAllows allowed required =
-  allowed >= 0 && allowed <= 511 && required >= 0 && required < 511 &&
+-- Unclassified primitives (PrimUnknown) fail closed under every bound,
+-- including unrestricted IO. Legitimate masks are checked within knownMask.
+mirRowAllowsIn :: Int -> ActionCap -> PrimEffect -> Bool
+mirRowAllowsIn _ _ PrimUnknown = False
+mirRowAllowsIn knownMask CapUnrestricted (PrimKnown required) =
+  mirCapValidIn knownMask required
+mirRowAllowsIn knownMask (CapKnown allowed) (PrimKnown required) =
+  mirCapValidIn knownMask allowed && mirCapValidIn knownMask required &&
   andI allowed required == required
 
--- An unauthenticated callback (0) loses the caller's privileges. Helpers
--- (-1) only inherit an existing context. Entering a native adapter also
--- checks its public contract, even if the caller is allowed raw Foreign.
-mirNextContext :: Int -> Int -> Int -> Int
-mirNextContext allowed context role =
-  let tag = andI role 511
-      native = tag == 2 || tag == 4 || tag == 8 || tag == 16 || tag == 32 || tag == 34 || tag == 128
-  in if role == -1 then context
-     else if role == 0 then 0
-     else if role < 0 || role >= 1023 || role == 511 || (role >= 512 && not native) then -1
-     else if context /= 0 && role < 512 then context
-     else if mirRowAllows allowed tag then role else -1
+mirRowAllows :: ActionCap -> PrimEffect -> Bool
+mirRowAllows = mirRowAllowsIn effectAllMask
+
+-- An unauthenticated callback (RoleUser) loses the caller's privileges.
+-- Helpers (RoleInherit) only inherit an existing context. Entering a
+-- native adapter also checks its public contract, even if the caller is
+-- allowed raw Foreign.
+mirNextContextIn :: Int -> ActionCap -> MirContext -> MirRole -> ContextStep
+mirNextContextIn knownMask allowed context role =
+  case role of
+    RoleInherit -> stepContext context
+    RoleUser -> StepOkUser
+    RoleLibrary tag ->
+      if tag <= 0 || not (mirCapValidIn knownMask tag) then StepDenied tag
+      else case context of
+             CtxUser ->
+               if mirRowAllowsIn knownMask allowed (PrimKnown tag)
+               then StepOkLibrary tag
+               else StepDenied tag
+             _ -> stepContext context
+    RoleNative tag ->
+      if not (mirNativeTagValid tag) || not (mirCapValidIn knownMask tag) then StepDenied tag
+      else if mirRowAllowsIn knownMask allowed (PrimKnown tag)
+           then StepOkNative tag
+           else StepDenied tag
+
+mirNextContext :: ActionCap -> MirContext -> MirRole -> ContextStep
+mirNextContext = mirNextContextIn effectAllMask
 
 -- fd = -1 denotes a dynamic handle. Under a fixed-descriptor wrapper its
 -- origin is known even after passing it through generic handle helpers.
-mirHandleMask :: Int -> Int -> Int
+mirHandleMask :: MirContext -> Int -> PrimEffect
 mirHandleMask context fd =
-  if fd >= 0 then (if fd <= 2 then 1 else 2)
-  else if context == 1 || context == 2 then context else 3
+  if fd >= 0 then PrimKnown (if fd <= 2 then 1 else 2)
+  else case context of
+         CtxLibrary tag | tag == 1 || tag == 2 -> PrimKnown tag
+         CtxNative tag  | tag == 1 || tag == 2 -> PrimKnown tag
+         _ -> PrimKnown 3
 
 -- The POSIX "close" symbol is used by two different adapters. Every
 -- other static import must match its complete interface, including IPC.
-mirImportMask :: Int -> Int -> Int
+mirImportMask :: MirContext -> Int -> PrimEffect
 mirImportMask context symbolMask =
-  let tag = andI context 511
-  in if context > 512 && context < 1023 && symbolMask /= 0 &&
-        (symbolMask == tag || (symbolMask == 20 && (tag == 4 || tag == 16)))
-     then tag else 128
+  case context of
+    CtxNative tag | mirNativeTagValid tag && symbolMask /= 0 &&
+                    (symbolMask == tag || (symbolMask == 20 && (tag == 4 || tag == 16))) ->
+      PrimKnown tag
+    _ -> PrimKnown 128
 
-mirPhysicalMask :: Int -> Str -> [Operand] -> Int
+mirPhysicalMask :: MirContext -> Str -> [Operand] -> PrimEffect
 mirPhysicalMask context p args =
-  let need = primEffectMask p
-      tag = andI context 511
-      native = andI context 512 /= 0
-      ref = (tag == 2 || tag == 8 || tag == 32 || tag == 34 || tag == 128) &&
-            (strEq p "fast.newRef" || strEq p "fast.readRef" || strEq p "fast.writeRef")
-      scratch = need == 128 && not (strEq p "fast.refToAddr" || strEq p "fast.addrToRef")
-      host = (tag == 4 || tag == 8) && strEq p "fast.hostPlatform"
-  in if need == 3 then
-       mirHandleMask tag (case args of { OInt n : _ -> n; _ -> -1 })
-     else if tag == 2 && strEq p "fast.getErrno" then 2
-     else if native && strStartsWith "fast." p && (scratch || ref || host) then tag
-     else need
+  case primEffect p of
+    PrimUnknown -> PrimUnknown
+    PrimKnown need ->
+      let (native, tag) = case context of
+            CtxUser -> (False, 0)
+            CtxLibrary t -> (False, t)
+            CtxNative t -> (True, t)
+          ref = (tag == 2 || tag == 8 || tag == 32 || tag == 34 || tag == 128) &&
+                (strEq p "fast.newRef" || strEq p "fast.readRef" || strEq p "fast.writeRef")
+          scratch = need == 128 && not (strEq p "fast.refToAddr" || strEq p "fast.addrToRef")
+          host = (tag == 4 || tag == 8) && strEq p "fast.hostPlatform"
+      in if need == 3 then
+           mirHandleMask context (case args of { OInt n : _ -> n; _ -> -1 })
+         else if tag == 2 && strEq p "fast.getErrno" then PrimKnown 2
+         else if native && strStartsWith "fast." p && (scratch || ref || host) then PrimKnown tag
+         else PrimKnown need
 
 -- Traverse every syntactic path, including generated tail loops, without
 -- recursive calls between functions. The visited key includes authority.
@@ -739,61 +808,78 @@ checkMirRows :: MirRows -> MProg -> Either Str ()
 checkMirRows (MirRows bounds roles) (MProg _ functions entry exports) =
   let funMap = smFromList (map (\f -> (mfName f,f)) functions)
       exported = smFromList (map (\(FExport name fn _ _ io) -> (name,(fn,io))) exports)
-      addRoot groups (fn, bound) =
-        let prev = case imLookup bound groups of { Just ns -> ns; Nothing -> [] }
-        in imInsert bound (fn:prev) groups
+      addRoot (unres, known) (fn, bound) =
+        case bound of
+          CapUnrestricted -> (fn : unres, known)
+          CapKnown mask ->
+            let prev = case imLookup mask known of { Just ns -> ns; Nothing -> [] }
+            in (unres, imInsert mask (fn:prev) known)
       named m f = case smLookup (mfName f) bounds of
-        Just mask -> addRoot m (mfName f,mask)
+        Just cap -> addRoot m (mfName f, cap)
         Nothing -> m
-      declared fn = case smLookup fn bounds of { Just b -> b; Nothing -> 511 }
-      external m (FExport _ fn _ _ io) = addRoot m (fn, if io then declared fn else 0)
-      groups = foldl external (foldl named (addRoot imEmpty (entry,declared entry)) functions) exports
+      declared fn = case smLookup fn bounds of { Just b -> b; Nothing -> CapUnrestricted }
+      external m (FExport _ fn _ _ io) = addRoot m (fn, if io then declared fn else CapKnown 0)
+      (unresRoots, knownGroups) = foldl external (foldl named (addRoot ([], imEmpty) (entry, declared entry)) functions) exports
       check [] = Right ()
-      check ((allowed,ns):rest) =
+      check ((allowed, ns):rest) =
         case walkMirRows funMap roles exported allowed ns of
           Left reason -> Left reason
           Right () -> check rest
+      allGroups = (if null unresRoots then [] else [(CapUnrestricted, unresRoots)]) ++
+                  map (\(m, ns) -> (CapKnown m, ns)) (imToList knownGroups)
   in if smSize funMap /= length functions then Left "duplicate MIR function name in effect check"
-     else check (imToList groups)
+     else check allGroups
 
-walkMirRows :: StrMap MFun -> StrMap Int -> StrMap (Str,Bool) -> Int -> [Str] -> Either Str ()
+walkMirRows :: StrMap MFun -> StrMap MirRole -> StrMap (Str,Bool) -> ActionCap -> [Str] -> Either Str ()
 walkMirRows funMap roles exported allowed roots =
   let denied fn req op =
-        let missing = filter (\label -> andI req (effectLabelBit label) /= 0 &&
-                                        andI allowed (effectLabelBit label) == 0) effectLabelNames
-        in failInFun fn (strConcat ["undeclared effect in MIR: ",op," [",strJoin ", " missing,"]"])
+        case req of
+          PrimUnknown ->
+            failInFun fn (strConcat ["undeclared effect in MIR: ", op, " [unknown primitive]"])
+          PrimKnown mask ->
+            let missing = filter (\label -> andI mask (effectLabelBit label) /= 0 &&
+                                            case allowed of
+                                              CapUnrestricted -> False
+                                              CapKnown a -> andI a (effectLabelBit label) == 0) effectLabelNames
+            in failInFun fn (strConcat ["undeclared effect in MIR: ", op, " [", strJoin ", " missing, "]"])
       visit _ [] = Right ()
-      visit seen ((fn,context):todo) =
-        let role = case smLookup fn roles of { Just tag -> tag; Nothing -> -1 }
-            active = mirNextContext allowed context role
-            prior = case smLookup fn seen of { Just xs -> xs; _ -> [] }
-        in if active < 0 then denied fn (andI role 511) "library operation"
-           else if elemInt active prior then visit seen todo
-           else case smLookup fn funMap of
-             Nothing -> failInFun fn "unknown MIR effect target"
-             Just f -> case walk fn active todo (mfBody f) of
-               Left err -> Left err
-               Right more -> visit (smInsert fn (active:prior) seen) more
+      visit seen ((fn, context):todo) =
+        let role = case smLookup fn roles of { Just r -> r; Nothing -> RoleInherit }
+            prior = case smLookup fn seen of { Just xs -> xs; Nothing -> [] }
+        in case mirNextContext allowed context role of
+             StepDenied tag -> denied fn (PrimKnown tag) "library operation"
+             stepOk ->
+               let active = case stepOk of
+                     StepOkUser -> CtxUser
+                     StepOkLibrary t -> CtxLibrary t
+                     StepOkNative t -> CtxNative t
+                     StepDenied _ -> CtxUser
+               in if elemBy mirContextEq active prior then visit seen todo
+                  else case smLookup fn funMap of
+                    Nothing -> failInFun fn "unknown MIR effect target"
+                    Just f -> case walk fn active todo (mfBody f) of
+                      Left err -> Left err
+                      Right more -> visit (smInsert fn (active:prior) seen) more
       walk _ _ todo [] = Right todo
       walk fn context todo (s:ss) =
         let step req op next =
               if mirRowAllows allowed req then walk fn context next ss else denied fn req op
         in case s of
-          SSet _ (RCall g _) -> walk fn context ((g,context):todo) ss
+          SSet _ (RCall g _) -> walk fn context ((g, context):todo) ss
           SSet _ (RParallel mode g _ _ _) ->
-            step (case mode of { ParChannel -> 256; _ -> 0 }) "parallel scope" ((g,0):todo)
+            step (PrimKnown (case mode of { ParChannel -> 256; _ -> 0 })) "parallel scope" ((g, CtxUser):todo)
           SSet _ (RPrim p _) | strStartsWith "ffi.dyn:" p ->
             -- The address can come from a cast. Recheck all local exports
             -- under the caller's bound, without granting adapter privileges.
-            let targets = map (\(_, (g,_)) -> (g,0)) (smToList exported)
-            in step 128 p (targets ++ todo)
+            let targets = map (\(_, (g,_)) -> (g, CtxUser)) (smToList exported)
+            in step (PrimKnown 128) p (targets ++ todo)
           SSet _ (RPrim p args) | strStartsWith "ffi.call:" p ->
             case splitSepChar ':' (strDrop 9 p) of
               [name,_,_] ->
                 case smLookup name exported of
                   -- Only an exact re-import of a pure export can omit
                   -- Foreign. In both cases follow the actual target too.
-                  Just (target,io) -> step (if io then 128 else 0) p ((target,0):todo)
+                  Just (target, io) -> step (PrimKnown (if io then 128 else 0)) p ((target, CtxUser):todo)
                   Nothing -> step (mirImportMask context (adapterSymbolMask name)) p todo
               _ -> failInFun fn "malformed MIR effect import"
           SSet _ (RPrim p args) -> step (mirPhysicalMask context p args) p todo
@@ -801,9 +887,9 @@ walkMirRows funMap roles exported allowed roots =
           SIf _ t e -> walk fn context todo (t ++ e ++ ss)
           SSwitch _ as d -> walk fn context todo (concatMap snd as ++ d ++ ss)
           SLoop bs -> walk fn context todo (bs ++ ss)
-          SExit _ -> step 32 "exit" todo
+          SExit _ -> step (PrimKnown 32) "exit" todo
           _ -> walk fn context todo ss
-  in visit smEmpty (map (\fn -> (fn,0)) roots)
+  in visit smEmpty (map (\fn -> (fn, CtxUser)) roots)
 
 checkPrimRhs :: Str -> [Layout] -> MVar -> Str -> [MTy] -> Either Str ()
 checkPrimRhs fnName layouts dst p argTys =
@@ -1255,7 +1341,7 @@ selfTestMirCheck = do
   -- Exercise the row visitor directly, independently of source rejection,
   -- ABI checks, the worker allowlist and the order of MIR optimizations.
   let runRows cap roles funcs es =
-        checkMirRows (MirRows (smFromList [("call",cap)]) (smFromList roles))
+        checkMirRows (MirRows (smFromList [("call", cap)]) (smFromList roles))
                      (MProg [] funcs "call" es)
       call name = SSet x0 (RCall name [])
       block name body = MFun name [] MInt False (body ++ [SReturn (OInt 0)])
@@ -1263,7 +1349,7 @@ selfTestMirCheck = do
       prim op args = SSet x0 (RPrim op args)
       guarded = block "adapter" [call "scratch"]
       clock = block "scratch" [prim "ffi.call:clock_gettime:i32s:i32s,ptr" [OInt 0,OInt 4]]
-      trusted = [("adapter",520)]
+      trusted = [("adapter", RoleNative 8)]
       testRows cap body = runRows cap [] [root body] []
       rowTests =
         [ ("R11d channel lane", checkMirProgram 65536
@@ -1275,43 +1361,49 @@ selfTestMirCheck = do
         , ("R11f window C ABI", checkEffects (Just ParWindowSum)
              (smFromList [("call",root [prim "ffi.call:_Z4sendi:i32s:i32s" [OInt 1]])]) ["call"],
              "unsafe parallel worker: ffi.call:")
-        , ("R12a pure export", runRows 511 [] [root [], hidden]
+        , ("R12a pure export", runRows CapUnrestricted [] [root [], hidden]
              [FExport "hs_read" "hidden" "i64" [] False], "fast.readInt")
-        , ("R12b indirect worker", runRows 2 [] [root [SSet parDst
+        , ("R12b indirect worker", runRows (CapKnown 2) [] [root [SSet parDst
              (RParallel ParRange "worker" (OInt 2) (OInt 1) [])], worker, hidden] [], "fast.readInt")
-        , ("R12c region loop", testRows 1 [SRegion (OInt 64) x0
+        , ("R12c region loop", testRows (CapKnown 1) [SRegion (OInt 64) x0
              [SLoop [SSwitch (OInt 1) [] [SIf (OBool False) [SExit (OInt 0)] []]]]], "Process")
-        , ("R12d forged clock", runRows 8 [] [root [call "scratch"], clock] [], "Foreign")
-        , ("R12e dynamic import", testRows 8 [prim "ffi.dyn:i64:" [OInt 0]], "Foreign")
-        , ("R12f unknown primitive", testRows 511 [prim "fast.unreviewed" []], "fast.unreviewed")
-        , ("R12g shared callee", runRows 8 trusted
+        , ("R12d forged clock", runRows (CapKnown 8) [] [root [call "scratch"], clock] [], "Foreign")
+        , ("R12e dynamic import", testRows (CapKnown 8) [prim "ffi.dyn:i64:" [OInt 0]], "Foreign")
+        , ("R12f unknown primitive", testRows CapUnrestricted [prim "fast.unreviewed" []], "fast.unreviewed")
+        , ("R12g shared callee", runRows (CapKnown 8) trusted
              [root [call "scratch",call "adapter"], guarded, clock] [], "Foreign")
-        , ("R12h callback resets trust", runRows 8 (("scratch",0):trusted)
+        , ("R12h callback resets trust", runRows (CapKnown 8) (("scratch", RoleUser):trusted)
              [root [call "adapter"], guarded, clock] [], "Foreign")
-        , ("R12i C re-entry", runRows 130 [] [root [prim "ffi.call:hs_read:i64:" []], hidden]
+        , ("R12i C re-entry", runRows (CapKnown 130) [] [root [prim "ffi.call:hs_read:i64:" []], hidden]
              [FExport "hs_read" "hidden" "i64" [] True], "fast.readInt")
-        , ("R12j state", testRows 0 [prim "fast.readRef" [OVar r0,OUnit]], "State")
-        , ("R12k mutual recursion", runRows 8 [] [root [call "a"],
+        , ("R12j state", testRows (CapKnown 0) [prim "fast.readRef" [OVar r0,OUnit]], "State")
+        , ("R12k mutual recursion", runRows (CapKnown 8) [] [root [call "a"],
              block "a" [call "b"], block "b" [call "a",call "hidden"], hidden] [], "Console")
-        , ("R12l forged output", testRows 2 [prim "fast.putInt" [OInt 1,OInt 4,OUnit]], "Console")
-        , ("R12m missing target", testRows 0 [call "absent"], "unknown MIR effect target")
-        , ("R12n duplicate target", runRows 0 [] [root [], root []] [], "duplicate MIR function")
-        , ("R12o named pure boundary", checkMirRows (MirRows (smFromList [("hidden",0)]) smEmpty)
+        , ("R12l forged output", testRows (CapKnown 2) [prim "fast.putInt" [OInt 1,OInt 4,OUnit]], "Console")
+        , ("R12m missing target", testRows (CapKnown 0) [call "absent"], "unknown MIR effect target")
+        , ("R12n duplicate target", runRows (CapKnown 0) [] [root [], root []] [], "duplicate MIR function")
+        , ("R12o named pure boundary", checkMirRows (MirRows (smFromList [("hidden", CapKnown 0)]) smEmpty)
              (MProg [] [root [call "hidden"], hidden] "call" []), "Console")
-        , ("R12p foreign is not clock", runRows 128 trusted
+        , ("R12p foreign is not clock", runRows (CapKnown 128) trusted
              [root [call "adapter"], guarded, clock] [], "Clock")
-        , ("R12q mangled C++ import", testRows 4 [prim "ffi.call:_Z4sendi:i32s:i32s" [OInt 1]], "Foreign")
-        , ("R12r unrecognized native symbol", runRows 8 trusted [root [call "adapter"],
+        , ("R12q mangled C++ import", testRows (CapKnown 4) [prim "ffi.call:_Z4sendi:i32s:i32s" [OInt 1]], "Foreign")
+        , ("R12r unrecognized native symbol", runRows (CapKnown 8) trusted [root [call "adapter"],
              block "adapter" [prim "ffi.call:clock_gettimeX:i32s:i32s,ptr" [OInt 0,OInt 4]]] [], "Foreign")
-        , ("R12s invalid native grant", runRows 0 [("call",512)] [root []] [], "library operation")
-        , ("R12t IO export re-import", runRows 0 [] [root [prim "ffi.call:hs_zero:i64:" []], block "zero" []]
+        , ("R12s invalid native grant", runRows (CapKnown 0) [("call", RoleNative 0)] [root []] [], "library operation")
+        , ("R12t IO export re-import", runRows (CapKnown 0) [] [root [prim "ffi.call:hs_zero:i64:" []], block "zero" []]
              [FExport "hs_zero" "zero" "i64" [] True], "Foreign")
-        , ("R12u dynamic C re-entry", runRows 128 [] [root [prim "ffi.dyn:i64:" [OInt 0]], hidden]
+        , ("R12u dynamic C re-entry", runRows (CapKnown 128) [] [root [prim "ffi.dyn:i64:" [OInt 0]], hidden]
              [FExport "hs_read" "hidden" "i64" [] True], "fast.readInt")
         ]
-  case runRows 8 trusted [root [call "adapter"], guarded, clock] [] of
+  case runRows (CapKnown 8) trusted [root [call "adapter"], guarded, clock] [] of
     Left err -> die err
     Right () -> return ()
+  case runRows (CapKnown 8) trusted [root [call "adapter"], block "adapter" [prim "fast.unreviewed" []]] [] of
+    Left err | strContains "fast.unreviewed" err -> return ()
+    _ -> die "trusted adapter failed to reject unknown primitive"
+  case runRows (CapKnown 0) [("call", RoleNative 512)] [root []] [] of
+    Left err | strContains "library operation" err -> return ()
+    _ -> die "invalid 10th-bit native grant was not rejected"
   let checks = tests ++ wrappers ++ rowTests
       count = showInt (length checks)
   mapM_ runOneSelfTest checks

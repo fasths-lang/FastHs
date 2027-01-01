@@ -199,13 +199,14 @@ inferExp tbl givens env e0@(Exp ty loc node) st =
               renSub = map (\v -> (v, TVar (strConcat ["$ls", showInt uid, "_", v]))) sigTvs
               sigTvs' = map (\v -> strConcat ["$ls", showInt uid, "_", v]) sigTvs
               sigCtx' = map (substPred renSub) sigCtx
+              (_, classCtx') = splitRowPreds sigCtx'
               sigTy' = substTy renSub sigTy
-              (inner1, st1) = inferExp tbl (sigCtx' ++ givens) env inner (InferState s0 (m0 + 1) [])
+              (inner1, st1) = inferExp tbl (classCtx' ++ givens) env inner (InferState s0 (m0 + 1) [])
               InferState s2 m2 wsRhs = unifyAt sloc (eTy inner1) (eraseEffects sigTy') st1
-              s2b = improveWanted (tblClasses tbl) (sigCtx' ++ givens) s2 wsRhs
-              outerExtra = checkLocalPreds (tblClasses tbl) sloc (sigCtx' ++ givens) sigTvs' s2b wsRhs
+              s2b = improveWanted (tblClasses tbl) (classCtx' ++ givens) s2 wsRhs
+              outerExtra = checkLocalPreds (tblClasses tbl) sloc (classCtx' ++ givens) sigTvs' s2b wsRhs
               innerZ = substMetaExp s2b imEmpty (Exp (eTy inner1) sloc (CAnn sigTy' inner1))
-              env' = (x, LPoly sigTvs' sigCtx' (eraseEffects sigTy')) : env
+              env' = (x, LPoly sigTvs' classCtx' (eraseEffects sigTy')) : env
               (body1, stB) = inferExp tbl givens env' body (InferState s2b m2 (outerExtra ++ wsOuter))
           in (Exp ty loc (CLetPoly uid x sigTvs' (keepLocalContext sigTvs' sigCtx' innerZ) body1), unifyAt loc ty (eTy body1) stB)
         _ ->
@@ -268,16 +269,17 @@ inferExp tbl givens env e0@(Exp ty loc node) st =
                      in prep rs (m + 1) ((f, Just (sloc, sigTvs', sigCtx', sigTy'), inner) : acc)
                    _ -> prep rs m ((f, Nothing, e) : acc)
                (prepped, m1) = prep binds m0 []
-               mkEnvEntry (f, Just (_, tvs, ctx, sty), _) = (f, LPoly tvs ctx (eraseEffects sty))
+               mkEnvEntry (f, Just (_, tvs, ctx, sty), _) = (f, LPoly tvs (snd (splitRowPreds ctx)) (eraseEffects sty))
                mkEnvEntry (f, Nothing, e)                 = (f, LMono (eTy e))
                env' = map mkEnvEntry prepped ++ env
                checkOne (sAcc, mAcc, wsAcc, bAcc) (f, mSig, inner) =
                  case mSig of
                    Just (sloc, tvs, ctx, sty) ->
-                     let (inner1, st1) = inferExp tbl (ctx ++ givens) env' inner (InferState sAcc mAcc [])
+                     let (_, classCtx) = splitRowPreds ctx
+                         (inner1, st1) = inferExp tbl (classCtx ++ givens) env' inner (InferState sAcc mAcc [])
                          InferState s2 m2 wsRhs = unifyAt sloc (eTy inner1) (eraseEffects sty) st1
-                         s2b = improveWanted (tblClasses tbl) (ctx ++ givens) s2 wsRhs
-                         extra = checkLocalPreds (tblClasses tbl) sloc (ctx ++ givens) tvs s2b wsRhs
+                         s2b = improveWanted (tblClasses tbl) (classCtx ++ givens) s2 wsRhs
+                         extra = checkLocalPreds (tblClasses tbl) sloc (classCtx ++ givens) tvs s2b wsRhs
                      in (s2b, m2, extra ++ wsAcc, (f, tvs, keepLocalContext tvs ctx (substMetaExp s2b imEmpty (Exp (eTy inner1) sloc (CAnn sty inner1)))) : bAcc)
                    Nothing ->
                      let (inner1, InferState s2 m2 wsRhs) = inferExp tbl givens env' inner (InferState sAcc mAcc wsAcc)
@@ -523,7 +525,7 @@ inferOneGlobal cp@(CoreProg tbl gs nextId sigs) g =
   if smMember g gs then cp
   else case smLookup g (tblFcns tbl) of
          Just entry ->
-           inferSCC False [(g, entry)] tbl gs nextId sigs
+           inferSCC "" False [(g, entry)] tbl gs nextId sigs
          Nothing -> cp
 
 inferAllGlobals :: Str -> Tables -> CoreProg
@@ -561,11 +563,11 @@ inferGlobals prefix defer original =
                           AcyclicSCC i  -> [nth fcnList i]
                           CyclicSCC  is -> map (\i -> nth fcnList i) is
               checkRows = not (all (\(g,(loc,_)) -> isTrustedLibrary prefix g loc) members)
-          in processAll rest (inferSCC checkRows members tbl gs nextId sigs)
+          in processAll rest (inferSCC prefix checkRows members tbl gs nextId sigs)
     in processAll sccs (CoreProg tbl0 smEmpty 1 contracts)
 
-inferSCC :: Bool -> [(Str, (SLoc, [Decl]))] -> Tables -> StrMap (Scheme, Exp) -> Int -> EffectSigs -> CoreProg
-inferSCC checkRows members tbl0 gs0 nextId0 contracts =
+inferSCC :: Str -> Bool -> [(Str, (SLoc, [Decl]))] -> Tables -> StrMap (Scheme, Exp) -> Int -> EffectSigs -> CoreProg
+inferSCC prefix checkRows members tbl0 gs0 nextId0 contracts =
   let -- 1. Assign fresh metas to unsigned globals in this SCC
       prep [] t meta uns = (t, meta, reverse uns)
       prep ((g, _) : rs) t meta uns =
@@ -633,5 +635,5 @@ inferSCC checkRows members tbl0 gs0 nextId0 contracts =
         case smLookup g gs1 of
           Just (sc,_) -> (g, sc, zonkExp True sub genMap patchMap e)
           Nothing -> die "missing typed definition"
-      rows = if checkRows then checkActionGroup tbl2 contracts (map typed inferredItems) else contracts
+      rows = if checkRows then checkActionGroup prefix tbl2 contracts (map typed inferredItems) else contracts
   in CoreProg tbl2 gs1 (csNextId convSt1) rows

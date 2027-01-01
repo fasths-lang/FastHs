@@ -5,21 +5,32 @@ import Fhs.Util
 -- World-token checks on the source side and ABI checks in MIR are additional
 -- obligations. Zero here means no external capability, not totality or CSE
 -- safety. Region-local builders and IO exception plumbing are internal.
-primEffectMask :: Str -> Int
-primEffectMask p
-  | strStartsWith "ffi.addr:" p || strStartsWith "ffi.import:&" p = 0
-  | strStartsWith "ffi.call:" p || strStartsWith "ffi.dyn:" p || strStartsWith "ffi.import:" p = 128
-  | otherwise = runtimeMask p
+-- Unknown primitives are kept distinct from any legitimate capability mask.
+data PrimEffect
+  = PrimKnown Int
+  | PrimUnknown
+
+primEffect :: Str -> PrimEffect
+primEffect p
+  | strStartsWith "ffi.addr:" p || strStartsWith "ffi.import:&" p = PrimKnown 0
+  | strStartsWith "ffi.call:" p || strStartsWith "ffi.dyn:" p || strStartsWith "ffi.import:" p = PrimKnown 128
+  | otherwise = runtimeEffect p
+
+primIsUnknown :: Str -> Bool
+primIsUnknown p =
+  case primEffect p of
+    PrimUnknown -> True
+    PrimKnown _ -> False
 
 namedOperation :: Str -> Str -> Bool
 namedOperation a b = strEq a b
 
 -- Compare complete names. No temporary lists or dynamic dispatch table.
-runtimeMask :: Str -> Int
-runtimeMask p
+runtimeEffect :: Str -> PrimEffect
+runtimeEffect p
   | namedOperation p "+" || namedOperation p "-" || namedOperation p "*" || namedOperation p "neg" ||
     namedOperation p "quot" || namedOperation p "rem" || namedOperation p "==" || namedOperation p "/=" ||
-    namedOperation p "<" || namedOperation p ">" || namedOperation p "<=" || namedOperation p ">=" = 0
+    namedOperation p "<" || namedOperation p ">" || namedOperation p "<=" || namedOperation p ">=" = PrimKnown 0
   | namedOperation p "fast.strLen" || namedOperation p "fast.strAt" || namedOperation p "fast.strAtKnown" ||
     namedOperation p "fast.strSlice" || namedOperation p "fast.strEq" || namedOperation p "fast.strCmp" ||
     namedOperation p "fast.strAppend" || namedOperation p "fast.strIdentity" ||
@@ -54,13 +65,13 @@ runtimeMask p
     namedOperation p "fast.ioClearErr" || namedOperation p "fast.ioRaise" ||
     namedOperation p "fast.ioErrKind" || namedOperation p "fast.ioErrHandle" ||
     namedOperation p "fast.ioErrLoc" || namedOperation p "fast.ioErrMsg" ||
-    namedOperation p "fast.ioErrFile" = 0
+    namedOperation p "fast.ioErrFile" = PrimKnown 0
   | namedOperation p "fast.readInt" || namedOperation p "fast.printInt" || namedOperation p "fast.flush" ||
     namedOperation p "fast.f32.read" || namedOperation p "fast.f32.print" ||
-    namedOperation p "fast.f64.read" || namedOperation p "fast.f64.print" = 1
+    namedOperation p "fast.f64.read" || namedOperation p "fast.f64.print" = PrimKnown 1
   | namedOperation p "fast.openMode" || namedOperation p "fast.openOut" ||
     namedOperation p "fast.fileExists" || namedOperation p "fast.readFile" ||
-    namedOperation p "fast.fileView" || namedOperation p "fast.fileWindow" = 2
+    namedOperation p "fast.fileView" || namedOperation p "fast.fileWindow" = PrimKnown 2
   | namedOperation p "fast.putStr" || namedOperation p "fast.putInt" || namedOperation p "fast.putChar" ||
     namedOperation p "fast.close" || namedOperation p "fast.hFlush" || namedOperation p "fast.hGetChar" ||
     namedOperation p "fast.hLookAhead" || namedOperation p "fast.hGetLine" ||
@@ -68,11 +79,11 @@ runtimeMask p
     namedOperation p "fast.hSeek" || namedOperation p "fast.hTell" || namedOperation p "fast.hFileSize" ||
     namedOperation p "fast.hIsSeekable" || namedOperation p "fast.hIsOpen" ||
     namedOperation p "fast.hIsReadable" || namedOperation p "fast.hIsWritable" ||
-    namedOperation p "fast.hSetBuf" || namedOperation p "fast.hGetBuf" = 3
+    namedOperation p "fast.hSetBuf" || namedOperation p "fast.hGetBuf" = PrimKnown 3
   | namedOperation p "fast.procReset" || namedOperation p "fast.procArg" ||
-    namedOperation p "fast.procRun" || namedOperation p "fast.exit" = 32
+    namedOperation p "fast.procRun" || namedOperation p "fast.exit" = PrimKnown 32
   | namedOperation p "fast.argCount" || namedOperation p "fast.argAt" || namedOperation p "fast.envHas" ||
-    namedOperation p "fast.envGet" || namedOperation p "fast.hostPlatform" = 64
+    namedOperation p "fast.envGet" || namedOperation p "fast.hostPlatform" = PrimKnown 64
   | namedOperation p "fast.getErrno" || namedOperation p "fast.setErrno" ||
     namedOperation p "fast.peekI8" || namedOperation p "fast.peekI16" || namedOperation p "fast.peekI32" ||
     namedOperation p "fast.peekI64" || namedOperation p "fast.peekU8" || namedOperation p "fast.peekU16" ||
@@ -82,7 +93,7 @@ runtimeMask p
     namedOperation p "fast.allocaBytes" || namedOperation p "fast.copyStrToPtr" ||
     namedOperation p "fast.copyPtrToStr" || namedOperation p "fast.copyMem" ||
     namedOperation p "fast.moveMem" || namedOperation p "fast.fillMem" || namedOperation p "fast.cstrLen" ||
-    namedOperation p "fast.refToAddr" || namedOperation p "fast.addrToRef" = 128
+    namedOperation p "fast.refToAddr" || namedOperation p "fast.addrToRef" = PrimKnown 128
   | namedOperation p "fast.mediaInto" || namedOperation p "fast.newRef" || namedOperation p "fast.readRef" || namedOperation p "fast.writeRef" ||
     namedOperation p "fast.channelSend" || namedOperation p "fast.channelReceive" ||
     namedOperation p "fast.channelReceived" || namedOperation p "fast.channelBatch" ||
@@ -90,7 +101,7 @@ runtimeMask p
     namedOperation p "fast.atomic.load" || namedOperation p "fast.atomic.store" ||
     namedOperation p "fast.atomic.release" || namedOperation p "fast.atomic.acquire" ||
     namedOperation p "fast.atomic.new" || namedOperation p "fast.atomic.add" ||
-    namedOperation p "fast.atomic.exchange" || namedOperation p "fast.atomic.cas" = 256
+    namedOperation p "fast.atomic.exchange" || namedOperation p "fast.atomic.cas" = PrimKnown 256
   | namedOperation p "fast.f32.add" || namedOperation p "fast.f64.add" || namedOperation p "fast.f32.sub" ||
     namedOperation p "fast.f64.sub" || namedOperation p "fast.f32.mul" || namedOperation p "fast.f64.mul" ||
     namedOperation p "fast.f32.div" || namedOperation p "fast.f64.div" || namedOperation p "fast.f32.oeq" ||
@@ -106,7 +117,7 @@ runtimeMask p
     namedOperation p "fast.f32.parse" || namedOperation p "fast.f64.parse" ||
     namedOperation p "fast.f32.show" || namedOperation p "fast.f64.show" ||
     namedOperation p "fast.f32.toBits" || namedOperation p "fast.f64.toBits" ||
-    namedOperation p "fast.f32.fromBits" || namedOperation p "fast.f64.fromBits" = 0
+    namedOperation p "fast.f32.fromBits" || namedOperation p "fast.f64.fromBits" = PrimKnown 0
   | namedOperation p "fast.wide.pack" || namedOperation p "fast.wide.hi" ||
     namedOperation p "fast.wide.lo" || namedOperation p "fast.wide.sext" ||
     namedOperation p "fast.wide.zext" || namedOperation p "fast.wide.eq" ||
@@ -117,8 +128,8 @@ runtimeMask p
     namedOperation p "fast.wide.and" || namedOperation p "fast.wide.or" ||
     namedOperation p "fast.wide.xor" || namedOperation p "fast.wide.sdiv" ||
     namedOperation p "fast.wide.srem" || namedOperation p "fast.wide.udiv" ||
-    namedOperation p "fast.wide.urem" = 0
-  | otherwise = 511
+    namedOperation p "fast.wide.urem" = PrimKnown 0
+  | otherwise = PrimUnknown
 
 -- Static imports used by specific library adapters. A matching symbol alone
 -- never permits the call: a trusted wrapper must also be on the path.
