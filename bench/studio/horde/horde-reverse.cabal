@@ -1,0 +1,26 @@
+cabal-version:      3.4
+name:               horde-reverse
+version:            0.1.0.0
+synopsis:           GHC + horde-ad peer runner for the Studio reverse AD benchmark (#34)
+license:            Apache-2.0
+build-type:         Simple
+
+executable horde-reverse
+  main-is:            Main.hs
+  default-language:   GHC2024
+  hs-source-dirs:     .
+  build-depends:
+      base >= 4.20.1 && < 4.23
+    , deepseq >= 1.5 && < 1.7
+    , horde-ad == 0.3.0.0
+    , ox-arrays >= 0.2 && < 0.3
+    , vector >= 0.13.2.0 && < 0.14
+  ghc-options:
+    -O2
+    -fexpose-all-unfoldings
+    -fspecialise-aggressively
+    -fdicts-cheap
+    -flate-dmd-anal
+    -rtsopts
+    -threaded
+    "-with-rtsopts=-N1 -T"

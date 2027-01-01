@@ -1,0 +1,4584 @@
+{
+  "schema_version": 1,
+  "mode": "full",
+  "command": "bench/studio/reverse.py --rounds 15 --warmup 3 --core 5 --seed 20260034 --out bench/studio/results",
+  "rounds": 15,
+  "warmup": 3,
+  "seed": 20260034,
+  "core": 5,
+  "active_runners": [
+    "FastHs",
+    "FastHs/Expr",
+    "CppAD/Clang",
+    "CppAD/GCC",
+    "HordeAd/GHC",
+    "JAX/CPU"
+  ],
+  "missing_runners": [],
+  "tolerances": {
+    "rosenbrock_grad": {
+      "rtol": 1e-12,
+      "atol": 1e-12
+    },
+    "least_squares_grad": {
+      "rtol": 1e-12,
+      "atol": 1e-12
+    },
+    "tensor_jvp": {
+      "rtol": 1e-12,
+      "atol": 1e-12
+    },
+    "tensor_vjp": {
+      "rtol": 1e-12,
+      "atol": 1e-12
+    },
+    "adjoint_identity": {
+      "rtol": 1e-12,
+      "atol": 1e-12
+    },
+    "explicit_jacobian": {
+      "rtol": 1e-12,
+      "atol": 1e-12
+    }
+  },
+  "workload_specs": {
+    "rosenbrock_grad": {
+      "title": "Rosenbrock chain gradient",
+      "origin": "Historical Studio reverse AD benchmark",
+      "seed": "mod127-dyadic-64",
+      "formula": "f(x) = sum_{i=0}^{n-2} (100*(x[i+1] - x[i]^2)^2 + (1 - x[i])^2)",
+      "inputs": {
+        "x": "[n] (binary64, exact k/64)"
+      },
+      "differentiated_args": [
+        "x"
+      ],
+      "non_differentiated_args": [],
+      "reduction_order": "Canonical left-to-right index order i=0..n-2; XLA/horde-ad array sum may reassociate.",
+      "returned_outputs": "[value (scalar), grad_x ([n])]",
+      "sizes": [
+        "256",
+        "2048",
+        "8192"
+      ]
+    },
+    "least_squares_grad": {
+      "title": "Rectangular least-squares loss with broadcast bias (#29)",
+      "origin": "Issue #29",
+      "seed": 20260029,
+      "formula": "R = A @ W + broadcast(b, [m, p]) - Y; L(W, b; A, Y) = (1 / (2*m*p)) * sum_{i,j} R[i,j]^2",
+      "inputs": {
+        "A": "[m, k] (binary64, exact k/128)",
+        "W": "[k, p] (binary64, exact k/128)",
+        "b": "[p] (binary64, exact k/128, broadcast along axis 0 to [m, p])",
+        "Y": "[m, p] (binary64, exact k/128)"
+      },
+      "differentiated_args": [
+        "W",
+        "b"
+      ],
+      "non_differentiated_args": [
+        "A",
+        "Y"
+      ],
+      "reduction_order": "Matmul inner index t=0..k-1; squared-residual sum row-major i=0..m-1, j=0..p-1; bias gradient sum over i=0..m-1.",
+      "returned_outputs": "[loss (scalar), grad_W ([k, p] row-major), grad_b ([p])]",
+      "sizes": [
+        "32x24x16",
+        "64x32x16"
+      ]
+    },
+    "tensor_jvp": {
+      "title": "Tensor-valued JVP of tanh(X @ W + b) (#30)",
+      "origin": "Issue #30",
+      "seed": 20260030,
+      "formula": "F(W, b; X) = tanh(X @ W + broadcast(b, [m, p])); dZ = J_{W,b} F(W, b; X) . (dW, db)",
+      "inputs": {
+        "X": "[m, k] (binary64, exact k/256)",
+        "W": "[k, p] (binary64, exact k/256)",
+        "b": "[p] (binary64, exact k/256, broadcast along axis 0)",
+        "dW": "[k, p] (binary64, exact k/256)",
+        "db": "[p] (binary64, exact k/256)"
+      },
+      "differentiated_args": [
+        "W",
+        "b"
+      ],
+      "non_differentiated_args": [
+        "X"
+      ],
+      "reduction_order": "Matmul inner index t=0..k-1; elementwise tanh.",
+      "returned_outputs": "[Z ([m, p] row-major), dZ ([m, p] row-major)]",
+      "sizes": [
+        "16x12x8",
+        "32x24x16"
+      ]
+    },
+    "tensor_vjp": {
+      "title": "Tensor-valued VJP of tanh(X @ W + b) (#30)",
+      "origin": "Issue #30",
+      "seed": 20260030,
+      "formula": "F(W, b; X) = tanh(X @ W + broadcast(b, [m, p])); (bar_W, bar_b) = (J_{W,b} F)^T . cotZ",
+      "inputs": {
+        "X": "[m, k] (binary64, exact k/256)",
+        "W": "[k, p] (binary64, exact k/256)",
+        "b": "[p] (binary64, exact k/256, broadcast along axis 0)",
+        "cotZ": "[m, p] (binary64, exact k/256)"
+      },
+      "differentiated_args": [
+        "W",
+        "b"
+      ],
+      "non_differentiated_args": [
+        "X"
+      ],
+      "reduction_order": "Matmul inner index t=0..k-1; pullback sums over i=0..m-1.",
+      "returned_outputs": "[Z ([m, p] row-major), bar_W ([k, p] row-major), bar_b ([p])]",
+      "sizes": [
+        "16x12x8",
+        "32x24x16"
+      ]
+    }
+  },
+  "runner_specs": {
+    "FastHs": {
+      "family": "FastHs",
+      "language": "FastHs",
+      "library": "Numeric.Reverse + Numeric.AutoDiff",
+      "mechanism": "explicit_scalar_tape_and_dual",
+      "mechanism_summary": "Explicit packed scalar tape (Numeric.Reverse.compile) for scalar gradients; tape-free scalar Dual sweep (Numeric.AutoDiff) for JVP; scalar inner-product pullback fallback for VJP.",
+      "thread_budget": 1,
+      "workloads": {
+        "rosenbrock_grad": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "explicit_scalar_tape",
+          "note": "Packed Basic arithmetic tape via Numeric.Reverse.compile."
+        },
+        "least_squares_grad": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "explicit_scalar_tape",
+          "note": "Scalar-tape lowering of matmul + broadcast bias + squared sum via Numeric.Reverse.compile (no tensor-primitive reverse AD in revision 1f806c7)."
+        },
+        "tensor_jvp": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "scalar_dual_forward",
+          "note": "Tape-free forward-mode Dual sweep (Numeric.AutoDiff.Dual) over Data.Tensor; trace_compile_ns is 0."
+        },
+        "tensor_vjp": {
+          "status": "fallback",
+          "matched": false,
+          "paradigm": "scalar_inner_product_pullback_fallback",
+          "note": "Fallback: Numeric.Reverse only supports scalar-output tapes, so VJP is emulated via grad of <cotZ, tanh(X@W+b)> on general Tape with cotZ as extra tape inputs (which also yields primal Z as d/dcotZ). Excluded from matched speedup claims."
+        }
+      }
+    },
+    "FastHs/Expr": {
+      "family": "FastHs",
+      "language": "FastHs",
+      "library": "Numeric.Reverse.compileFunction + Data.Tensor",
+      "mechanism": "traced_scalar_tape",
+      "mechanism_summary": "Symbolic Expr tracing with hash-consing into packed scalar tape via Numeric.Reverse.compileFunction.",
+      "thread_budget": 1,
+      "workloads": {
+        "rosenbrock_grad": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_scalar_tape",
+          "note": "Traced Expr expression compiled to Basic packed tape via compileFunction."
+        },
+        "least_squares_grad": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_scalar_tape",
+          "note": "Traced Data.Tensor Expr (matmul + zipWithBroadcast + reduce) compiled via compileFunction."
+        },
+        "tensor_jvp": {
+          "status": "unsupported",
+          "matched": false,
+          "paradigm": "unsupported",
+          "note": "Unsupported: Numeric.Reverse.compileFunction builds reverse-mode scalar-output tapes only, not forward-mode tensor JVP."
+        },
+        "tensor_vjp": {
+          "status": "unsupported",
+          "matched": false,
+          "paradigm": "unsupported",
+          "note": "Unsupported: Numeric.Reverse.compileFunction is restricted to scalar-output reverse tapes; see FastHs fallback lane."
+        }
+      }
+    },
+    "CppAD/Clang": {
+      "family": "CppAD",
+      "language": "C++17 (Clang)",
+      "library": "CppAD 2024.00.00.4",
+      "mechanism": "traced_optimized_scalar_tape",
+      "mechanism_summary": "Operator-overloading traced scalar tape (CppAD::AD<double>) with dynamic non-differentiated parameters and ADFun::optimize().",
+      "thread_budget": 1,
+      "workloads": {
+        "rosenbrock_grad": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Traced scalar tape optimized with ADFun::optimize(); Forward(0) + Reverse(1)."
+        },
+        "least_squares_grad": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Scalar tape with (W,b) independent and (A,Y) as dynamic parameters; ADFun::optimize()."
+        },
+        "tensor_jvp": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Multi-output ADFun (m*p outputs) with Forward(0) + Forward(1) tangent sweep."
+        },
+        "tensor_vjp": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Multi-output ADFun (m*p outputs) with Forward(0) + Reverse(1, cotZ) cotangent sweep."
+        }
+      }
+    },
+    "CppAD/GCC": {
+      "family": "CppAD",
+      "language": "C++17 (GCC)",
+      "library": "CppAD 2024.00.00.4",
+      "mechanism": "traced_optimized_scalar_tape",
+      "mechanism_summary": "Operator-overloading traced scalar tape (CppAD::AD<double>) with dynamic non-differentiated parameters and ADFun::optimize().",
+      "thread_budget": 1,
+      "workloads": {
+        "rosenbrock_grad": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Traced scalar tape optimized with ADFun::optimize(); Forward(0) + Reverse(1)."
+        },
+        "least_squares_grad": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Scalar tape with (W,b) independent and (A,Y) as dynamic parameters; ADFun::optimize()."
+        },
+        "tensor_jvp": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Multi-output ADFun (m*p outputs) with Forward(0) + Forward(1) tangent sweep."
+        },
+        "tensor_vjp": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Multi-output ADFun (m*p outputs) with Forward(0) + Reverse(1, cotZ) cotangent sweep."
+        }
+      }
+    },
+    "HordeAd/GHC": {
+      "family": "HordeAd",
+      "language": "Haskell (GHC 9.12.4)",
+      "library": "horde-ad 0.3.0.0 + ox-arrays",
+      "mechanism": "compiled_symbolic_ast_artifact",
+      "mechanism_summary": "AOT GHC-compiled binary building simplified symbolic tensor AST artifacts (AstArtifactRev / AstArtifactFwd) evaluated over unboxed ox-arrays.",
+      "thread_budget": 1,
+      "workloads": {
+        "rosenbrock_grad": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "compiled_symbolic_ast_artifact",
+          "note": "Vectorized slice-based Rosenbrock compiled to simplified AstArtifactRev; evaluated with revInterpretArtifact."
+        },
+        "least_squares_grad": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "compiled_symbolic_ast_artifact",
+          "note": "Native tensor rmatmul2 + rreplicate broadcast bias + rsum0 compiled to simplified AstArtifactRev."
+        },
+        "tensor_jvp": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "compiled_symbolic_ast_artifact",
+          "note": "Native tensor AstArtifactFwd via fwdArtifactAdapt + simplifyArtifactFwd + fwdInterpretArtifact."
+        },
+        "tensor_vjp": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "compiled_symbolic_ast_artifact",
+          "note": "Native tensor AstArtifactRev via revArtifactAdaptDt + simplifyArtifactRev + revInterpretArtifactDt."
+        }
+      }
+    },
+    "JAX/CPU": {
+      "family": "JAX",
+      "language": "Python 3.12",
+      "library": "jax 0.8.3 + jaxlib 0.8.3 (x64, CPU)",
+      "mechanism": "traced_xla_generated_kernel",
+      "mechanism_summary": "Python tracing to jaxpr/StableHLO lowered and JIT-compiled by XLA into native CPU kernels with 64-bit mode enabled and single-thread Eigen/BLAS.",
+      "thread_budget": 1,
+      "workloads": {
+        "rosenbrock_grad": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_xla_generated_kernel",
+          "note": "jax.jit(jax.value_and_grad(...)).lower(...).compile() on float64 CPU array."
+        },
+        "least_squares_grad": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_xla_generated_kernel",
+          "note": "jax.jit(jax.value_and_grad(..., argnums=(0,1))).lower(...).compile() using XLA matmul + broadcast."
+        },
+        "tensor_jvp": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_xla_generated_kernel",
+          "note": "jax.jit(lambda W, b, dW, db, X: jax.jvp(...)).lower(...).compile() on float64 CPU."
+        },
+        "tensor_vjp": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_xla_generated_kernel",
+          "note": "jax.jit(lambda W, b, cotZ, X: ... jax.vjp(...)).lower(...).compile() on float64 CPU."
+        }
+      }
+    }
+  },
+  "backend_metric_schemas": {
+    "FastHs": {
+      "sampling_method": "System.Region.remainingRegionBytes (allocation-free region watermark delta inside withRegion)",
+      "units": {
+        "region_setup_bytes": "bytes",
+        "region_eval_bytes": "bytes",
+        "tape_nodes": "nodes"
+      }
+    },
+    "FastHs/Expr": {
+      "sampling_method": "System.Region.remainingRegionBytes (allocation-free region watermark delta inside withRegion)",
+      "units": {
+        "region_setup_bytes": "bytes",
+        "region_eval_bytes": "bytes",
+        "tape_nodes": "nodes"
+      }
+    },
+    "CppAD/Clang": {
+      "sampling_method": "CppAD::ADFun::Memory()/size_op()/size_var() + glibc mallinfo2().uordblks",
+      "units": {
+        "cppad_tape_bytes": "bytes",
+        "cppad_size_op": "ops",
+        "cppad_size_var": "vars",
+        "glibc_heap_bytes": "bytes"
+      }
+    },
+    "CppAD/GCC": {
+      "sampling_method": "CppAD::ADFun::Memory()/size_op()/size_var() + glibc mallinfo2().uordblks",
+      "units": {
+        "cppad_tape_bytes": "bytes",
+        "cppad_size_op": "ops",
+        "cppad_size_var": "vars",
+        "glibc_heap_bytes": "bytes"
+      }
+    },
+    "HordeAd/GHC": {
+      "sampling_method": "GHC.Stats.getRTSStats (+RTS -T) cumulative allocation, max_live_bytes, max_mem_in_use_bytes, gcs",
+      "units": {
+        "ghc_allocated_bytes": "bytes",
+        "ghc_max_live_bytes": "bytes",
+        "ghc_max_mem_in_use_bytes": "bytes",
+        "ghc_gcs": "count"
+      }
+    },
+    "JAX/CPU": {
+      "sampling_method": "Compiled.memory_analysis() (XLA static buffer analysis) + Python tracemalloc.get_traced_memory() peak",
+      "units": {
+        "xla_temp_bytes": "bytes",
+        "xla_argument_bytes": "bytes",
+        "xla_output_bytes": "bytes",
+        "xla_generated_code_bytes": "bytes",
+        "python_tracemalloc_peak_bytes": "bytes"
+      }
+    }
+  },
+  "hardware": {
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "kernel": "6.18.58.1-microsoft-standard-WSL2",
+    "wsl2": true,
+    "cpu": "13th Gen Intel(R) Core(TM) i7-13700",
+    "logical_cpus": 20,
+    "mem_total_kib": 24608620,
+    "pinned_core": 5,
+    "thread_budget": 1,
+    "rss_sampling_method": "/usr/bin/time -f %M (Linux wait4 rusage.ru_maxrss from minimal C parent to avoid Python fork RSS floor), cross-checked with /proc/self/status VmHWM where supported",
+    "env_overrides": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "NUMEXPR_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1",
+      "BLIS_NUM_THREADS": "1",
+      "JAX_PLATFORMS": "cpu",
+      "JAX_ENABLE_X64": "1",
+      "XLA_FLAGS": "--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1"
+    },
+    "compiler_flags": {
+      "FastHs": "bin/fhs --allow-io --legacy-regions -O2 -march=native --recursion-limit=1024",
+      "CppAD/Clang": "clang++ -std=c++17 -O3 -ffp-contract=off -march=native -DNDEBUG -DUSE_CPPAD",
+      "CppAD/GCC": "g++ -std=c++17 -O3 -ffp-contract=off -march=native -DNDEBUG -DUSE_CPPAD",
+      "HordeAd/GHC": "ghc 9.12.4 -O2 -fexpose-all-unfoldings -fspecialise-aggressively -fdicts-cheap -flate-dmd-anal -rtsopts -threaded -with-rtsopts=-N1 -T",
+      "JAX/CPU": "jax_enable_x64=True JAX_PLATFORMS=cpu XLA_FLAGS='--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1'"
+    },
+    "versions": {
+      "python": "3.12.3 (main, Dec 15 2026, 18:28:39) [GCC 13.3.0]",
+      "host_numpy": "1.26.4",
+      "clang++": "Ubuntu clang version 20.1.2 (0ubuntu1~24.04.3)",
+      "g++": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+      "fasths_git_rev": "1f806c7",
+      "ghc": "The Glorious Glasgow Haskell Compilation System, version 9.12.4",
+      "cabal": "cabal-install version 3.14.2.0",
+      "horde_ad": "0.3.0.0 (pinned in bench/studio/horde/cabal.project.freeze)",
+      "jax_stack": "jax=0.8.3 jaxlib=0.8.3 numpy=2.6.0 scipy=1.18.1",
+      "cppad": "2024.00.00.4-1build1 (Ubuntu 24.04, verified via bench/studio/ad.sha256)"
+    }
+  },
+  "historical_series": {
+    "raw_csv": "bench/studio/results/reverse.csv",
+    "report_json": "bench/studio/results/reverse.json",
+    "note": "Preserved CppAD and ADOL-C Rosenbrock gradient and H*v historical series."
+  },
+  "raw_sha256": "8559b055ff771129bf25b7c01bc106b8d545b1ea1c06cf471ec1b0d70cc104b0",
+  "memory_sha256": "8e4068f8c18841a59db52f43120944545d6cbbd9d67e85ae32625808ae05fbec",
+  "checks_sha256": "591529d185edddecae1bfc88f33c78c3e37a23c424a261c2a47c3cb87253b6a2",
+  "sources": {
+    "bench/studio/reverse.py": "5eb91835395dd1aa665fc1e7084e7c48ad1aff276fb766dca32a93c1ad1b5eb8",
+    "bench/studio/reverse_spec.py": "1e62de423d3289431a20dd0ffabd0c0e7e317a573a7d61dd05052d5635156a68",
+    "bench/studio/reverse_jax.py": "28cf88081b4b9c4c96b81020fb243482ec92f5ede9dd9345e6ed1bd4deec55c2",
+    "bench/studio/replay.py": "a91aae67e0474a2a43f462ae3ad93c6c7559666eb4bd69ec83be753e399df7d5",
+    "bench/studio/Reverse.hs": "0d3c1f519a72fa4598c08bc182e0a1fc154a62bc6d4a897f970b2533eefba2be",
+    "bench/studio/reverse.cpp": "bc04e6511ae743337355b52284eb7c874358f689ac3d2de2489af7e7f8145fe4",
+    "bench/studio/build_reverse.sh": "bb298e457ba22134c7c1a311be25ad121d198682081f629556a3508adbbfb847",
+    "bench/studio/ad.sha256": "fd5cd2eb3f5a1e3fabde04b9914ce3a153e9bec7ab9bd4967d6185561948719b",
+    "bench/studio/ghc.sha256": "856420f58a378eb657ce297a4c001ae1b2460cc15e7d439874d4cebae015da7b",
+    "bench/studio/jax.requirements.txt": "aa55bcf01905d4f7548392f32e883df9b367c5a05f826eeac91624540129cfd5",
+    "bench/studio/horde/horde-reverse.cabal": "4d8f553a4f63b3ab9bb19d60809d6eeabbe377ac9ec5f0877607c7dd7a776246",
+    "bench/studio/horde/cabal.project": "42005895b6eb2a375f837a3e0340dc34be8632a172a4fd800326855ccc9816b3",
+    "bench/studio/horde/Main.hs": "13dd10ba7da724bdfa730bdb2a900884292a4f033b9fd412c1f1b4d4e355682a",
+    "lib/Numeric/Reverse.hs": "6ce7a314941a530cb5837050673a6934b7e16c64ec9505ad325b0f41e83f742a",
+    "lib/Numeric/AutoDiff.hs": "dad2c16cd6d5dc7f5eebf75c2a009a62d226abb1d6dd4d3655c433d9901ef16e",
+    "lib/Data/Tensor.hs": "9b884e152e51dfa197f82454752fc10603cad8a3f7bdc5ea2013e745d0b5b782",
+    "bench/studio/horde/cabal.project.freeze": "3971b44b2851d5fd477738a21a5fe762aa166a321cfbf6cbc490b89841ad633f"
+  },
+  "binaries": {
+    "build/studio/reverse": "423fa6b9d53a841a991f887c50385f6bfb68af187dc5b75305061032cbcb70ef",
+    "bin/fhs": "2b1914fa18938e2a851fa5d31517d531585c000c649b656a9de1b8dbaa9b09af",
+    "build/studio/clang++-cppad": "ea856c643c44992ba79ea2b84fa3fdc90b9ec5debfbf9e9fd67d91d00e2091da",
+    "build/studio/g++-cppad": "aa98415f9d19b1c36ed8a2d6f1f492aede71d488dcd0b91c46f0a17ecdfff278",
+    "build/studio/horde-reverse": "816ac2f41166d0b14fa762089de7a906fdac6ea0036aa883dcdfa81fa206d8b7",
+    "build/studio/jax-venv/lib/python3.12/site-packages/jax/__init__.py": "cccfaedf855cef1b65193d0a744f91f68820f96bbcdf0d1daeb5ceca14ae3c43",
+    "build/studio/jax-venv/lib/python3.12/site-packages/jaxlib/_jax.so": "3e98335113a78143dbc7077212cd14a75e324f780802eb53c9fa621091e1dfaf",
+    "build/studio/jax-venv/lib/python3.12/site-packages/jaxlib/cpu_feature_guard.so": "49322141c3736abc1c021b7c906469190a201f50dcb44faa1ad0ade902681463"
+  },
+  "checks": {
+    "explicit_jacobian_shape": {
+      "m": 3,
+      "k": 4,
+      "p": 2,
+      "rows": 6,
+      "cols": 10
+    },
+    "explicit_jacobian_oracle_sha256": "8acd71bc16fb8aa63c40ea82477d2f328f8daea13422e4dbca6753624872a631",
+    "adjoint_identity": [
+      {
+        "runner": "FastHs",
+        "size": "3x4x2",
+        "jvp_status": "supported",
+        "vjp_status": "fallback",
+        "lhs": 0.14761471695333067,
+        "rhs": 0.14761471695333067,
+        "abs_err": 0.0,
+        "rel_err": 0.0
+      },
+      {
+        "runner": "FastHs",
+        "size": "16x12x8",
+        "jvp_status": "supported",
+        "vjp_status": "fallback",
+        "lhs": -3.6373534913473695,
+        "rhs": -3.6373534913473704,
+        "abs_err": 8.881784197001252e-16,
+        "rel_err": 2.44182596443526e-16
+      },
+      {
+        "runner": "FastHs",
+        "size": "32x24x16",
+        "jvp_status": "supported",
+        "vjp_status": "fallback",
+        "lhs": -0.18521872789381227,
+        "rhs": -0.1852187278938125,
+        "abs_err": 2.220446049250313e-16,
+        "rel_err": 1.1988237229030718e-15
+      },
+      {
+        "runner": "CppAD/Clang",
+        "size": "3x4x2",
+        "jvp_status": "supported",
+        "vjp_status": "supported",
+        "lhs": 0.14761471695333067,
+        "rhs": 0.14761471695333062,
+        "abs_err": 5.551115123125783e-17,
+        "rel_err": 3.760543147524242e-16
+      },
+      {
+        "runner": "CppAD/Clang",
+        "size": "16x12x8",
+        "jvp_status": "supported",
+        "vjp_status": "supported",
+        "lhs": -3.6373534913473695,
+        "rhs": -3.637353491347371,
+        "abs_err": 1.3322676295501878e-15,
+        "rel_err": 3.6627389466528895e-16
+      },
+      {
+        "runner": "CppAD/Clang",
+        "size": "32x24x16",
+        "jvp_status": "supported",
+        "vjp_status": "supported",
+        "lhs": -0.18521872789381286,
+        "rhs": -0.18521872789381422,
+        "abs_err": 1.3600232051658168e-15,
+        "rel_err": 7.342795302781246e-15
+      },
+      {
+        "runner": "CppAD/GCC",
+        "size": "3x4x2",
+        "jvp_status": "supported",
+        "vjp_status": "supported",
+        "lhs": 0.14761471695333067,
+        "rhs": 0.14761471695333062,
+        "abs_err": 5.551115123125783e-17,
+        "rel_err": 3.760543147524242e-16
+      },
+      {
+        "runner": "CppAD/GCC",
+        "size": "16x12x8",
+        "jvp_status": "supported",
+        "vjp_status": "supported",
+        "lhs": -3.6373534913473695,
+        "rhs": -3.637353491347371,
+        "abs_err": 1.3322676295501878e-15,
+        "rel_err": 3.6627389466528895e-16
+      },
+      {
+        "runner": "CppAD/GCC",
+        "size": "32x24x16",
+        "jvp_status": "supported",
+        "vjp_status": "supported",
+        "lhs": -0.18521872789381286,
+        "rhs": -0.18521872789381422,
+        "abs_err": 1.3600232051658168e-15,
+        "rel_err": 7.342795302781246e-15
+      },
+      {
+        "runner": "HordeAd/GHC",
+        "size": "3x4x2",
+        "jvp_status": "supported",
+        "vjp_status": "supported",
+        "lhs": 0.14761471695333062,
+        "rhs": 0.14761471695333062,
+        "abs_err": 0.0,
+        "rel_err": 0.0
+      },
+      {
+        "runner": "HordeAd/GHC",
+        "size": "16x12x8",
+        "jvp_status": "supported",
+        "vjp_status": "supported",
+        "lhs": -3.63735349134737,
+        "rhs": -3.637353491347371,
+        "abs_err": 8.881784197001252e-16,
+        "rel_err": 2.4418259644352595e-16
+      },
+      {
+        "runner": "HordeAd/GHC",
+        "size": "32x24x16",
+        "jvp_status": "supported",
+        "vjp_status": "supported",
+        "lhs": -0.18521872789381374,
+        "rhs": -0.18521872789381472,
+        "abs_err": 9.71445146547012e-16,
+        "rel_err": 5.244853787700876e-15
+      },
+      {
+        "runner": "JAX/CPU",
+        "size": "3x4x2",
+        "jvp_status": "supported",
+        "vjp_status": "supported",
+        "lhs": 0.14761471695333062,
+        "rhs": 0.14761471695333062,
+        "abs_err": 0.0,
+        "rel_err": 0.0
+      },
+      {
+        "runner": "JAX/CPU",
+        "size": "16x12x8",
+        "jvp_status": "supported",
+        "vjp_status": "supported",
+        "lhs": -3.6373534913473686,
+        "rhs": -3.6373534913473717,
+        "abs_err": 3.1086244689504383e-15,
+        "rel_err": 8.546390875523406e-16
+      },
+      {
+        "runner": "JAX/CPU",
+        "size": "32x24x16",
+        "jvp_status": "supported",
+        "vjp_status": "supported",
+        "lhs": -0.18521872789381466,
+        "rhs": -0.1852187278938146,
+        "abs_err": 5.551115123125783e-17,
+        "rel_err": 2.9970593072576444e-16
+      }
+    ],
+    "explicit_jacobian": [
+      {
+        "runner": "FastHs",
+        "status": "passed",
+        "jvp_status": "supported",
+        "vjp_status": "fallback",
+        "jvp_vs_analytic": {
+          "max_abs_err": 1.1102230246251565e-16,
+          "max_rel_err": 2.0416232070727427e-16
+        },
+        "vjp_vs_analytic": {
+          "max_abs_err": 1.1102230246251565e-16,
+          "max_rel_err": 2.0416232070727427e-16
+        },
+        "jvp_vs_vjp": {
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0
+        },
+        "J_jvp": [
+          [
+            0.2686920767809173,
+            0.0,
+            0.48364573820565104,
+            0.0,
+            -0.15353832958909558,
+            0.0,
+            0.09979991423291212,
+            0.0,
+            0.9826453093702117,
+            0.0
+          ],
+          [
+            0.0,
+            0.23790999807938598,
+            0.0,
+            0.42823799654289474,
+            0.0,
+            -0.1359485703310777,
+            0.0,
+            0.0883665707152005,
+            0.0,
+            0.8700708501188973
+          ],
+          [
+            -0.3383595385280472,
+            0.0,
+            0.07603585135461734,
+            0.0,
+            0.44861152299224233,
+            0.0,
+            0.4828276561018201,
+            0.0,
+            0.973258897339102,
+            0.0
+          ],
+          [
+            0.0,
+            -0.34203996070197856,
+            0.0,
+            0.07686291251729856,
+            0.0,
+            0.45349118385206144,
+            0.0,
+            0.48807949448484583,
+            0.0,
+            0.9838452802214215
+          ],
+          [
+            0.24922443566722888,
+            0.0,
+            0.06230610891680722,
+            0.0,
+            0.06230610891680722,
+            0.0,
+            0.08567089976060993,
+            0.0,
+            0.9968977426689155,
+            0.0
+          ],
+          [
+            0.0,
+            0.2338467990467859,
+            0.0,
+            0.058461699761696476,
+            0.0,
+            0.058461699761696476,
+            0.0,
+            0.08038483717233265,
+            0.0,
+            0.9353871961871436
+          ]
+        ],
+        "J_vjp": [
+          [
+            0.2686920767809173,
+            0.0,
+            0.48364573820565104,
+            0.0,
+            -0.15353832958909558,
+            0.0,
+            0.09979991423291212,
+            0.0,
+            0.9826453093702117,
+            0.0
+          ],
+          [
+            0.0,
+            0.23790999807938598,
+            0.0,
+            0.42823799654289474,
+            0.0,
+            -0.1359485703310777,
+            0.0,
+            0.0883665707152005,
+            0.0,
+            0.8700708501188973
+          ],
+          [
+            -0.3383595385280472,
+            0.0,
+            0.07603585135461734,
+            0.0,
+            0.44861152299224233,
+            0.0,
+            0.4828276561018201,
+            0.0,
+            0.973258897339102,
+            0.0
+          ],
+          [
+            0.0,
+            -0.34203996070197856,
+            0.0,
+            0.07686291251729856,
+            0.0,
+            0.45349118385206144,
+            0.0,
+            0.48807949448484583,
+            0.0,
+            0.9838452802214215
+          ],
+          [
+            0.24922443566722888,
+            0.0,
+            0.06230610891680722,
+            0.0,
+            0.06230610891680722,
+            0.0,
+            0.08567089976060993,
+            0.0,
+            0.9968977426689155,
+            0.0
+          ],
+          [
+            0.0,
+            0.2338467990467859,
+            0.0,
+            0.058461699761696476,
+            0.0,
+            0.058461699761696476,
+            0.0,
+            0.08038483717233265,
+            0.0,
+            0.9353871961871436
+          ]
+        ]
+      },
+      {
+        "runner": "FastHs/Expr",
+        "status": "unsupported",
+        "reason": "Unsupported: Numeric.Reverse.compileFunction builds reverse-mode scalar-output tapes only, not forward-mode tensor JVP."
+      },
+      {
+        "runner": "CppAD/Clang",
+        "status": "passed",
+        "jvp_status": "supported",
+        "vjp_status": "supported",
+        "jvp_vs_analytic": {
+          "max_abs_err": 5.551115123125783e-17,
+          "max_rel_err": 1.6198951857157027e-16
+        },
+        "vjp_vs_analytic": {
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0
+        },
+        "jvp_vs_vjp": {
+          "max_abs_err": 5.551115123125783e-17,
+          "max_rel_err": 1.6198951857157027e-16
+        },
+        "J_jvp": [
+          [
+            0.2686920767809173,
+            0.0,
+            0.4836457382056511,
+            0.0,
+            -0.15353832958909558,
+            0.0,
+            0.09979991423291212,
+            0.0,
+            0.9826453093702118,
+            0.0
+          ],
+          [
+            0.0,
+            0.23790999807938595,
+            0.0,
+            0.42823799654289474,
+            0.0,
+            -0.13594857033107768,
+            0.0,
+            0.0883665707152005,
+            0.0,
+            0.8700708501188972
+          ],
+          [
+            -0.3383595385280471,
+            0.0,
+            0.07603585135461734,
+            0.0,
+            0.4486115229922423,
+            0.0,
+            0.48282765610182005,
+            0.0,
+            0.9732588973391019,
+            0.0
+          ],
+          [
+            0.0,
+            -0.34203996070197856,
+            0.0,
+            0.07686291251729856,
+            0.0,
+            0.45349118385206144,
+            0.0,
+            0.4880794944848458,
+            0.0,
+            0.9838452802214215
+          ],
+          [
+            0.24922443566722888,
+            0.0,
+            0.06230610891680722,
+            0.0,
+            0.06230610891680722,
+            0.0,
+            0.08567089976060992,
+            0.0,
+            0.9968977426689155,
+            0.0
+          ],
+          [
+            0.0,
+            0.2338467990467859,
+            0.0,
+            0.058461699761696476,
+            0.0,
+            0.058461699761696476,
+            0.0,
+            0.08038483717233265,
+            0.0,
+            0.9353871961871436
+          ]
+        ],
+        "J_vjp": [
+          [
+            0.2686920767809173,
+            0.0,
+            0.4836457382056511,
+            0.0,
+            -0.15353832958909558,
+            0.0,
+            0.09979991423291214,
+            0.0,
+            0.9826453093702118,
+            0.0
+          ],
+          [
+            0.0,
+            0.23790999807938595,
+            0.0,
+            0.4282379965428947,
+            0.0,
+            -0.13594857033107768,
+            0.0,
+            0.08836657071520049,
+            0.0,
+            0.8700708501188972
+          ],
+          [
+            -0.3383595385280471,
+            0.0,
+            0.07603585135461734,
+            0.0,
+            0.4486115229922423,
+            0.0,
+            0.48282765610182005,
+            0.0,
+            0.9732588973391019,
+            0.0
+          ],
+          [
+            0.0,
+            -0.34203996070197856,
+            0.0,
+            0.07686291251729856,
+            0.0,
+            0.45349118385206144,
+            0.0,
+            0.48807949448484583,
+            0.0,
+            0.9838452802214215
+          ],
+          [
+            0.24922443566722888,
+            0.0,
+            0.06230610891680722,
+            0.0,
+            0.06230610891680722,
+            0.0,
+            0.08567089976060993,
+            0.0,
+            0.9968977426689155,
+            0.0
+          ],
+          [
+            0.0,
+            0.2338467990467859,
+            0.0,
+            0.058461699761696476,
+            0.0,
+            0.058461699761696476,
+            0.0,
+            0.08038483717233265,
+            0.0,
+            0.9353871961871436
+          ]
+        ]
+      },
+      {
+        "runner": "CppAD/GCC",
+        "status": "passed",
+        "jvp_status": "supported",
+        "vjp_status": "supported",
+        "jvp_vs_analytic": {
+          "max_abs_err": 5.551115123125783e-17,
+          "max_rel_err": 1.6198951857157027e-16
+        },
+        "vjp_vs_analytic": {
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0
+        },
+        "jvp_vs_vjp": {
+          "max_abs_err": 5.551115123125783e-17,
+          "max_rel_err": 1.6198951857157027e-16
+        },
+        "J_jvp": [
+          [
+            0.2686920767809173,
+            0.0,
+            0.4836457382056511,
+            0.0,
+            -0.15353832958909558,
+            0.0,
+            0.09979991423291212,
+            0.0,
+            0.9826453093702118,
+            0.0
+          ],
+          [
+            0.0,
+            0.23790999807938595,
+            0.0,
+            0.42823799654289474,
+            0.0,
+            -0.13594857033107768,
+            0.0,
+            0.0883665707152005,
+            0.0,
+            0.8700708501188972
+          ],
+          [
+            -0.3383595385280471,
+            0.0,
+            0.07603585135461734,
+            0.0,
+            0.4486115229922423,
+            0.0,
+            0.48282765610182005,
+            0.0,
+            0.9732588973391019,
+            0.0
+          ],
+          [
+            0.0,
+            -0.34203996070197856,
+            0.0,
+            0.07686291251729856,
+            0.0,
+            0.45349118385206144,
+            0.0,
+            0.4880794944848458,
+            0.0,
+            0.9838452802214215
+          ],
+          [
+            0.24922443566722888,
+            0.0,
+            0.06230610891680722,
+            0.0,
+            0.06230610891680722,
+            0.0,
+            0.08567089976060992,
+            0.0,
+            0.9968977426689155,
+            0.0
+          ],
+          [
+            0.0,
+            0.2338467990467859,
+            0.0,
+            0.058461699761696476,
+            0.0,
+            0.058461699761696476,
+            0.0,
+            0.08038483717233265,
+            0.0,
+            0.9353871961871436
+          ]
+        ],
+        "J_vjp": [
+          [
+            0.2686920767809173,
+            0.0,
+            0.4836457382056511,
+            0.0,
+            -0.15353832958909558,
+            0.0,
+            0.09979991423291214,
+            0.0,
+            0.9826453093702118,
+            0.0
+          ],
+          [
+            0.0,
+            0.23790999807938595,
+            0.0,
+            0.4282379965428947,
+            0.0,
+            -0.13594857033107768,
+            0.0,
+            0.08836657071520049,
+            0.0,
+            0.8700708501188972
+          ],
+          [
+            -0.3383595385280471,
+            0.0,
+            0.07603585135461734,
+            0.0,
+            0.4486115229922423,
+            0.0,
+            0.48282765610182005,
+            0.0,
+            0.9732588973391019,
+            0.0
+          ],
+          [
+            0.0,
+            -0.34203996070197856,
+            0.0,
+            0.07686291251729856,
+            0.0,
+            0.45349118385206144,
+            0.0,
+            0.48807949448484583,
+            0.0,
+            0.9838452802214215
+          ],
+          [
+            0.24922443566722888,
+            0.0,
+            0.06230610891680722,
+            0.0,
+            0.06230610891680722,
+            0.0,
+            0.08567089976060993,
+            0.0,
+            0.9968977426689155,
+            0.0
+          ],
+          [
+            0.0,
+            0.2338467990467859,
+            0.0,
+            0.058461699761696476,
+            0.0,
+            0.058461699761696476,
+            0.0,
+            0.08038483717233265,
+            0.0,
+            0.9353871961871436
+          ]
+        ]
+      },
+      {
+        "runner": "HordeAd/GHC",
+        "status": "passed",
+        "jvp_status": "supported",
+        "vjp_status": "supported",
+        "jvp_vs_analytic": {
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0
+        },
+        "vjp_vs_analytic": {
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0
+        },
+        "jvp_vs_vjp": {
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0
+        },
+        "J_jvp": [
+          [
+            0.2686920767809173,
+            0.0,
+            0.4836457382056511,
+            0.0,
+            -0.15353832958909558,
+            0.0,
+            0.09979991423291214,
+            0.0,
+            0.9826453093702118,
+            0.0
+          ],
+          [
+            0.0,
+            0.23790999807938595,
+            0.0,
+            0.4282379965428947,
+            0.0,
+            -0.13594857033107768,
+            0.0,
+            0.08836657071520049,
+            0.0,
+            0.8700708501188972
+          ],
+          [
+            -0.3383595385280471,
+            0.0,
+            0.07603585135461734,
+            0.0,
+            0.4486115229922423,
+            0.0,
+            0.48282765610182005,
+            0.0,
+            0.9732588973391019,
+            0.0
+          ],
+          [
+            0.0,
+            -0.34203996070197856,
+            0.0,
+            0.07686291251729856,
+            0.0,
+            0.45349118385206144,
+            0.0,
+            0.48807949448484583,
+            0.0,
+            0.9838452802214215
+          ],
+          [
+            0.24922443566722888,
+            0.0,
+            0.06230610891680722,
+            0.0,
+            0.06230610891680722,
+            0.0,
+            0.08567089976060993,
+            0.0,
+            0.9968977426689155,
+            0.0
+          ],
+          [
+            0.0,
+            0.2338467990467859,
+            0.0,
+            0.058461699761696476,
+            0.0,
+            0.058461699761696476,
+            0.0,
+            0.08038483717233265,
+            0.0,
+            0.9353871961871436
+          ]
+        ],
+        "J_vjp": [
+          [
+            0.2686920767809173,
+            0.0,
+            0.4836457382056511,
+            0.0,
+            -0.15353832958909558,
+            0.0,
+            0.09979991423291214,
+            0.0,
+            0.9826453093702118,
+            0.0
+          ],
+          [
+            0.0,
+            0.23790999807938595,
+            0.0,
+            0.4282379965428947,
+            0.0,
+            -0.13594857033107768,
+            0.0,
+            0.08836657071520049,
+            0.0,
+            0.8700708501188972
+          ],
+          [
+            -0.3383595385280471,
+            0.0,
+            0.07603585135461734,
+            0.0,
+            0.4486115229922423,
+            0.0,
+            0.48282765610182005,
+            0.0,
+            0.9732588973391019,
+            0.0
+          ],
+          [
+            0.0,
+            -0.34203996070197856,
+            0.0,
+            0.07686291251729856,
+            0.0,
+            0.45349118385206144,
+            0.0,
+            0.48807949448484583,
+            0.0,
+            0.9838452802214215
+          ],
+          [
+            0.24922443566722888,
+            0.0,
+            0.06230610891680722,
+            0.0,
+            0.06230610891680722,
+            0.0,
+            0.08567089976060993,
+            0.0,
+            0.9968977426689155,
+            0.0
+          ],
+          [
+            0.0,
+            0.2338467990467859,
+            0.0,
+            0.058461699761696476,
+            0.0,
+            0.058461699761696476,
+            0.0,
+            0.08038483717233265,
+            0.0,
+            0.9353871961871436
+          ]
+        ]
+      },
+      {
+        "runner": "JAX/CPU",
+        "status": "passed",
+        "jvp_status": "supported",
+        "vjp_status": "supported",
+        "jvp_vs_analytic": {
+          "max_abs_err": 1.1102230246251565e-16,
+          "max_rel_err": 1.807729424301366e-16
+        },
+        "vjp_vs_analytic": {
+          "max_abs_err": 1.1102230246251565e-16,
+          "max_rel_err": 1.6198951857157027e-16
+        },
+        "jvp_vs_vjp": {
+          "max_abs_err": 1.1102230246251565e-16,
+          "max_rel_err": 1.807729424301366e-16
+        },
+        "J_jvp": [
+          [
+            0.2686920767809173,
+            0.0,
+            0.4836457382056511,
+            0.0,
+            -0.1535383295890956,
+            0.0,
+            0.09979991423291214,
+            0.0,
+            0.9826453093702118,
+            0.0
+          ],
+          [
+            0.0,
+            0.23790999807938595,
+            0.0,
+            0.4282379965428947,
+            0.0,
+            -0.13594857033107768,
+            0.0,
+            0.08836657071520049,
+            0.0,
+            0.8700708501188973
+          ],
+          [
+            -0.3383595385280472,
+            0.0,
+            0.07603585135461734,
+            0.0,
+            0.4486115229922423,
+            0.0,
+            0.4828276561018201,
+            0.0,
+            0.9732588973391019,
+            0.0
+          ],
+          [
+            0.0,
+            -0.3420399607019785,
+            0.0,
+            0.07686291251729856,
+            0.0,
+            0.45349118385206144,
+            0.0,
+            0.4880794944848458,
+            0.0,
+            0.9838452802214215
+          ],
+          [
+            0.24922443566722888,
+            0.0,
+            0.06230610891680722,
+            0.0,
+            0.06230610891680722,
+            0.0,
+            0.08567089976060993,
+            0.0,
+            0.9968977426689155,
+            0.0
+          ],
+          [
+            0.0,
+            0.2338467990467859,
+            0.0,
+            0.058461699761696476,
+            0.0,
+            0.058461699761696476,
+            0.0,
+            0.08038483717233265,
+            0.0,
+            0.9353871961871436
+          ]
+        ],
+        "J_vjp": [
+          [
+            0.2686920767809173,
+            0.0,
+            0.4836457382056511,
+            0.0,
+            -0.15353832958909558,
+            0.0,
+            0.09979991423291214,
+            0.0,
+            0.9826453093702118,
+            0.0
+          ],
+          [
+            0.0,
+            0.23790999807938595,
+            0.0,
+            0.4282379965428947,
+            0.0,
+            -0.13594857033107768,
+            0.0,
+            0.08836657071520049,
+            0.0,
+            0.8700708501188972
+          ],
+          [
+            -0.3383595385280471,
+            0.0,
+            0.07603585135461734,
+            0.0,
+            0.4486115229922423,
+            0.0,
+            0.48282765610182005,
+            0.0,
+            0.9732588973391019,
+            0.0
+          ],
+          [
+            0.0,
+            -0.34203996070197856,
+            0.0,
+            0.07686291251729856,
+            0.0,
+            0.45349118385206144,
+            0.0,
+            0.48807949448484583,
+            0.0,
+            0.9838452802214215
+          ],
+          [
+            0.24922443566722885,
+            0.0,
+            0.06230610891680721,
+            0.0,
+            0.06230610891680721,
+            0.0,
+            0.08567089976060992,
+            0.0,
+            0.9968977426689154,
+            0.0
+          ],
+          [
+            0.0,
+            0.23384679904678587,
+            0.0,
+            0.05846169976169647,
+            0.0,
+            0.05846169976169647,
+            0.0,
+            0.08038483717233265,
+            0.0,
+            0.9353871961871435
+          ]
+        ]
+      }
+    ]
+  },
+  "baselines": {
+    "CppAD/Clang": {
+      "peak_rss_kib": {
+        "median": 4124.0,
+        "mad": 20.0,
+        "min": 4104.0,
+        "max": 4164.0,
+        "n": 3
+      },
+      "peak_rss_mib": {
+        "median": 4.027,
+        "mad": 0.02,
+        "min": 4.008,
+        "max": 4.066,
+        "n": 3
+      },
+      "process_wall_ns": {
+        "median": 4977068.0,
+        "mad": 78762.0,
+        "min": 3304770.0,
+        "max": 5055830.0,
+        "n": 3
+      },
+      "backend_metrics_median": {
+        "glibc_heap_bytes": 79120.0
+      }
+    },
+    "CppAD/GCC": {
+      "peak_rss_kib": {
+        "median": 4064.0,
+        "mad": 0.0,
+        "min": 4064.0,
+        "max": 4104.0,
+        "n": 3
+      },
+      "peak_rss_mib": {
+        "median": 3.969,
+        "mad": 0.0,
+        "min": 3.969,
+        "max": 4.008,
+        "n": 3
+      },
+      "process_wall_ns": {
+        "median": 3536790.0,
+        "mad": 78333.0,
+        "min": 3458457.0,
+        "max": 3873952.0,
+        "n": 3
+      },
+      "backend_metrics_median": {
+        "glibc_heap_bytes": 79120.0
+      }
+    },
+    "FastHs": {
+      "peak_rss_kib": {
+        "median": 1296.0,
+        "mad": 0.0,
+        "min": 1296.0,
+        "max": 1296.0,
+        "n": 3
+      },
+      "peak_rss_mib": {
+        "median": 1.266,
+        "mad": 0.0,
+        "min": 1.266,
+        "max": 1.266,
+        "n": 3
+      },
+      "process_wall_ns": {
+        "median": 3090626.0,
+        "mad": 498930.0,
+        "min": 2591696.0,
+        "max": 3946052.0,
+        "n": 3
+      },
+      "backend_metrics_median": {
+        "region_eval_bytes": 0.0,
+        "region_setup_bytes": 0.0,
+        "tape_nodes": 0.0
+      }
+    },
+    "FastHs/Expr": {
+      "peak_rss_kib": {
+        "median": 1292.0,
+        "mad": 4.0,
+        "min": 1280.0,
+        "max": 1296.0,
+        "n": 3
+      },
+      "peak_rss_mib": {
+        "median": 1.262,
+        "mad": 0.004,
+        "min": 1.25,
+        "max": 1.266,
+        "n": 3
+      },
+      "process_wall_ns": {
+        "median": 2567285.0,
+        "mad": 40406.0,
+        "min": 2526879.0,
+        "max": 2797458.0,
+        "n": 3
+      },
+      "backend_metrics_median": {
+        "region_eval_bytes": 0.0,
+        "region_setup_bytes": 0.0,
+        "tape_nodes": 0.0
+      }
+    },
+    "HordeAd/GHC": {
+      "peak_rss_kib": {
+        "median": 5608.0,
+        "mad": 4.0,
+        "min": 5604.0,
+        "max": 5688.0,
+        "n": 3
+      },
+      "peak_rss_mib": {
+        "median": 5.477,
+        "mad": 0.004,
+        "min": 5.473,
+        "max": 5.555,
+        "n": 3
+      },
+      "process_wall_ns": {
+        "median": 4336079.0,
+        "mad": 547350.0,
+        "min": 3689832.0,
+        "max": 4883429.0,
+        "n": 3
+      },
+      "backend_metrics_median": {
+        "ghc_allocated_bytes": 188976.0,
+        "ghc_gcs": 1.0,
+        "ghc_max_live_bytes": 0.0,
+        "ghc_max_mem_in_use_bytes": 6291456.0
+      }
+    },
+    "JAX/CPU": {
+      "peak_rss_kib": {
+        "median": 177852.0,
+        "mad": 60.0,
+        "min": 177656.0,
+        "max": 177912.0,
+        "n": 3
+      },
+      "peak_rss_mib": {
+        "median": 173.684,
+        "mad": 0.059,
+        "min": 173.492,
+        "max": 173.742,
+        "n": 3
+      },
+      "process_wall_ns": {
+        "median": 539258879.0,
+        "mad": 33374746.0,
+        "min": 503131412.0,
+        "max": 572633625.0,
+        "n": 3
+      },
+      "backend_metrics_median": {
+        "python_tracemalloc_peak_bytes": 2592101.0
+      }
+    }
+  },
+  "cases": [
+    {
+      "workload": "rosenbrock_grad",
+      "size": "256",
+      "eval_iters_per_round": 50,
+      "input_sha256": "bb8e2ab65fa2a94d2c64a050c345c85ed2bbe44ec0e78e8969afc6598f004873",
+      "runners": {
+        "FastHs": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "explicit_scalar_tape",
+          "note": "Packed Basic arithmetic tape via Numeric.Reverse.compile.",
+          "cold_setup_ns": {
+            "median": 1725.0,
+            "mad": 57.0,
+            "min": 1554.0,
+            "max": 25212.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 77224.0,
+            "mad": 3615.0,
+            "min": 72762.0,
+            "max": 209921.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 19429.0,
+            "mad": 1064.0,
+            "min": 18244.0,
+            "max": 51238.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 10015.08,
+            "mad": 406.7600000000002,
+            "min": 9220.7,
+            "max": 12136.22,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 1616.0,
+            "mad": 0.0,
+            "min": 1616.0,
+            "max": 1616.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 320.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "region_eval_bytes": 38904.0,
+            "region_setup_bytes": 218848.0,
+            "tape_nodes": 2299.0
+          }
+        },
+        "FastHs/Expr": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_scalar_tape",
+          "note": "Traced Expr expression compiled to Basic packed tape via compileFunction.",
+          "cold_setup_ns": {
+            "median": 1730.0,
+            "mad": 83.0,
+            "min": 1575.0,
+            "max": 3507.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 444282.0,
+            "mad": 22951.0,
+            "min": 403482.0,
+            "max": 619071.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 21146.0,
+            "mad": 1256.0,
+            "min": 19458.0,
+            "max": 26616.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 9637.32,
+            "mad": 285.2399999999998,
+            "min": 9339.3,
+            "max": 10407.64,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 2736.0,
+            "mad": 0.0,
+            "min": 2732.0,
+            "max": 2800.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 1444.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "region_eval_bytes": 38904.0,
+            "region_setup_bytes": 1362088.0,
+            "tape_nodes": 2299.0
+          }
+        },
+        "CppAD/Clang": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Traced scalar tape optimized with ADFun::optimize(); Forward(0) + Reverse(1).",
+          "cold_setup_ns": {
+            "median": 1584.0,
+            "mad": 212.0,
+            "min": 1272.0,
+            "max": 3850.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 279918.0,
+            "mad": 14570.0,
+            "min": 254996.0,
+            "max": 359933.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 17154.0,
+            "mad": 512.0,
+            "min": 14607.0,
+            "max": 25345.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 10642.4,
+            "mad": 398.5799999999999,
+            "min": 9892.94,
+            "max": 11812.64,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 4768.0,
+            "mad": 40.0,
+            "min": 4656.0,
+            "max": 4872.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 644.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "cppad_size_op": 1789.0,
+            "cppad_size_var": 1788.0,
+            "cppad_tape_bytes": 30437.0,
+            "glibc_heap_bytes": 90272.0
+          }
+        },
+        "CppAD/GCC": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Traced scalar tape optimized with ADFun::optimize(); Forward(0) + Reverse(1).",
+          "cold_setup_ns": {
+            "median": 1064.0,
+            "mad": 102.0,
+            "min": 857.0,
+            "max": 2594.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 292495.0,
+            "mad": 16046.0,
+            "min": 249360.0,
+            "max": 388324.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 18645.0,
+            "mad": 1712.0,
+            "min": 14292.0,
+            "max": 23071.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 11936.76,
+            "mad": 435.28000000000065,
+            "min": 11311.86,
+            "max": 14001.62,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 4708.0,
+            "mad": 36.0,
+            "min": 4576.0,
+            "max": 4796.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 644.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "cppad_size_op": 1789.0,
+            "cppad_size_var": 1788.0,
+            "cppad_tape_bytes": 30437.0,
+            "glibc_heap_bytes": 90272.0
+          }
+        },
+        "HordeAd/GHC": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "compiled_symbolic_ast_artifact",
+          "note": "Vectorized slice-based Rosenbrock compiled to simplified AstArtifactRev; evaluated with revInterpretArtifact.",
+          "cold_setup_ns": {
+            "median": 46201.0,
+            "mad": 6247.0,
+            "min": 37346.0,
+            "max": 100735.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 524074.0,
+            "mad": 70399.0,
+            "min": 438965.0,
+            "max": 998670.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 199271.0,
+            "mad": 24334.0,
+            "min": 173008.0,
+            "max": 414328.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 93419.62,
+            "mad": 5383.919999999998,
+            "min": 81858.1,
+            "max": 118897.82,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 22672.0,
+            "mad": 12.0,
+            "min": 22616.0,
+            "max": 22744.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 17064.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "ghc_allocated_bytes": 12521184.0,
+            "ghc_gcs": 4.0,
+            "ghc_max_live_bytes": 58416.0,
+            "ghc_max_mem_in_use_bytes": 7340032.0
+          }
+        },
+        "JAX/CPU": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_xla_generated_kernel",
+          "note": "jax.jit(jax.value_and_grad(...)).lower(...).compile() on float64 CPU array.",
+          "cold_setup_ns": {
+            "median": 1863296.0,
+            "mad": 152015.0,
+            "min": 1683662.0,
+            "max": 2910500.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 186946147.0,
+            "mad": 5431551.0,
+            "min": 177087558.0,
+            "max": 209210478.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 638351.0,
+            "mad": 35690.0,
+            "min": 583989.0,
+            "max": 871602.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 20024.62,
+            "mad": 1143.5400000000009,
+            "min": 18720.76,
+            "max": 25101.08,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 204584.0,
+            "mad": 156.0,
+            "min": 202664.0,
+            "max": 206424.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 26732.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "python_tracemalloc_peak_bytes": 2005725.0,
+            "xla_argument_bytes": 2048.0,
+            "xla_generated_code_bytes": 0.0,
+            "xla_output_bytes": 2072.0,
+            "xla_temp_bytes": 2112.0
+          }
+        }
+      },
+      "matched_speedup": {
+        "fasths_runner": "FastHs",
+        "fasths_median_ns": 10015.08,
+        "best_peer": "CppAD/Clang",
+        "best_peer_median_ns": 10642.4,
+        "speedup_vs_best_peer": 1.0626375425857806,
+        "fasths_ratio_vs_best_peer": 0.9410546493272195,
+        "fasths_wins_vs_best_peer": 13,
+        "fasths_slower_than_best_peer": false,
+        "per_peer": {
+          "CppAD/Clang": {
+            "peer_median_ns": 10642.4,
+            "speedup_vs_peer": 1.0626375425857806,
+            "fasths_ratio": 0.9410546493272195,
+            "fasths_wins": 13,
+            "fasths_slower": false
+          },
+          "CppAD/GCC": {
+            "peer_median_ns": 11936.76,
+            "speedup_vs_peer": 1.1918786470003235,
+            "fasths_ratio": 0.839011591085018,
+            "fasths_wins": 14,
+            "fasths_slower": false
+          },
+          "HordeAd/GHC": {
+            "peer_median_ns": 93419.62,
+            "speedup_vs_peer": 9.327895533535429,
+            "fasths_ratio": 0.10720531725562575,
+            "fasths_wins": 15,
+            "fasths_slower": false
+          },
+          "JAX/CPU": {
+            "peer_median_ns": 20024.62,
+            "speedup_vs_peer": 1.9994468341740654,
+            "fasths_ratio": 0.5001383297161195,
+            "fasths_wins": 15,
+            "fasths_slower": false
+          }
+        }
+      }
+    },
+    {
+      "workload": "rosenbrock_grad",
+      "size": "2048",
+      "eval_iters_per_round": 15,
+      "input_sha256": "b078c76e5ddf25bae82d4193c17ccef050840792a37fd87f84f809e8ad1e0231",
+      "runners": {
+        "FastHs": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "explicit_scalar_tape",
+          "note": "Packed Basic arithmetic tape via Numeric.Reverse.compile.",
+          "cold_setup_ns": {
+            "median": 9377.0,
+            "mad": 293.0,
+            "min": 8698.0,
+            "max": 16590.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 674959.0,
+            "mad": 53964.0,
+            "min": 608391.0,
+            "max": 1414916.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 165791.0,
+            "mad": 14995.0,
+            "min": 148213.0,
+            "max": 326194.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 84759.0,
+            "mad": 7327.066666666666,
+            "min": 73414.86666666667,
+            "max": 120726.26666666666,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 3376.0,
+            "mad": 0.0,
+            "min": 3372.0,
+            "max": 3376.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 2080.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "region_eval_bytes": 311288.0,
+            "region_setup_bytes": 1752800.0,
+            "tape_nodes": 18427.0
+          }
+        },
+        "FastHs/Expr": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_scalar_tape",
+          "note": "Traced Expr expression compiled to Basic packed tape via compileFunction.",
+          "cold_setup_ns": {
+            "median": 9553.0,
+            "mad": 404.0,
+            "min": 8568.0,
+            "max": 10522.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 5276830.0,
+            "mad": 696090.0,
+            "min": 4526524.0,
+            "max": 6801494.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 168671.0,
+            "mad": 7557.0,
+            "min": 155814.0,
+            "max": 730104.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 80978.86666666667,
+            "mad": 2595.9333333333343,
+            "min": 74424.93333333333,
+            "max": 111679.86666666667,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 11216.0,
+            "mad": 0.0,
+            "min": 11216.0,
+            "max": 11216.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 9924.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "region_eval_bytes": 311288.0,
+            "region_setup_bytes": 9777320.0,
+            "tape_nodes": 18427.0
+          }
+        },
+        "CppAD/Clang": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Traced scalar tape optimized with ADFun::optimize(); Forward(0) + Reverse(1).",
+          "cold_setup_ns": {
+            "median": 8704.0,
+            "mad": 749.0,
+            "min": 6883.0,
+            "max": 10713.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 1354844.0,
+            "mad": 41475.0,
+            "min": 1247667.0,
+            "max": 1707192.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 97127.0,
+            "mad": 3030.0,
+            "min": 92676.0,
+            "max": 120044.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 84805.66666666667,
+            "mad": 2113.0666666666657,
+            "min": 82024.8,
+            "max": 101095.66666666667,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 5332.0,
+            "mad": 20.0,
+            "min": 5308.0,
+            "max": 5504.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 1208.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "cppad_size_op": 14333.0,
+            "cppad_size_var": 14332.0,
+            "cppad_tape_bytes": 243685.0,
+            "glibc_heap_bytes": 104464.0
+          }
+        },
+        "CppAD/GCC": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Traced scalar tape optimized with ADFun::optimize(); Forward(0) + Reverse(1).",
+          "cold_setup_ns": {
+            "median": 9262.0,
+            "mad": 689.0,
+            "min": 8316.0,
+            "max": 10913.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 1447060.0,
+            "mad": 39329.0,
+            "min": 1333813.0,
+            "max": 1924614.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 100325.0,
+            "mad": 2845.0,
+            "min": 93660.0,
+            "max": 198515.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 94374.53333333334,
+            "mad": 3135.0666666666802,
+            "min": 90849.53333333334,
+            "max": 122185.33333333333,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 5300.0,
+            "mad": 12.0,
+            "min": 5204.0,
+            "max": 5360.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 1236.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "cppad_size_op": 14333.0,
+            "cppad_size_var": 14332.0,
+            "cppad_tape_bytes": 243685.0,
+            "glibc_heap_bytes": 104464.0
+          }
+        },
+        "HordeAd/GHC": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "compiled_symbolic_ast_artifact",
+          "note": "Vectorized slice-based Rosenbrock compiled to simplified AstArtifactRev; evaluated with revInterpretArtifact.",
+          "cold_setup_ns": {
+            "median": 53923.0,
+            "mad": 3924.0,
+            "min": 49014.0,
+            "max": 134840.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 469680.0,
+            "mad": 31788.0,
+            "min": 431118.0,
+            "max": 814839.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 330492.0,
+            "mad": 19566.0,
+            "min": 284928.0,
+            "max": 468440.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 216446.73333333334,
+            "mad": 21067.399999999994,
+            "min": 195379.33333333334,
+            "max": 302863.6,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 25864.0,
+            "mad": 20.0,
+            "min": 25824.0,
+            "max": 25884.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 20256.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "ghc_allocated_bytes": 12961232.0,
+            "ghc_gcs": 3.0,
+            "ghc_max_live_bytes": 138496.0,
+            "ghc_max_mem_in_use_bytes": 11534336.0
+          }
+        },
+        "JAX/CPU": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_xla_generated_kernel",
+          "note": "jax.jit(jax.value_and_grad(...)).lower(...).compile() on float64 CPU array.",
+          "cold_setup_ns": {
+            "median": 1756977.0,
+            "mad": 130060.0,
+            "min": 1610071.0,
+            "max": 2913402.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 209811694.0,
+            "mad": 7079856.0,
+            "min": 194890482.0,
+            "max": 226365161.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 690487.0,
+            "mad": 37421.0,
+            "min": 609346.0,
+            "max": 1144569.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 26903.266666666666,
+            "mad": 1593.7333333333336,
+            "min": 23571.666666666668,
+            "max": 31325.933333333334,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 207892.0,
+            "mad": 112.0,
+            "min": 205780.0,
+            "max": 209720.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 30040.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "python_tracemalloc_peak_bytes": 2008765.0,
+            "xla_argument_bytes": 16384.0,
+            "xla_generated_code_bytes": 0.0,
+            "xla_output_bytes": 16408.0,
+            "xla_temp_bytes": 16888.0
+          }
+        }
+      },
+      "matched_speedup": {
+        "fasths_runner": "FastHs",
+        "fasths_median_ns": 84759.0,
+        "best_peer": "JAX/CPU",
+        "best_peer_median_ns": 26903.266666666666,
+        "speedup_vs_best_peer": 0.31740896738596097,
+        "fasths_ratio_vs_best_peer": 3.1505096035425684,
+        "fasths_wins_vs_best_peer": 0,
+        "fasths_slower_than_best_peer": true,
+        "per_peer": {
+          "CppAD/Clang": {
+            "peer_median_ns": 84805.66666666667,
+            "speedup_vs_peer": 1.0005505806659667,
+            "fasths_ratio": 0.9994497223062924,
+            "fasths_wins": 9,
+            "fasths_slower": false
+          },
+          "CppAD/GCC": {
+            "peer_median_ns": 94374.53333333334,
+            "speedup_vs_peer": 1.1134455731348099,
+            "fasths_ratio": 0.8981130502720366,
+            "fasths_wins": 12,
+            "fasths_slower": false
+          },
+          "HordeAd/GHC": {
+            "peer_median_ns": 216446.73333333334,
+            "speedup_vs_peer": 2.55367256967795,
+            "fasths_ratio": 0.3915928815126493,
+            "fasths_wins": 15,
+            "fasths_slower": false
+          },
+          "JAX/CPU": {
+            "peer_median_ns": 26903.266666666666,
+            "speedup_vs_peer": 0.31740896738596097,
+            "fasths_ratio": 3.1505096035425684,
+            "fasths_wins": 0,
+            "fasths_slower": true
+          }
+        }
+      }
+    },
+    {
+      "workload": "rosenbrock_grad",
+      "size": "8192",
+      "eval_iters_per_round": 5,
+      "input_sha256": "6ae40e88d465fd220071d54422e6ea4f1709b3a3a6338a53dbeb7e85f5d9eec6",
+      "runners": {
+        "FastHs": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "explicit_scalar_tape",
+          "note": "Packed Basic arithmetic tape via Numeric.Reverse.compile.",
+          "cold_setup_ns": {
+            "median": 38451.0,
+            "mad": 1128.0,
+            "min": 35548.0,
+            "max": 43571.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 3259443.0,
+            "mad": 158677.0,
+            "min": 2904546.0,
+            "max": 4160686.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 701145.0,
+            "mad": 43747.0,
+            "min": 620855.0,
+            "max": 995442.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 330199.8,
+            "mad": 21904.0,
+            "min": 307214.4,
+            "max": 399748.6,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 9456.0,
+            "mad": 0.0,
+            "min": 9452.0,
+            "max": 9456.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 8160.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "region_eval_bytes": 1245176.0,
+            "region_setup_bytes": 7012064.0,
+            "tape_nodes": 73723.0
+          }
+        },
+        "FastHs/Expr": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_scalar_tape",
+          "note": "Traced Expr expression compiled to Basic packed tape via compileFunction.",
+          "cold_setup_ns": {
+            "median": 37738.0,
+            "mad": 602.0,
+            "min": 34510.0,
+            "max": 47575.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 23728822.0,
+            "mad": 1767149.0,
+            "min": 21382643.0,
+            "max": 30906732.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 646111.0,
+            "mad": 29440.0,
+            "min": 613006.0,
+            "max": 1651944.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 315180.2,
+            "mad": 6976.0,
+            "min": 305687.6,
+            "max": 385262.6,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 40336.0,
+            "mad": 0.0,
+            "min": 40336.0,
+            "max": 40336.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 39044.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "region_eval_bytes": 1245176.0,
+            "region_setup_bytes": 38629544.0,
+            "tape_nodes": 73723.0
+          }
+        },
+        "CppAD/Clang": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Traced scalar tape optimized with ADFun::optimize(); Forward(0) + Reverse(1).",
+          "cold_setup_ns": {
+            "median": 28258.0,
+            "mad": 4041.0,
+            "min": 21565.0,
+            "max": 37107.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 6014387.0,
+            "mad": 197248.0,
+            "min": 5566055.0,
+            "max": 6765890.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 405849.0,
+            "mad": 22462.0,
+            "min": 377534.0,
+            "max": 581722.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 343758.0,
+            "mad": 6320.599999999977,
+            "min": 325826.2,
+            "max": 458257.8,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 8280.0,
+            "mad": 20.0,
+            "min": 8176.0,
+            "max": 8376.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 4156.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "cppad_size_op": 57341.0,
+            "cppad_size_var": 57340.0,
+            "cppad_tape_bytes": 974821.0,
+            "glibc_heap_bytes": 153616.0
+          }
+        },
+        "CppAD/GCC": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Traced scalar tape optimized with ADFun::optimize(); Forward(0) + Reverse(1).",
+          "cold_setup_ns": {
+            "median": 32072.0,
+            "mad": 1226.0,
+            "min": 30028.0,
+            "max": 37066.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 6634392.0,
+            "mad": 346957.0,
+            "min": 5966479.0,
+            "max": 8914331.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 426820.0,
+            "mad": 14430.0,
+            "min": 397930.0,
+            "max": 469761.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 376726.8,
+            "mad": 15909.600000000035,
+            "min": 354095.6,
+            "max": 418220.2,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 8392.0,
+            "mad": 0.0,
+            "min": 8208.0,
+            "max": 8392.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 4328.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "cppad_size_op": 57341.0,
+            "cppad_size_var": 57340.0,
+            "cppad_tape_bytes": 974821.0,
+            "glibc_heap_bytes": 153616.0
+          }
+        },
+        "HordeAd/GHC": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "compiled_symbolic_ast_artifact",
+          "note": "Vectorized slice-based Rosenbrock compiled to simplified AstArtifactRev; evaluated with revInterpretArtifact.",
+          "cold_setup_ns": {
+            "median": 92868.0,
+            "mad": 2929.0,
+            "min": 85988.0,
+            "max": 173611.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 471103.0,
+            "mad": 16307.0,
+            "min": 443580.0,
+            "max": 671937.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 827226.0,
+            "mad": 41789.0,
+            "min": 740159.0,
+            "max": 1093720.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 506553.2,
+            "mad": 26822.400000000023,
+            "min": 459370.2,
+            "max": 694440.2,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 25420.0,
+            "mad": 16.0,
+            "min": 25348.0,
+            "max": 25492.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 19812.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "ghc_allocated_bytes": 19764712.0,
+            "ghc_gcs": 5.0,
+            "ghc_max_live_bytes": 319104.0,
+            "ghc_max_mem_in_use_bytes": 11534336.0
+          }
+        },
+        "JAX/CPU": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_xla_generated_kernel",
+          "note": "jax.jit(jax.value_and_grad(...)).lower(...).compile() on float64 CPU array.",
+          "cold_setup_ns": {
+            "median": 1935385.0,
+            "mad": 123081.0,
+            "min": 1729678.0,
+            "max": 4048726.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 201230712.0,
+            "mad": 5233390.0,
+            "min": 195730294.0,
+            "max": 224132762.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 742872.0,
+            "mad": 23382.0,
+            "min": 682123.0,
+            "max": 1307869.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 40312.4,
+            "mad": 1306.4000000000015,
+            "min": 38177.4,
+            "max": 58869.4,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 208568.0,
+            "mad": 220.0,
+            "min": 206604.0,
+            "max": 210260.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 30716.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "python_tracemalloc_peak_bytes": 2058076.0,
+            "xla_argument_bytes": 65536.0,
+            "xla_generated_code_bytes": 0.0,
+            "xla_output_bytes": 65560.0,
+            "xla_temp_bytes": 67576.0
+          }
+        }
+      },
+      "matched_speedup": {
+        "fasths_runner": "FastHs",
+        "fasths_median_ns": 330199.8,
+        "best_peer": "JAX/CPU",
+        "best_peer_median_ns": 40312.4,
+        "speedup_vs_best_peer": 0.12208487103868629,
+        "fasths_ratio_vs_best_peer": 8.19102310951469,
+        "fasths_wins_vs_best_peer": 0,
+        "fasths_slower_than_best_peer": true,
+        "per_peer": {
+          "CppAD/Clang": {
+            "peer_median_ns": 343758.0,
+            "speedup_vs_peer": 1.041060594222044,
+            "fasths_ratio": 0.9605588815387569,
+            "fasths_wins": 9,
+            "fasths_slower": false
+          },
+          "CppAD/GCC": {
+            "peer_median_ns": 376726.8,
+            "speedup_vs_peer": 1.1409055971566306,
+            "fasths_ratio": 0.8764967079591895,
+            "fasths_wins": 12,
+            "fasths_slower": false
+          },
+          "HordeAd/GHC": {
+            "peer_median_ns": 506553.2,
+            "speedup_vs_peer": 1.5340808807273658,
+            "fasths_ratio": 0.6518561130400519,
+            "fasths_wins": 15,
+            "fasths_slower": false
+          },
+          "JAX/CPU": {
+            "peer_median_ns": 40312.4,
+            "speedup_vs_peer": 0.12208487103868629,
+            "fasths_ratio": 8.19102310951469,
+            "fasths_wins": 0,
+            "fasths_slower": true
+          }
+        }
+      }
+    },
+    {
+      "workload": "least_squares_grad",
+      "size": "32x24x16",
+      "eval_iters_per_round": 10,
+      "input_sha256": "1ac2e240593f69731f5da6f50a8d56c540d2831d0ff97adcca192c484ff731fe",
+      "runners": {
+        "FastHs": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "explicit_scalar_tape",
+          "note": "Scalar-tape lowering of matmul + broadcast bias + squared sum via Numeric.Reverse.compile (no tensor-primitive reverse AD in revision 1f806c7).",
+          "cold_setup_ns": {
+            "median": 5710.0,
+            "mad": 169.0,
+            "min": 5155.0,
+            "max": 6188.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 905997.0,
+            "mad": 72726.0,
+            "min": 808748.0,
+            "max": 1106311.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 258092.0,
+            "mad": 13875.0,
+            "min": 233522.0,
+            "max": 335813.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 137238.8,
+            "mad": 4454.3000000000175,
+            "min": 127101.8,
+            "max": 208812.4,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 3696.0,
+            "mad": 0.0,
+            "min": 3696.0,
+            "max": 3696.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 2400.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "region_eval_bytes": 447960.0,
+            "region_setup_bytes": 2038512.0,
+            "tape_nodes": 27793.0
+          }
+        },
+        "FastHs/Expr": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_scalar_tape",
+          "note": "Traced Data.Tensor Expr (matmul + zipWithBroadcast + reduce) compiled via compileFunction.",
+          "cold_setup_ns": {
+            "median": 6058.0,
+            "mad": 346.0,
+            "min": 5449.0,
+            "max": 11056.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 14511866.0,
+            "mad": 803559.0,
+            "min": 12154054.0,
+            "max": 16800357.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 558612.0,
+            "mad": 22908.0,
+            "min": 535704.0,
+            "max": 884215.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 307526.6,
+            "mad": 8844.599999999977,
+            "min": 289174.8,
+            "max": 339394.3,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 24172.0,
+            "mad": 4.0,
+            "min": 24016.0,
+            "max": 24176.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 22880.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "region_eval_bytes": 841352.0,
+            "region_setup_bytes": 22460344.0,
+            "tape_nodes": 52380.0
+          }
+        },
+        "CppAD/Clang": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Scalar tape with (W,b) independent and (A,Y) as dynamic parameters; ADFun::optimize().",
+          "cold_setup_ns": {
+            "median": 10194.0,
+            "mad": 814.0,
+            "min": 8304.0,
+            "max": 12221.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 1952451.0,
+            "mad": 60752.0,
+            "min": 1717925.0,
+            "max": 2110301.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 115563.0,
+            "mad": 7526.0,
+            "min": 99880.0,
+            "max": 536343.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 102218.6,
+            "mad": 3374.7000000000116,
+            "min": 91710.8,
+            "max": 135580.2,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 5816.0,
+            "mad": 24.0,
+            "min": 5764.0,
+            "max": 5864.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 1692.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "cppad_size_op": 13716.0,
+            "cppad_size_var": 13715.0,
+            "cppad_tape_bytes": 311403.0,
+            "glibc_heap_bytes": 93536.0
+          }
+        },
+        "CppAD/GCC": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Scalar tape with (W,b) independent and (A,Y) as dynamic parameters; ADFun::optimize().",
+          "cold_setup_ns": {
+            "median": 10938.0,
+            "mad": 428.0,
+            "min": 10054.0,
+            "max": 15116.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 2020011.0,
+            "mad": 119096.0,
+            "min": 1846885.0,
+            "max": 3326693.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 104458.0,
+            "mad": 4066.0,
+            "min": 97049.0,
+            "max": 125024.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 96107.6,
+            "mad": 3021.0999999999913,
+            "min": 90469.8,
+            "max": 124780.0,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 5796.0,
+            "mad": 28.0,
+            "min": 5764.0,
+            "max": 5944.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 1732.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "cppad_size_op": 13716.0,
+            "cppad_size_var": 13715.0,
+            "cppad_tape_bytes": 311403.0,
+            "glibc_heap_bytes": 93536.0
+          }
+        },
+        "HordeAd/GHC": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "compiled_symbolic_ast_artifact",
+          "note": "Native tensor rmatmul2 + rreplicate broadcast bias + rsum0 compiled to simplified AstArtifactRev.",
+          "cold_setup_ns": {
+            "median": 73691.0,
+            "mad": 6723.0,
+            "min": 66530.0,
+            "max": 101081.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 674152.0,
+            "mad": 40286.0,
+            "min": 605685.0,
+            "max": 980344.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 226616.0,
+            "mad": 19911.0,
+            "min": 194856.0,
+            "max": 335358.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 141094.6,
+            "mad": 10057.0,
+            "min": 125465.7,
+            "max": 199679.9,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 19828.0,
+            "mad": 8.0,
+            "min": 19760.0,
+            "max": 19896.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 14220.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "ghc_allocated_bytes": 3166704.0,
+            "ghc_gcs": 1.0,
+            "ghc_max_live_bytes": 0.0,
+            "ghc_max_mem_in_use_bytes": 7340032.0
+          }
+        },
+        "JAX/CPU": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_xla_generated_kernel",
+          "note": "jax.jit(jax.value_and_grad(..., argnums=(0,1))).lower(...).compile() using XLA matmul + broadcast.",
+          "cold_setup_ns": {
+            "median": 5270928.0,
+            "mad": 91877.0,
+            "min": 5041546.0,
+            "max": 5784301.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 223511633.0,
+            "mad": 5926698.0,
+            "min": 208853527.0,
+            "max": 244312436.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 831209.0,
+            "mad": 38233.0,
+            "min": 739219.0,
+            "max": 1309869.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 27894.9,
+            "mad": 761.8000000000029,
+            "min": 26701.2,
+            "max": 42515.1,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 206576.0,
+            "mad": 784.0,
+            "min": 205108.0,
+            "max": 207360.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 28724.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "python_tracemalloc_peak_bytes": 2027381.0,
+            "xla_argument_bytes": 13440.0,
+            "xla_generated_code_bytes": 0.0,
+            "xla_output_bytes": 3232.0,
+            "xla_temp_bytes": 4096.0
+          }
+        }
+      },
+      "matched_speedup": {
+        "fasths_runner": "FastHs",
+        "fasths_median_ns": 137238.8,
+        "best_peer": "JAX/CPU",
+        "best_peer_median_ns": 27894.9,
+        "speedup_vs_best_peer": 0.20325811650932538,
+        "fasths_ratio_vs_best_peer": 4.919852732936844,
+        "fasths_wins_vs_best_peer": 0,
+        "fasths_slower_than_best_peer": true,
+        "per_peer": {
+          "CppAD/Clang": {
+            "peer_median_ns": 102218.6,
+            "speedup_vs_peer": 0.7448228926513494,
+            "fasths_ratio": 1.342601053037314,
+            "fasths_wins": 0,
+            "fasths_slower": true
+          },
+          "CppAD/GCC": {
+            "peer_median_ns": 96107.6,
+            "speedup_vs_peer": 0.7002946688545806,
+            "fasths_ratio": 1.4279703166034734,
+            "fasths_wins": 0,
+            "fasths_slower": true
+          },
+          "HordeAd/GHC": {
+            "peer_median_ns": 141094.6,
+            "speedup_vs_peer": 1.028095553152607,
+            "fasths_ratio": 0.9726722355072411,
+            "fasths_wins": 9,
+            "fasths_slower": false
+          },
+          "JAX/CPU": {
+            "peer_median_ns": 27894.9,
+            "speedup_vs_peer": 0.20325811650932538,
+            "fasths_ratio": 4.919852732936844,
+            "fasths_wins": 0,
+            "fasths_slower": true
+          }
+        }
+      }
+    },
+    {
+      "workload": "least_squares_grad",
+      "size": "64x32x16",
+      "eval_iters_per_round": 5,
+      "input_sha256": "d188919571686f1adaadee86cdc5a9ccd00c8c743d86011ffc4c1899800386d4",
+      "runners": {
+        "FastHs": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "explicit_scalar_tape",
+          "note": "Scalar-tape lowering of matmul + broadcast bias + squared sum via Numeric.Reverse.compile (no tensor-primitive reverse AD in revision 1f806c7).",
+          "cold_setup_ns": {
+            "median": 10576.0,
+            "mad": 466.0,
+            "min": 9801.0,
+            "max": 13572.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 2590892.0,
+            "mad": 158438.0,
+            "min": 2246375.0,
+            "max": 3609878.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 667699.0,
+            "mad": 25614.0,
+            "min": 610907.0,
+            "max": 810133.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 354029.0,
+            "mad": 15435.0,
+            "min": 330108.8,
+            "max": 422087.2,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 7696.0,
+            "mad": 0.0,
+            "min": 7696.0,
+            "max": 7696.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 6400.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "region_eval_bytes": 1159640.0,
+            "region_setup_bytes": 5281520.0,
+            "tape_nodes": 72209.0
+          }
+        },
+        "FastHs/Expr": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_scalar_tape",
+          "note": "Traced Data.Tensor Expr (matmul + zipWithBroadcast + reduce) compiled via compileFunction.",
+          "cold_setup_ns": {
+            "median": 10382.0,
+            "mad": 413.0,
+            "min": 9835.0,
+            "max": 26195.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 39094127.0,
+            "mad": 1587010.0,
+            "min": 35372321.0,
+            "max": 41864110.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 1590485.0,
+            "mad": 112810.0,
+            "min": 1453908.0,
+            "max": 1967338.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 850563.4,
+            "mad": 29172.599999999977,
+            "min": 813110.4,
+            "max": 1316258.4,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 61296.0,
+            "mad": 0.0,
+            "min": 61292.0,
+            "max": 61296.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 60004.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "region_eval_bytes": 2292168.0,
+            "region_setup_bytes": 59100928.0,
+            "tape_nodes": 142992.0
+          }
+        },
+        "CppAD/Clang": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Scalar tape with (W,b) independent and (A,Y) as dynamic parameters; ADFun::optimize().",
+          "cold_setup_ns": {
+            "median": 21445.0,
+            "mad": 1281.0,
+            "min": 19511.0,
+            "max": 26223.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 5184143.0,
+            "mad": 301017.0,
+            "min": 4758858.0,
+            "max": 6645219.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 276583.0,
+            "mad": 15705.0,
+            "min": 244860.0,
+            "max": 321618.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 241992.2,
+            "mad": 4293.0,
+            "min": 233914.2,
+            "max": 365126.4,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 8132.0,
+            "mad": 16.0,
+            "min": 8092.0,
+            "max": 8184.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 4008.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "cppad_size_op": 35348.0,
+            "cppad_size_var": 35347.0,
+            "cppad_tape_bytes": 799467.0,
+            "glibc_heap_bytes": 94768.0
+          }
+        },
+        "CppAD/GCC": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Scalar tape with (W,b) independent and (A,Y) as dynamic parameters; ADFun::optimize().",
+          "cold_setup_ns": {
+            "median": 23387.0,
+            "mad": 1030.0,
+            "min": 21554.0,
+            "max": 32077.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 5330689.0,
+            "mad": 228373.0,
+            "min": 4885674.0,
+            "max": 8022923.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 262687.0,
+            "mad": 11132.0,
+            "min": 241646.0,
+            "max": 303622.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 250420.8,
+            "mad": 7363.599999999977,
+            "min": 229472.0,
+            "max": 279475.0,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 8144.0,
+            "mad": 40.0,
+            "min": 8064.0,
+            "max": 8268.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 4080.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "cppad_size_op": 35348.0,
+            "cppad_size_var": 35347.0,
+            "cppad_tape_bytes": 799467.0,
+            "glibc_heap_bytes": 94768.0
+          }
+        },
+        "HordeAd/GHC": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "compiled_symbolic_ast_artifact",
+          "note": "Native tensor rmatmul2 + rreplicate broadcast bias + rsum0 compiled to simplified AstArtifactRev.",
+          "cold_setup_ns": {
+            "median": 94948.0,
+            "mad": 5978.0,
+            "min": 87120.0,
+            "max": 129147.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 638146.0,
+            "mad": 30713.0,
+            "min": 567412.0,
+            "max": 1466418.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 248698.0,
+            "mad": 17463.0,
+            "min": 215935.0,
+            "max": 514181.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 169556.4,
+            "mad": 12863.800000000017,
+            "min": 153712.0,
+            "max": 237423.6,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 19860.0,
+            "mad": 8.0,
+            "min": 19688.0,
+            "max": 19924.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 14252.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "ghc_allocated_bytes": 2687616.0,
+            "ghc_gcs": 1.0,
+            "ghc_max_live_bytes": 0.0,
+            "ghc_max_mem_in_use_bytes": 7340032.0
+          }
+        },
+        "JAX/CPU": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_xla_generated_kernel",
+          "note": "jax.jit(jax.value_and_grad(..., argnums=(0,1))).lower(...).compile() using XLA matmul + broadcast.",
+          "cold_setup_ns": {
+            "median": 8951300.0,
+            "mad": 291529.0,
+            "min": 8595569.0,
+            "max": 11554652.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 263780960.0,
+            "mad": 12912555.0,
+            "min": 240761949.0,
+            "max": 291826786.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 831879.0,
+            "mad": 31502.0,
+            "min": 778120.0,
+            "max": 1103641.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 36899.6,
+            "mad": 1089.4000000000015,
+            "min": 35332.4,
+            "max": 91481.0,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 210664.0,
+            "mad": 100.0,
+            "min": 208332.0,
+            "max": 212460.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 32812.0,
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "backend_metrics_median": {
+            "python_tracemalloc_peak_bytes": 2014499.0,
+            "xla_argument_bytes": 28800.0,
+            "xla_generated_code_bytes": 0.0,
+            "xla_output_bytes": 4256.0,
+            "xla_temp_bytes": 16384.0
+          }
+        }
+      },
+      "matched_speedup": {
+        "fasths_runner": "FastHs",
+        "fasths_median_ns": 354029.0,
+        "best_peer": "JAX/CPU",
+        "best_peer_median_ns": 36899.6,
+        "speedup_vs_best_peer": 0.10422761977126167,
+        "fasths_ratio_vs_best_peer": 9.594385847001051,
+        "fasths_wins_vs_best_peer": 0,
+        "fasths_slower_than_best_peer": true,
+        "per_peer": {
+          "CppAD/Clang": {
+            "peer_median_ns": 241992.2,
+            "speedup_vs_peer": 0.6835377892771497,
+            "fasths_ratio": 1.4629769058672137,
+            "fasths_wins": 1,
+            "fasths_slower": true
+          },
+          "CppAD/GCC": {
+            "peer_median_ns": 250420.8,
+            "speedup_vs_peer": 0.7073454434523725,
+            "fasths_ratio": 1.4137363988933827,
+            "fasths_wins": 0,
+            "fasths_slower": true
+          },
+          "HordeAd/GHC": {
+            "peer_median_ns": 169556.4,
+            "speedup_vs_peer": 0.4789336466786619,
+            "fasths_ratio": 2.087971907872543,
+            "fasths_wins": 0,
+            "fasths_slower": true
+          },
+          "JAX/CPU": {
+            "peer_median_ns": 36899.6,
+            "speedup_vs_peer": 0.10422761977126167,
+            "fasths_ratio": 9.594385847001051,
+            "fasths_wins": 0,
+            "fasths_slower": true
+          }
+        }
+      }
+    },
+    {
+      "workload": "tensor_jvp",
+      "size": "16x12x8",
+      "eval_iters_per_round": 20,
+      "input_sha256": "c441c577fa9cc735a6623e95757a4f6d5663fb69307bc45cf3a035f0c93b2ed1",
+      "runners": {
+        "FastHs": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "scalar_dual_forward",
+          "note": "Tape-free forward-mode Dual sweep (Numeric.AutoDiff.Dual) over Data.Tensor; trace_compile_ns is 0.",
+          "cold_setup_ns": {
+            "median": 1760.0,
+            "mad": 58.0,
+            "min": 1669.0,
+            "max": 2009.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 0.0,
+            "mad": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 6854.0,
+            "mad": 245.0,
+            "min": 6541.0,
+            "max": 7477.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 4750.0,
+            "mad": 102.30000000000018,
+            "min": 4540.5,
+            "max": 7048.05,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 1296.0,
+            "mad": 0.0,
+            "min": 1296.0,
+            "max": 1296.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 0.0,
+          "max_abs_err": 2.220446049250313e-16,
+          "max_rel_err": 7.394344006696826e-15,
+          "backend_metrics_median": {
+            "region_eval_bytes": 5880.0,
+            "region_setup_bytes": 4296.0,
+            "tape_nodes": 0.0
+          }
+        },
+        "FastHs/Expr": {
+          "status": "unsupported",
+          "matched": false,
+          "paradigm": "unsupported",
+          "note": "Unsupported: Numeric.Reverse.compileFunction builds reverse-mode scalar-output tapes only, not forward-mode tensor JVP."
+        },
+        "CppAD/Clang": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Multi-output ADFun (m*p outputs) with Forward(0) + Forward(1) tangent sweep.",
+          "cold_setup_ns": {
+            "median": 4108.0,
+            "mad": 508.0,
+            "min": 3161.0,
+            "max": 6492.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 320777.0,
+            "mad": 15641.0,
+            "min": 303331.0,
+            "max": 393858.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 30208.0,
+            "mad": 1822.0,
+            "min": 25297.0,
+            "max": 36175.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 18297.6,
+            "mad": 782.7999999999993,
+            "min": 16127.45,
+            "max": 23963.0,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 5160.0,
+            "mad": 20.0,
+            "min": 5044.0,
+            "max": 5204.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 1036.0,
+          "max_abs_err": 2.220446049250313e-16,
+          "max_rel_err": 6.543349040837687e-16,
+          "backend_metrics_median": {
+            "cppad_size_op": 1898.0,
+            "cppad_size_var": 2025.0,
+            "cppad_tape_bytes": 59536.0,
+            "glibc_heap_bytes": 99328.0
+          }
+        },
+        "CppAD/GCC": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Multi-output ADFun (m*p outputs) with Forward(0) + Forward(1) tangent sweep.",
+          "cold_setup_ns": {
+            "median": 3647.0,
+            "mad": 166.0,
+            "min": 3366.0,
+            "max": 9834.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 362676.0,
+            "mad": 15055.0,
+            "min": 330094.0,
+            "max": 493098.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 23373.0,
+            "mad": 1142.0,
+            "min": 21619.0,
+            "max": 31909.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 17423.8,
+            "mad": 336.40000000000146,
+            "min": 16183.5,
+            "max": 28021.5,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 5072.0,
+            "mad": 68.0,
+            "min": 4944.0,
+            "max": 5152.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 1008.0,
+          "max_abs_err": 2.220446049250313e-16,
+          "max_rel_err": 6.543349040837687e-16,
+          "backend_metrics_median": {
+            "cppad_size_op": 1898.0,
+            "cppad_size_var": 2025.0,
+            "cppad_tape_bytes": 59536.0,
+            "glibc_heap_bytes": 99328.0
+          }
+        },
+        "HordeAd/GHC": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "compiled_symbolic_ast_artifact",
+          "note": "Native tensor AstArtifactFwd via fwdArtifactAdapt + simplifyArtifactFwd + fwdInterpretArtifact.",
+          "cold_setup_ns": {
+            "median": 68872.0,
+            "mad": 2645.0,
+            "min": 65679.0,
+            "max": 72747.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 521618.0,
+            "mad": 11885.0,
+            "min": 472922.0,
+            "max": 750846.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 175863.0,
+            "mad": 7324.0,
+            "min": 164181.0,
+            "max": 258460.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 92588.25,
+            "mad": 6000.600000000006,
+            "min": 83071.75,
+            "max": 108504.55,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 18280.0,
+            "mad": 40.0,
+            "min": 18240.0,
+            "max": 18364.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 12672.0,
+          "max_abs_err": 2.220446049250313e-16,
+          "max_rel_err": 6.543349040837687e-16,
+          "backend_metrics_median": {
+            "ghc_allocated_bytes": 3936760.0,
+            "ghc_gcs": 1.0,
+            "ghc_max_live_bytes": 0.0,
+            "ghc_max_mem_in_use_bytes": 6291456.0
+          }
+        },
+        "JAX/CPU": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_xla_generated_kernel",
+          "note": "jax.jit(lambda W, b, dW, db, X: jax.jvp(...)).lower(...).compile() on float64 CPU.",
+          "cold_setup_ns": {
+            "median": 3589708.0,
+            "mad": 453606.0,
+            "min": 2886985.0,
+            "max": 6491303.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 196021884.0,
+            "mad": 6570531.0,
+            "min": 180689472.0,
+            "max": 219121596.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 759868.0,
+            "mad": 48255.0,
+            "min": 675595.0,
+            "max": 1061871.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 22612.7,
+            "mad": 1045.25,
+            "min": 20967.9,
+            "max": 32741.15,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 202236.0,
+            "mad": 216.0,
+            "min": 201928.0,
+            "max": 204180.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 24384.0,
+          "max_abs_err": 2.220446049250313e-16,
+          "max_rel_err": 4.2302884308917714e-16,
+          "backend_metrics_median": {
+            "python_tracemalloc_peak_bytes": 1914742.0,
+            "xla_argument_bytes": 3200.0,
+            "xla_generated_code_bytes": 0.0,
+            "xla_output_bytes": 2064.0,
+            "xla_temp_bytes": 1024.0
+          }
+        }
+      },
+      "matched_speedup": {
+        "fasths_runner": "FastHs",
+        "fasths_median_ns": 4750.0,
+        "best_peer": "CppAD/GCC",
+        "best_peer_median_ns": 17423.8,
+        "speedup_vs_best_peer": 3.6681684210526315,
+        "fasths_ratio_vs_best_peer": 0.2726156177182934,
+        "fasths_wins_vs_best_peer": 15,
+        "fasths_slower_than_best_peer": false,
+        "per_peer": {
+          "CppAD/Clang": {
+            "peer_median_ns": 18297.6,
+            "speedup_vs_peer": 3.8521263157894734,
+            "fasths_ratio": 0.2595968870234348,
+            "fasths_wins": 15,
+            "fasths_slower": false
+          },
+          "CppAD/GCC": {
+            "peer_median_ns": 17423.8,
+            "speedup_vs_peer": 3.6681684210526315,
+            "fasths_ratio": 0.2726156177182934,
+            "fasths_wins": 15,
+            "fasths_slower": false
+          },
+          "HordeAd/GHC": {
+            "peer_median_ns": 92588.25,
+            "speedup_vs_peer": 19.492263157894737,
+            "fasths_ratio": 0.05130240608284529,
+            "fasths_wins": 15,
+            "fasths_slower": false
+          },
+          "JAX/CPU": {
+            "peer_median_ns": 22612.7,
+            "speedup_vs_peer": 4.760568421052632,
+            "fasths_ratio": 0.21005894917457887,
+            "fasths_wins": 15,
+            "fasths_slower": false
+          }
+        }
+      }
+    },
+    {
+      "workload": "tensor_jvp",
+      "size": "32x24x16",
+      "eval_iters_per_round": 10,
+      "input_sha256": "2d56a05a960900b00d67228a15f48479d19aa5c5dbf686de8457f40272ae4fa1",
+      "runners": {
+        "FastHs": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "scalar_dual_forward",
+          "note": "Tape-free forward-mode Dual sweep (Numeric.AutoDiff.Dual) over Data.Tensor; trace_compile_ns is 0.",
+          "cold_setup_ns": {
+            "median": 5427.0,
+            "mad": 130.0,
+            "min": 5023.0,
+            "max": 6029.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 0.0,
+            "mad": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 34874.0,
+            "mad": 1752.0,
+            "min": 31558.0,
+            "max": 43667.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 27081.4,
+            "mad": 657.2999999999993,
+            "min": 25904.0,
+            "max": 29056.5,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 1456.0,
+            "mad": 0.0,
+            "min": 1296.0,
+            "max": 1456.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 160.0,
+          "max_abs_err": 3.3306690738754696e-16,
+          "max_rel_err": 3.53297646942414e-14,
+          "backend_metrics_median": {
+            "region_eval_bytes": 22904.0,
+            "region_setup_bytes": 16712.0,
+            "tape_nodes": 0.0
+          }
+        },
+        "FastHs/Expr": {
+          "status": "unsupported",
+          "matched": false,
+          "paradigm": "unsupported",
+          "note": "Unsupported: Numeric.Reverse.compileFunction builds reverse-mode scalar-output tapes only, not forward-mode tensor JVP."
+        },
+        "CppAD/Clang": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Multi-output ADFun (m*p outputs) with Forward(0) + Forward(1) tangent sweep.",
+          "cold_setup_ns": {
+            "median": 12582.0,
+            "mad": 789.0,
+            "min": 10053.0,
+            "max": 18058.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 1761740.0,
+            "mad": 49102.0,
+            "min": 1661545.0,
+            "max": 1996011.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 137202.0,
+            "mad": 8128.0,
+            "min": 122784.0,
+            "max": 787815.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 117695.7,
+            "mad": 6623.699999999997,
+            "min": 110417.5,
+            "max": 151281.8,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 5680.0,
+            "mad": 28.0,
+            "min": 5512.0,
+            "max": 5712.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 1556.0,
+          "max_abs_err": 3.3306690738754696e-16,
+          "max_rel_err": 9.286680739084803e-16,
+          "backend_metrics_median": {
+            "cppad_size_op": 13714.0,
+            "cppad_size_var": 14225.0,
+            "cppad_tape_bytes": 415928.0,
+            "glibc_heap_bytes": 101888.0
+          }
+        },
+        "CppAD/GCC": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Multi-output ADFun (m*p outputs) with Forward(0) + Forward(1) tangent sweep.",
+          "cold_setup_ns": {
+            "median": 14131.0,
+            "mad": 1997.0,
+            "min": 11550.0,
+            "max": 24622.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 1958075.0,
+            "mad": 121141.0,
+            "min": 1799758.0,
+            "max": 2703822.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 129984.0,
+            "mad": 5792.0,
+            "min": 120337.0,
+            "max": 168064.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 113950.7,
+            "mad": 3628.9000000000087,
+            "min": 108667.1,
+            "max": 143431.1,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 5640.0,
+            "mad": 24.0,
+            "min": 5616.0,
+            "max": 5736.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 1576.0,
+          "max_abs_err": 3.3306690738754696e-16,
+          "max_rel_err": 9.286680739084803e-16,
+          "backend_metrics_median": {
+            "cppad_size_op": 13714.0,
+            "cppad_size_var": 14225.0,
+            "cppad_tape_bytes": 415928.0,
+            "glibc_heap_bytes": 101888.0
+          }
+        },
+        "HordeAd/GHC": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "compiled_symbolic_ast_artifact",
+          "note": "Native tensor AstArtifactFwd via fwdArtifactAdapt + simplifyArtifactFwd + fwdInterpretArtifact.",
+          "cold_setup_ns": {
+            "median": 94556.0,
+            "mad": 7700.0,
+            "min": 85468.0,
+            "max": 142736.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 512917.0,
+            "mad": 22562.0,
+            "min": 480620.0,
+            "max": 933957.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 242002.0,
+            "mad": 16019.0,
+            "min": 208960.0,
+            "max": 436060.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 132679.4,
+            "mad": 7058.099999999991,
+            "min": 122898.9,
+            "max": 186350.1,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 19576.0,
+            "mad": 52.0,
+            "min": 19384.0,
+            "max": 19640.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 13968.0,
+          "max_abs_err": 3.3306690738754696e-16,
+          "max_rel_err": 7.960012062072688e-16,
+          "backend_metrics_median": {
+            "ghc_allocated_bytes": 3130320.0,
+            "ghc_gcs": 1.0,
+            "ghc_max_live_bytes": 0.0,
+            "ghc_max_mem_in_use_bytes": 7340032.0
+          }
+        },
+        "JAX/CPU": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_xla_generated_kernel",
+          "note": "jax.jit(lambda W, b, dW, db, X: jax.jvp(...)).lower(...).compile() on float64 CPU.",
+          "cold_setup_ns": {
+            "median": 6140728.0,
+            "mad": 195559.0,
+            "min": 5896055.0,
+            "max": 7114398.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 245634826.0,
+            "mad": 7456551.0,
+            "min": 232016209.0,
+            "max": 284331767.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 781994.0,
+            "mad": 24678.0,
+            "min": 714802.0,
+            "max": 1073213.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 28001.2,
+            "mad": 1744.1000000000022,
+            "min": 25530.5,
+            "max": 46345.2,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 202956.0,
+            "mad": 604.0,
+            "min": 202052.0,
+            "max": 204868.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 25104.0,
+          "max_abs_err": 3.3306690738754696e-16,
+          "max_rel_err": 9.157821022388349e-16,
+          "backend_metrics_median": {
+            "python_tracemalloc_peak_bytes": 1915251.0,
+            "xla_argument_bytes": 12544.0,
+            "xla_generated_code_bytes": 0.0,
+            "xla_output_bytes": 8208.0,
+            "xla_temp_bytes": 4096.0
+          }
+        }
+      },
+      "matched_speedup": {
+        "fasths_runner": "FastHs",
+        "fasths_median_ns": 27081.4,
+        "best_peer": "JAX/CPU",
+        "best_peer_median_ns": 28001.2,
+        "speedup_vs_best_peer": 1.0339642706802454,
+        "fasths_ratio_vs_best_peer": 0.9671514077968087,
+        "fasths_wins_vs_best_peer": 8,
+        "fasths_slower_than_best_peer": false,
+        "per_peer": {
+          "CppAD/Clang": {
+            "peer_median_ns": 117695.7,
+            "speedup_vs_peer": 4.345997621984092,
+            "fasths_ratio": 0.23009676649189395,
+            "fasths_wins": 15,
+            "fasths_slower": false
+          },
+          "CppAD/GCC": {
+            "peer_median_ns": 113950.7,
+            "speedup_vs_peer": 4.207710827357522,
+            "fasths_ratio": 0.23765891740901987,
+            "fasths_wins": 15,
+            "fasths_slower": false
+          },
+          "HordeAd/GHC": {
+            "peer_median_ns": 132679.4,
+            "speedup_vs_peer": 4.899281425627922,
+            "fasths_ratio": 0.20411156517138307,
+            "fasths_wins": 15,
+            "fasths_slower": false
+          },
+          "JAX/CPU": {
+            "peer_median_ns": 28001.2,
+            "speedup_vs_peer": 1.0339642706802454,
+            "fasths_ratio": 0.9671514077968087,
+            "fasths_wins": 8,
+            "fasths_slower": false
+          }
+        }
+      }
+    },
+    {
+      "workload": "tensor_vjp",
+      "size": "16x12x8",
+      "eval_iters_per_round": 20,
+      "input_sha256": "3ea34145829f2b6fe1fed298387fe3e20c57510ff319351d09ff4b52de42fc3c",
+      "runners": {
+        "FastHs": {
+          "status": "fallback",
+          "matched": false,
+          "paradigm": "scalar_inner_product_pullback_fallback",
+          "note": "Fallback: Numeric.Reverse only supports scalar-output tapes, so VJP is emulated via grad of <cotZ, tanh(X@W+b)> on general Tape with cotZ as extra tape inputs (which also yields primal Z as d/dcotZ). Excluded from matched speedup claims.",
+          "cold_setup_ns": {
+            "median": 2959.0,
+            "mad": 93.0,
+            "min": 2747.0,
+            "max": 5504.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 92599.0,
+            "mad": 6018.0,
+            "min": 83041.0,
+            "max": 118952.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 120740.0,
+            "mad": 6091.0,
+            "min": 113182.0,
+            "max": 143406.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 45265.2,
+            "mad": 1360.949999999997,
+            "min": 42164.6,
+            "max": 47433.8,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 1936.0,
+            "mad": 0.0,
+            "min": 1932.0,
+            "max": 1936.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 640.0,
+          "max_abs_err": 3.3306690738754696e-16,
+          "max_rel_err": 2.415124370340084e-14,
+          "backend_metrics_median": {
+            "region_eval_bytes": 323480.0,
+            "region_setup_bytes": 258904.0,
+            "tape_nodes": 3879.0
+          }
+        },
+        "FastHs/Expr": {
+          "status": "unsupported",
+          "matched": false,
+          "paradigm": "unsupported",
+          "note": "Unsupported: Numeric.Reverse.compileFunction is restricted to scalar-output reverse tapes; see FastHs fallback lane."
+        },
+        "CppAD/Clang": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Multi-output ADFun (m*p outputs) with Forward(0) + Reverse(1, cotZ) cotangent sweep.",
+          "cold_setup_ns": {
+            "median": 4834.0,
+            "mad": 522.0,
+            "min": 3401.0,
+            "max": 5611.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 310670.0,
+            "mad": 8671.0,
+            "min": 300038.0,
+            "max": 410799.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 25386.0,
+            "mad": 1354.0,
+            "min": 21366.0,
+            "max": 31743.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 15221.2,
+            "mad": 1470.2000000000007,
+            "min": 13738.95,
+            "max": 19351.2,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 5124.0,
+            "mad": 36.0,
+            "min": 4988.0,
+            "max": 5264.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 1000.0,
+          "max_abs_err": 3.3306690738754696e-16,
+          "max_rel_err": 1.7078730865818215e-14,
+          "backend_metrics_median": {
+            "cppad_size_op": 1898.0,
+            "cppad_size_var": 2025.0,
+            "cppad_tape_bytes": 43336.0,
+            "glibc_heap_bytes": 99792.0
+          }
+        },
+        "CppAD/GCC": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Multi-output ADFun (m*p outputs) with Forward(0) + Reverse(1, cotZ) cotangent sweep.",
+          "cold_setup_ns": {
+            "median": 3712.0,
+            "mad": 141.0,
+            "min": 3462.0,
+            "max": 40868.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 368773.0,
+            "mad": 19273.0,
+            "min": 338427.0,
+            "max": 509716.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 22086.0,
+            "mad": 1002.0,
+            "min": 20777.0,
+            "max": 50065.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 17137.25,
+            "mad": 816.0,
+            "min": 15848.55,
+            "max": 21507.1,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 5012.0,
+            "mad": 80.0,
+            "min": 4932.0,
+            "max": 5136.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 948.0,
+          "max_abs_err": 3.3306690738754696e-16,
+          "max_rel_err": 1.7078730865818215e-14,
+          "backend_metrics_median": {
+            "cppad_size_op": 1898.0,
+            "cppad_size_var": 2025.0,
+            "cppad_tape_bytes": 43336.0,
+            "glibc_heap_bytes": 99792.0
+          }
+        },
+        "HordeAd/GHC": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "compiled_symbolic_ast_artifact",
+          "note": "Native tensor AstArtifactRev via revArtifactAdaptDt + simplifyArtifactRev + revInterpretArtifactDt.",
+          "cold_setup_ns": {
+            "median": 69437.0,
+            "mad": 3033.0,
+            "min": 63739.0,
+            "max": 104867.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 527728.0,
+            "mad": 25650.0,
+            "min": 501514.0,
+            "max": 767623.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 192638.0,
+            "mad": 14070.0,
+            "min": 177047.0,
+            "max": 288407.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 98006.7,
+            "mad": 5395.449999999997,
+            "min": 88503.95,
+            "max": 112192.0,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 18316.0,
+            "mad": 40.0,
+            "min": 18148.0,
+            "max": 18372.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 12708.0,
+          "max_abs_err": 4.440892098500626e-16,
+          "max_rel_err": 5.692910288606072e-15,
+          "backend_metrics_median": {
+            "ghc_allocated_bytes": 4089056.0,
+            "ghc_gcs": 1.0,
+            "ghc_max_live_bytes": 0.0,
+            "ghc_max_mem_in_use_bytes": 6291456.0
+          }
+        },
+        "JAX/CPU": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_xla_generated_kernel",
+          "note": "jax.jit(lambda W, b, cotZ, X: ... jax.vjp(...)).lower(...).compile() on float64 CPU.",
+          "cold_setup_ns": {
+            "median": 2983606.0,
+            "mad": 124556.0,
+            "min": 2791851.0,
+            "max": 3359766.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 185821937.0,
+            "mad": 4166734.0,
+            "min": 174982017.0,
+            "max": 194233400.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 776702.0,
+            "mad": 26853.0,
+            "min": 716703.0,
+            "max": 903527.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 24735.0,
+            "mad": 1039.7999999999993,
+            "min": 23134.45,
+            "max": 85711.75,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 204308.0,
+            "mad": 116.0,
+            "min": 203736.0,
+            "max": 206296.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 26456.0,
+          "max_abs_err": 2.220446049250313e-16,
+          "max_rel_err": 4.0482917607865404e-14,
+          "backend_metrics_median": {
+            "python_tracemalloc_peak_bytes": 1950364.0,
+            "xla_argument_bytes": 3392.0,
+            "xla_generated_code_bytes": 0.0,
+            "xla_output_bytes": 1880.0,
+            "xla_temp_bytes": 1024.0
+          }
+        }
+      },
+      "matched_speedup": null
+    },
+    {
+      "workload": "tensor_vjp",
+      "size": "32x24x16",
+      "eval_iters_per_round": 5,
+      "input_sha256": "7014c9c43d8c9203964d1e967a1e42c56a4a116d77684c591d19225363efdcf2",
+      "runners": {
+        "FastHs": {
+          "status": "fallback",
+          "matched": false,
+          "paradigm": "scalar_inner_product_pullback_fallback",
+          "note": "Fallback: Numeric.Reverse only supports scalar-output tapes, so VJP is emulated via grad of <cotZ, tanh(X@W+b)> on general Tape with cotZ as extra tape inputs (which also yields primal Z as d/dcotZ). Excluded from matched speedup claims.",
+          "cold_setup_ns": {
+            "median": 9142.0,
+            "mad": 413.0,
+            "min": 8283.0,
+            "max": 10434.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 711520.0,
+            "mad": 45206.0,
+            "min": 602942.0,
+            "max": 773928.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 975776.0,
+            "mad": 71869.0,
+            "min": 894947.0,
+            "max": 1737338.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 312758.2,
+            "mad": 29321.0,
+            "min": 282868.2,
+            "max": 471284.2,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 5296.0,
+            "mad": 0.0,
+            "min": 5296.0,
+            "max": 5360.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 4000.0,
+          "max_abs_err": 8.881784197001252e-16,
+          "max_rel_err": 9.655140872158198e-14,
+          "backend_metrics_median": {
+            "region_eval_bytes": 2274520.0,
+            "region_setup_bytes": 1819672.0,
+            "tape_nodes": 27791.0
+          }
+        },
+        "FastHs/Expr": {
+          "status": "unsupported",
+          "matched": false,
+          "paradigm": "unsupported",
+          "note": "Unsupported: Numeric.Reverse.compileFunction is restricted to scalar-output reverse tapes; see FastHs fallback lane."
+        },
+        "CppAD/Clang": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Multi-output ADFun (m*p outputs) with Forward(0) + Reverse(1, cotZ) cotangent sweep.",
+          "cold_setup_ns": {
+            "median": 12566.0,
+            "mad": 414.0,
+            "min": 10999.0,
+            "max": 14470.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 1820689.0,
+            "mad": 61336.0,
+            "min": 1682205.0,
+            "max": 2100726.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 124082.0,
+            "mad": 6374.0,
+            "min": 113962.0,
+            "max": 190695.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 107540.4,
+            "mad": 3282.199999999997,
+            "min": 101590.4,
+            "max": 127735.4,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 5648.0,
+            "mad": 56.0,
+            "min": 5496.0,
+            "max": 5708.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 1524.0,
+          "max_abs_err": 8.881784197001252e-16,
+          "max_rel_err": 1.0307648933205173e-13,
+          "backend_metrics_median": {
+            "cppad_size_op": 13714.0,
+            "cppad_size_var": 14225.0,
+            "cppad_tape_bytes": 302128.0,
+            "glibc_heap_bytes": 100992.0
+          }
+        },
+        "CppAD/GCC": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_optimized_scalar_tape",
+          "note": "Multi-output ADFun (m*p outputs) with Forward(0) + Reverse(1, cotZ) cotangent sweep.",
+          "cold_setup_ns": {
+            "median": 13587.0,
+            "mad": 1003.0,
+            "min": 11629.0,
+            "max": 16118.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 1881831.0,
+            "mad": 54241.0,
+            "min": 1772635.0,
+            "max": 2722056.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 113505.0,
+            "mad": 4687.0,
+            "min": 101966.0,
+            "max": 171058.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 105052.6,
+            "mad": 4574.800000000003,
+            "min": 97334.2,
+            "max": 141905.8,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 5644.0,
+            "mad": 20.0,
+            "min": 5620.0,
+            "max": 5732.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 1580.0,
+          "max_abs_err": 8.881784197001252e-16,
+          "max_rel_err": 1.0307648933205173e-13,
+          "backend_metrics_median": {
+            "cppad_size_op": 13714.0,
+            "cppad_size_var": 14225.0,
+            "cppad_tape_bytes": 302128.0,
+            "glibc_heap_bytes": 100992.0
+          }
+        },
+        "HordeAd/GHC": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "compiled_symbolic_ast_artifact",
+          "note": "Native tensor AstArtifactRev via revArtifactAdaptDt + simplifyArtifactRev + revInterpretArtifactDt.",
+          "cold_setup_ns": {
+            "median": 96949.0,
+            "mad": 7996.0,
+            "min": 85197.0,
+            "max": 147623.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 545402.0,
+            "mad": 32400.0,
+            "min": 497370.0,
+            "max": 775964.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 241285.0,
+            "mad": 9512.0,
+            "min": 224471.0,
+            "max": 482027.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 134822.2,
+            "mad": 5305.600000000006,
+            "min": 126702.0,
+            "max": 223293.8,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 18940.0,
+            "mad": 40.0,
+            "min": 18788.0,
+            "max": 19004.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 13332.0,
+          "max_abs_err": 8.881784197001252e-16,
+          "max_rel_err": 1.0626442199180591e-13,
+          "backend_metrics_median": {
+            "ghc_allocated_bytes": 2276848.0,
+            "ghc_gcs": 1.0,
+            "ghc_max_live_bytes": 0.0,
+            "ghc_max_mem_in_use_bytes": 6291456.0
+          }
+        },
+        "JAX/CPU": {
+          "status": "supported",
+          "matched": true,
+          "paradigm": "traced_xla_generated_kernel",
+          "note": "jax.jit(lambda W, b, cotZ, X: ... jax.vjp(...)).lower(...).compile() on float64 CPU.",
+          "cold_setup_ns": {
+            "median": 6063986.0,
+            "mad": 148189.0,
+            "min": 5793476.0,
+            "max": 6978258.0,
+            "n": 15
+          },
+          "trace_compile_ns": {
+            "median": 217860481.0,
+            "mad": 6698548.0,
+            "min": 201078242.0,
+            "max": 240150441.0,
+            "n": 15
+          },
+          "first_exec_ns": {
+            "median": 808411.0,
+            "mad": 51778.0,
+            "min": 743878.0,
+            "max": 1615740.0,
+            "n": 15
+          },
+          "warmed_eval_ns": {
+            "median": 31749.8,
+            "mad": 891.2000000000007,
+            "min": 30579.2,
+            "max": 43848.6,
+            "n": 15
+          },
+          "peak_rss_kib": {
+            "median": 204996.0,
+            "mad": 112.0,
+            "min": 203184.0,
+            "max": 206848.0,
+            "n": 15
+          },
+          "delta_rss_kib_median": 27144.0,
+          "max_abs_err": 8.881784197001252e-16,
+          "max_rel_err": 6.057072053532936e-14,
+          "backend_metrics_median": {
+            "python_tracemalloc_peak_bytes": 1952672.0,
+            "xla_argument_bytes": 13440.0,
+            "xla_generated_code_bytes": 0.0,
+            "xla_output_bytes": 7320.0,
+            "xla_temp_bytes": 4096.0
+          }
+        }
+      },
+      "matched_speedup": null
+    }
+  ],
+  "unsupported_and_fallback": [
+    {
+      "workload": "tensor_jvp",
+      "size": "16x12x8",
+      "runner": "FastHs/Expr",
+      "status": "unsupported",
+      "matched": false,
+      "excluded_from_speedup": true,
+      "paradigm": "unsupported",
+      "note": "Unsupported: Numeric.Reverse.compileFunction builds reverse-mode scalar-output tapes only, not forward-mode tensor JVP."
+    },
+    {
+      "workload": "tensor_jvp",
+      "size": "32x24x16",
+      "runner": "FastHs/Expr",
+      "status": "unsupported",
+      "matched": false,
+      "excluded_from_speedup": true,
+      "paradigm": "unsupported",
+      "note": "Unsupported: Numeric.Reverse.compileFunction builds reverse-mode scalar-output tapes only, not forward-mode tensor JVP."
+    },
+    {
+      "workload": "tensor_vjp",
+      "size": "16x12x8",
+      "runner": "FastHs",
+      "status": "fallback",
+      "matched": false,
+      "excluded_from_speedup": true,
+      "paradigm": "scalar_inner_product_pullback_fallback",
+      "note": "Fallback: Numeric.Reverse only supports scalar-output tapes, so VJP is emulated via grad of <cotZ, tanh(X@W+b)> on general Tape with cotZ as extra tape inputs (which also yields primal Z as d/dcotZ). Excluded from matched speedup claims."
+    },
+    {
+      "workload": "tensor_vjp",
+      "size": "16x12x8",
+      "runner": "FastHs/Expr",
+      "status": "unsupported",
+      "matched": false,
+      "excluded_from_speedup": true,
+      "paradigm": "unsupported",
+      "note": "Unsupported: Numeric.Reverse.compileFunction is restricted to scalar-output reverse tapes; see FastHs fallback lane."
+    },
+    {
+      "workload": "tensor_vjp",
+      "size": "32x24x16",
+      "runner": "FastHs",
+      "status": "fallback",
+      "matched": false,
+      "excluded_from_speedup": true,
+      "paradigm": "scalar_inner_product_pullback_fallback",
+      "note": "Fallback: Numeric.Reverse only supports scalar-output tapes, so VJP is emulated via grad of <cotZ, tanh(X@W+b)> on general Tape with cotZ as extra tape inputs (which also yields primal Z as d/dcotZ). Excluded from matched speedup claims."
+    },
+    {
+      "workload": "tensor_vjp",
+      "size": "32x24x16",
+      "runner": "FastHs/Expr",
+      "status": "unsupported",
+      "matched": false,
+      "excluded_from_speedup": true,
+      "paradigm": "unsupported",
+      "note": "Unsupported: Numeric.Reverse.compileFunction is restricted to scalar-output reverse tapes; see FastHs fallback lane."
+    }
+  ]
+}

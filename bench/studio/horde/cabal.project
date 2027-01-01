@@ -1,0 +1,10 @@
+packages: .
+
+optimization: 2
+documentation: False
+profiling: False
+tests: False
+benchmarks: False
+
+constraints:
+  horde-ad == 0.3.0.0
