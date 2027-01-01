@@ -1474,6 +1474,10 @@ def suite(tmp):
     check("mandatory Z3 verification and contract controls", True)
     checked([sys.executable, TESTS / "resource_gate.py"], env=dict(ENV, FHS=str(FHS)), timeout=180)
     check("static resource contract controls", True)
+    if sys.platform == "linux" and os.uname().machine == "x86_64":
+        checked([sys.executable, "-B", ROOT / "qa/ad/test_stage.py"],
+                env=dict(ENV, FHS=str(FHS)), timeout=420)
+        check("derivative staging and native resource bounds", True)
     checked([sys.executable, TESTS / "taut.py"], env=dict(ENV, FHS=str(FHS)), timeout=90)
     check("Turner truth tables and pure check3 budget", True)
     checked([sys.executable, TESTS / "native_targets.py"], timeout=60)

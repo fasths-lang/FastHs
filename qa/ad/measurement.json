@@ -1,0 +1,94 @@
+{
+  "scope": "Process start, 2000 priming calls, timed workload, one output and exit",
+  "compiler_sha256": "2b1914fa18938e2a851fa5d31517d531585c000c649b656a9de1b8dbaa9b09af",
+  "calls_per_sample": 200000,
+  "checksum": -20835235594743310,
+  "schedules": {
+    "reference": {
+      "kernel": {
+        "entry": "fast_main",
+        "target": "x86_64-pc-linux-gnu",
+        "flags": [
+          "-O2",
+          "--resources",
+          "--json",
+          "--resource-entry=fast_main"
+        ],
+        "sha256": "8e0699df134981a8a3d7c67e2820bbffc1f94f652ae5f163e3260f76d7958966",
+        "compiler_sha256": "2b1914fa18938e2a851fa5d31517d531585c000c649b656a9de1b8dbaa9b09af",
+        "source_sha256": "5a11476817051a0c45180f944fd2e716b4c40572a89364f811f4120803702c98",
+        "llvm_sha256": "d9504582c6b3699a4dd0d1199631f62d6b6d8f869d80205e00893c602bd8c96f",
+        "mir_sha256": "14b5499f47d3f67a65aa548b7fd13f8f0cd5900bd0f9104e3015f77ea3960f1b",
+        "stack_bytes": 424,
+        "call_depth": 3,
+        "region_bytes": 48,
+        "region_depth": 1,
+        "no_alloc": false
+      },
+      "harness_sha256": "79076720fa5c4267648951d71ae8149c7bb70372548125e6b862b586ae462a17",
+      "executable_sha256": "b781b38dcf1d60532a3b8c4eae9eb8cba0c0080bc3d7be383143ec31df05ac0d",
+      "tensor_stores": 2,
+      "elapsed_ns": [
+        2727489,
+        2627810,
+        2626632,
+        2581777,
+        2729935,
+        2360919,
+        2845295,
+        2885788,
+        2535564,
+        3297581,
+        3476781,
+        2528207,
+        3159810,
+        2567949,
+        2602163
+      ],
+      "median_ns_per_selector": 13.13905
+    },
+    "fused": {
+      "kernel": {
+        "entry": "ad_eval",
+        "target": "x86_64-pc-linux-gnu",
+        "flags": [
+          "-O2",
+          "--resources",
+          "--json",
+          "--resource-entry=ad_eval"
+        ],
+        "sha256": "6945e6bc9723e5313a1f17a80d98a352ae78bf2e4f8f03cb987d41307ad369da",
+        "compiler_sha256": "2b1914fa18938e2a851fa5d31517d531585c000c649b656a9de1b8dbaa9b09af",
+        "source_sha256": "2f272ca8f157a10a12ef6d1c509ae00587974e6374e6779b0bf885e2678c3e1d",
+        "llvm_sha256": "106aa0b840e3fd7eaf0ce7643fe52981f91eed83db8352e74da271f6e7336019",
+        "mir_sha256": "94ab747c5a1b212f7f76d4d50fafb77a6c6864bf5566a11523c3dd927ba671b2",
+        "stack_bytes": 136,
+        "call_depth": 1,
+        "region_bytes": 0,
+        "region_depth": 0,
+        "no_alloc": true
+      },
+      "harness_sha256": "c58d34781c4447b95a5008116b3e23db9c2a59231688e5a12437d8f06cb9c6aa",
+      "executable_sha256": "c16f7a82c80d383faaf5f76e9fc5983b11d1e8ebf47d41531f5993a16f6faa53",
+      "tensor_stores": 0,
+      "elapsed_ns": [
+        1996483,
+        1852612,
+        1858166,
+        1879024,
+        1896006,
+        1948595,
+        2036315,
+        1942826,
+        1832147,
+        2531502,
+        2487974,
+        2049792,
+        1886513,
+        1857490,
+        1881264
+      ],
+      "median_ns_per_selector": 9.48003
+    }
+  }
+}

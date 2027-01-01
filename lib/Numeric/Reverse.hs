@@ -4,6 +4,7 @@
 -- each way, without materializing the Hessian or expanding shared nodes.
 module Numeric.Reverse
   ( Node(..), Tape, Expr, literal, compileFunction, compile, tapeSize
+  , tapeInputs, tapeNodes, traceFunctions
   , valueGradient, hessianVector, hessian ) where
 
 import FastPrelude
@@ -21,6 +22,28 @@ data Tape = Tape Int (V.Vector Node) | Basic Int (V.Vector Int) (V.Vector Double
 tapeSize :: Tape -> Int
 tapeSize (Tape _ ops) = V.length ops
 tapeSize (Basic _ ops _) = V.length ops
+
+tapeInputs :: Tape -> Int
+tapeInputs (Tape n _) = n
+tapeInputs (Basic n _ _) = n
+
+tapeNodes :: Tape -> [Node]
+tapeNodes (Tape _ ops) = V.toList ops
+tapeNodes (Basic _ ops cs) =
+  let m = V.length ops
+      decode word =
+        let tag = andI word 7
+            lhs = andI 536870911 (shrI word 3)
+            rhs = shrI word 32
+        in if tag == 0 then Input lhs
+           else if tag == 1 then Literal (cs V.! lhs)
+           else if tag == 2 then Mul lhs rhs
+           else if tag == 3 then Add lhs rhs
+           else if tag == 4 then Sub lhs rhs
+           else if tag == 5 then Neg lhs
+           else panic "invalid arithmetic tape"
+      go i buf = if i == m then buf else go (i+1) (primListPoke buf i (decode (ops V.! i)))
+  in if m == 0 then [] else go 0 (primListAlloc m)
 
 -- Three tag bits and two operands per word. Validate all node references
 -- first. Oversized graphs and other operators keep the general form.
@@ -366,3 +389,44 @@ compileFunction n budget f =
                else go rest (i:stack) (p:nodes) (i+1) left (primListPoke table slot (Just (i,p)))
   in if n < 0 || budget < 1 || n > budget then Nothing
      else go [Visit (f (map (\i -> Leaf (Input i)) [0..n-1]))] [] [] 0 budget (initTable 0 (primListAlloc m))
+
+-- Trace a multi-output scalar function into a shared topological node list
+-- and ordered output node references, charging visits against budget.
+traceFunctions :: Int -> Int -> ([Expr] -> [Expr]) -> Maybe ([Node],[Int])
+traceFunctions n budget f =
+  let size m = if m >= budget || m == 4096 then m else size (2*m)
+      m = size 8
+      initTable i buf =
+        if i == m then buf else initTable (i+1) (primListPoke buf i Nothing)
+      validLit (Literal x) = finite x
+      validLit _ = True
+      go [] stack nodes _ _ _ =
+        let ns = reverse nodes
+        in if all validLit ns then Just (ns,reverse stack) else Nothing
+      go (w:rest) stack nodes i left table =
+        case w of
+          Visit e ->
+            if left <= 0 then Nothing
+            else case e of
+              Leaf p -> go (Emit (leafKey p) p:rest) stack nodes i (left-1) table
+              Unary op a -> go (Visit a:Finish op:rest) stack nodes i (left-1) table
+              Binary op a b -> go (Visit a:Visit b:Combine op:rest) stack nodes i (left-1) table
+          Finish op -> case stack of
+            [] -> Nothing
+            j:js -> go (Emit (4*j+2) (emitUnary op j):rest) js nodes i left table
+          Combine op -> case stack of
+            [] -> Nothing
+            k:ks -> case ks of
+              [] -> Nothing
+              j:js -> go (Emit (4*(j+31*k)+3) (emitBinary op j k):rest) js nodes i left table
+          Emit key p ->
+            let slot = andI (m-1) key
+                hit = case primPackedAt table slot of
+                        Just (j,q) -> if sameNode p q then j else -1
+                        Nothing -> -1
+            in if hit >= 0 then go rest (hit:stack) nodes i left table
+               else go rest (i:stack) (p:nodes) (i+1) left (primListPoke table slot (Just (i,p)))
+  in if n < 0 || budget < 1 || n > budget then Nothing
+     else let outs = f (map (\i -> Leaf (Input i)) [0..n-1])
+          in if null outs then Just ([],[])
+             else go (map Visit outs) [] [] 0 budget (initTable 0 (primListAlloc m))

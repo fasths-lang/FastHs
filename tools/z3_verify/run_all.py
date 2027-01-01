@@ -54,6 +54,7 @@ import verify_kernels
 import verify_science
 import verify_algorithm_contracts
 import verify_studio
+import verify_staging
 import verify_linear
 
 
@@ -69,7 +70,7 @@ def _git_head() -> str:
 
 def source_hashes():
     patterns = ("bootstrap/fhs.ll.gz", "src/**/*.hs", "lib/**/*.hs", "tools/z3_verify/*.py",
-                "tools/z3_verify/*.hs", "tools/verify/*.py", "tests/ok/*.hs", "tests/err/dependent_*", "tests/native/*.hs", "tests/backend/*.hs",
+                "tools/z3_verify/*.hs", "tools/verify/*.py", "tools/ad/*.py", "qa/ad/*.*", "tests/ok/*.hs", "tests/err/dependent_*", "tests/native/*.hs", "tests/backend/*.hs",
                 "tests/dependent.py", "tests/dependent_differential.py", "tests/zip_runtime.c", "examples/dependent/*.hs", "tests/z3_verify_gate.py",
                 "tests/effect*.py", "tests/resources/*.hs", "tests/demand/*.hs", "tests/demand_gate.py",
                 "tools/pgo.py", "tools/aggregate_stats.py", "tests/resource_defaults.py", "tests/stack_gate.py", "tests/native_targets.py",
@@ -142,6 +143,7 @@ def run_verification(suites: set[str] | None = None, quiet: bool = False, eviden
     step("library", "lib_L7_L8_L9_ffi_sys_ai", lambda: verify_lib_ffi_sys_ai.run_all(ledger, auditor))
     step("library", "lib_edges", lambda: verify_lib_edges.run_all(ledger, auditor))
     step("library", "infrastructure", lambda: verify_infrastructure.run_all(ledger, auditor))
+    step("library", "ad_staging", lambda: verify_staging.run_all(ledger))
     step("library", "studio", lambda: verify_studio.run_all(ledger))
     step("runtime", "linear", lambda: verify_linear.run_all(ledger))
     step("library", "science_and_finance", lambda: verify_science.run_all(ledger))
